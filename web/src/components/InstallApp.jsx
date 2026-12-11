@@ -28,18 +28,18 @@ export default function InstallPrompt() {
   const [help, setHelp] = useState(false);
   const calm = pathname === '/' || pathname === '/videos' || pathname === '/flyers';
   if (hidden || (!can && !ios) || visits < 2 || !calm) return null;
-  const docked = pathname !== '/';   // the library has the floating menu at the bottom: sit just above it
+  const docked = true;   // every screen has the tab bar at the bottom: sit just above it
   const close = () => { try { localStorage.setItem('animora-install-dismissed', String(Date.now() + 14 * 864e5)); } catch { /* ignore */ } setHidden(true); };
   return (
-    <div className={`install-card fixed inset-x-3 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-white/10 bg-[#0B0A12] px-3 py-2.5 text-white shadow-2xl lg:bottom-5 lg:left-auto lg:right-5 lg:mx-0 ${docked ? 'bottom-[calc(96px+env(safe-area-inset-bottom))]' : 'bottom-3'}`}>
-      <img src="/icon-192.png" alt="" className="size-9 rounded-xl" />
-      <div className="min-w-0 flex-1 text-sm">
+    <div className={`install-card m-fixed fixed inset-x-3 z-40 mx-auto flex max-w-[406px] items-center gap-3 rounded-3xl border border-white/10 bg-[#0B0A12] p-3 pl-4 text-white shadow-2xl ${docked ? 'bottom-[calc(84px+env(safe-area-inset-bottom))]' : 'bottom-4'}`} role="region" aria-label="Install Animora">
+      <img src="/icon-192.png" alt="" className="size-10 rounded-xl" />
+      <div className="min-w-0 flex-1 text-[14px] leading-snug">
         <p className="font-semibold">Install Animora</p>
-        <p className="text-white/60">{help ? 'Tap the Share button, then “Add to Home Screen”.' : 'Open it from your home screen like an app.'}</p>
+        <p className="text-white/60">{help ? 'Tap Share, then “Add to Home Screen”.' : 'Open it like an app.'}</p>
       </div>
-      {can ? <button className="rounded-[10px] bg-danfo px-3.5 py-2 text-sm font-semibold" onClick={async () => { if (await install()) setHidden(true); }}>Install</button>
-        : !help && <button className="rounded-[10px] bg-danfo px-3.5 py-2 text-sm font-semibold" onClick={() => setHelp(true)}>How</button>}
-      <button className="px-1 text-white/50 hover:text-white" onClick={close} aria-label="Not now">✕</button>
+      {can ? <button className="min-h-[44px] rounded-2xl bg-danfo px-5 text-[15px] font-semibold" onClick={async () => { if (await install()) setHidden(true); }}>Install</button>
+        : !help && <button className="min-h-[44px] rounded-2xl bg-danfo px-5 text-[15px] font-semibold" onClick={() => setHelp(true)}>How</button>}
+      <button className="grid size-11 place-items-center rounded-full text-white/60 active:bg-white/10" onClick={close} aria-label="Not now">✕</button>
     </div>
   );
 }

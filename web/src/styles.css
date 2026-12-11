@@ -287,7 +287,7 @@ html[data-theme="dark"] .wiz-now:hover:not(:disabled) { border-color: var(--colo
 html[data-theme="dark"] .wiz-skip { color: var(--color-ink-soft); }
 
 /* dark mode: the floating dock and brand-coloured words stay clear on the dark background */
-html[data-theme="dark"] .dock > div { background: rgba(26, 26, 31, .94); border-color: rgba(255, 255, 255, .1); box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .7); }
+html[data-theme="dark"] .dock > div { background: rgba(26, 26, 31, .985); border-color: rgba(255, 255, 255, .1); box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .7); }
 html[data-theme="dark"] .dock-create { --tw-ring-color: #1A1A1F; }
 html[data-theme="dark"] .text-video { color: #A9A4FF; }
 html[data-theme="dark"] .text-flyer { color: #FF9A5E; }

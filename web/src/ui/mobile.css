@@ -1,6 +1,9 @@
 /* Mobile-first kit. Everything is sized for a thumb: 44px+ targets, 16px body, safe areas respected. */
 :root { --m-bar: 56px; --m-tabs: 64px; --m-gap: 16px; }
 
+/* In the components layer so Tailwind utilities (flex, p-4, ...) can still override these defaults. */
+@layer components {
+
 /* Wide screens: the app stays a phone-width column in the middle (desktop layout is a later project). */
 .phone-frame { min-height: 100vh; width: 100%; margin: 0 auto; position: relative; }
 @media (min-width: 640px) {
@@ -56,4 +59,5 @@ a.m-card:active, button.m-card:active { transform: scale(.985); }
 @media (prefers-reduced-motion: reduce) {
   .m-sheet, .m-sheet-dim { animation: none; } .m-sheet[data-leaving="true"] { animation: none; }
   .m-skel { animation: none; } .m-btn, .m-btn:active { transition: none; transform: none; }
+}
 }

@@ -13,7 +13,7 @@ import { creditsLeft } from './BuyCredits.jsx';
 
 export function modeFor(pathname, signedIn = false) {
   if (pathname === '/__kit') return 'bare';
-  if (pathname === '/') return 'site';
+  if (pathname === '/') return 'app';
   if (pathname === '/pricing') return signedIn ? 'app' : 'site';   // signed in: Pricing stays inside the app
   if (pathname.startsWith('/p/') || pathname.startsWith('/new/')) return 'focus';
   return 'app';
@@ -171,7 +171,7 @@ function BottomTabs({ onCreate }) {
   return (
     <>
       <nav className="dock m-fixed fixed inset-x-0 bottom-0 z-40" aria-label="Main">
-        <div className="grid grid-cols-5 items-end border-t border-ink/10 bg-white/95 px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl">
+        <div className="grid grid-cols-5 items-end border-t border-ink/10 bg-white/[.985] px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl">
           <Slot to="/videos" label="Videos" icon="videos" tone={T.video} active={on('/videos')} />
           <Slot to="/flyers" label="Flyers" icon="flyers" tone={T.flyer} active={on('/flyers')} />
           <button type="button" onClick={onCreate} aria-label="Create a video or flyer" className="press flex min-h-[56px] flex-col items-center justify-end gap-1 pb-1">
@@ -312,8 +312,7 @@ export default function Shell({ children }) {
   return (
     <div className={`app phone-frame ${mode === 'site' ? 'bg-white' : ''}`}>
       {mode === 'site' && <SiteBar onCreate={create.show} />}
-      {mode === 'app' && <AppTopBar />}
-      {mode === 'focus' && <FocusBar />}
+            {mode === 'focus' && <FocusBar />}
       <main className={`app-main ${mode === 'app' ? 'pb-28' : ''}`}>{children}</main>
       {mode === 'site' && <SiteFooter />}
       {mode === 'app' && <BottomTabs onCreate={create.show} />}

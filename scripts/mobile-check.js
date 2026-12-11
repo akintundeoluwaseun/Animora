@@ -8,9 +8,12 @@ import path from 'node:path';
 import puppeteer from 'puppeteer';
 
 // Routes that have been rebuilt for phones: these must pass. Each redesign task appends its routes.
-export const READY = ['/__kit'];
+export const READY = ['/__kit', '/', '/videos@empty', '/videos@full', '/flyers@empty', '/flyers@full'];
 // Everything else still on the old layout: reported with --all so progress is visible.
-const PENDING = ['/', '/videos', '/flyers', '/styles', '/pricing'];
+const PENDING = ['/styles', '/pricing'];
+// Each device key is its own private account. 'empty' never makes anything; 'full' gets seeded projects (one with a very long name).
+const KEYS = { empty: 'e'.repeat(32), full: 'f'.repeat(32) };
+const LONG = 'Kemi Cakes and Pastries, birthday and wedding cakes, cupcakes and small chops, free delivery across Ado Ekiti and Ibadan this December';
 
 const args = process.argv.slice(2);
 const all = args.includes('--all');
@@ -24,9 +27,18 @@ Object.assign(process.env, {
   PAYMENT_PROVIDER: 'sandbox', DATABASE_URL: '', SUPABASE_URL: '', SEED_DEMO_HISTORY: 'false', RUN_WORKER: 'false', ADMIN_KEY: 'mobile-key',
 });
 const { createApp } = await import('../server/index.js');
-const { closeDb } = await import('../server/db/index.js');
+const { q, closeDb } = await import('../server/db/index.js');
 const server = (await createApp()).listen(PORT);
 const base = `http://localhost:${PORT}`;
+
+const seed = async (key, kind, title) => {
+  const res = await fetch(`${base}/api/projects`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-animora-key': key }, body: JSON.stringify({ kind, title }) });
+  if (!res.ok) throw new Error(`seed failed: ${res.status} ${await res.text()}`);
+};
+for (const [kind, title] of [['video', 'Kemi Cakes'], ['video', LONG], ['video', 'Tunde birthday'], ['flyer', 'Owambe night'], ['flyer', LONG]]) await seed(KEYS.full, kind, title);
+// The list hides projects nobody has put anything into, so give each seeded one a name; one video is "ready" so its full menu shows.
+await q(`UPDATE projects SET brief_json = COALESCE(brief_json, '{}'::jsonb) || jsonb_build_object('name', title)`);
+await q(`UPDATE projects SET status = 'ready', code_html = '<p>x</p>' WHERE title = 'Kemi Cakes'`);
 
 const browser = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
 
@@ -48,21 +60,22 @@ function audit() {
 }
 
 let failed = 0;
-async function check(route, mustPass) {
+async function check(spec, mustPass) {
+  const [route, who] = spec.split('@');
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const errors = [];
   page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
   await page.setRequestInterception(true);
   page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));   // Vercel's analytics script only exists on Vercel
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem('animora-admin-key-test', '1'); } catch { /* fine */ } });
+  if (who) await page.evaluateOnNewDocument((k) => { try { localStorage.setItem('animora-key', k); } catch { /* fine */ } }, KEYS[who]);
   await page.goto(base + route, { waitUntil: 'networkidle2' });
   await new Promise((r) => setTimeout(r, 400));
   const problems = [...errors, ...(await page.evaluate(audit))];
-  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, (route === '/' ? 'home' : route.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')) + '.png') });
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, (route === '/' ? 'home' : route.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')) + (who ? '-' + who : '') + '.png') });
   await page.close();
-  if (problems.length) { if (mustPass) failed++; console.log(`${mustPass ? 'FAIL' : 'todo'}  ${route}`); [...new Set(problems)].slice(0, 8).forEach((p) => console.log('        ' + p)); }
-  else console.log(`PASS  ${route}`);
+  if (problems.length) { if (mustPass) failed++; console.log(`${mustPass ? 'FAIL' : 'todo'}  ${spec}`); [...new Set(problems)].slice(0, 8).forEach((p) => console.log('        ' + p)); }
+  else console.log(`PASS  ${spec}`);
 }
 
 // Navigation: a docked bottom bar with five slots on library screens, none inside a project; "Me" and "Create" open bottom sheets.
@@ -95,8 +108,37 @@ async function checkNav() {
   if (bad.length) { failed++; console.log('FAIL  navigation'); bad.forEach((b) => console.log('        ' + b)); } else console.log('PASS  navigation');
 }
 
+// Library: a project's ⋯ opens a bottom sheet; deleting names the project and can be backed out of.
+async function checkLibrary() {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.setRequestInterception(true);
+  page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));
+  await page.evaluateOnNewDocument((k) => { try { localStorage.setItem('animora-key', k); } catch { /* fine */ } }, KEYS.full);
+  const bad = [];
+  const wait = (ms = 350) => new Promise((r) => setTimeout(r, ms));
+  await page.goto(base + '/videos', { waitUntil: 'networkidle2' });
+  const rows = await page.$$eval('main ul > li', (l) => l.length);
+  if (rows !== 3) bad.push(`/videos shows ${rows} project rows, wanted the 3 seeded videos`);
+  const flyersOnVideos = await page.evaluate(() => /Owambe night/.test(document.body.innerText));
+  if (flyersOnVideos) bad.push('/videos lists a flyer');
+  await page.click('button[aria-label^="More for"]'); await wait();
+  if (!(await page.$('.m-sheet'))) bad.push('the ⋯ button does not open a bottom sheet');
+  const clickItem = (re) => page.evaluate((src) => { const b = [...document.querySelectorAll('.m-sheet button')].find((x) => new RegExp(src, 'i').test(x.textContent)); b?.click(); return !!b; }, re);
+  if (!(await clickItem('^Delete'))) bad.push('no Delete item in the sheet');
+  await wait();
+  const title = await page.$eval('.m-sheet h2', (h) => h.textContent).catch(() => '');
+  if (!/^Delete “/.test(title)) bad.push(`delete does not name the project: "${title}"`);
+  await clickItem('^Keep it'); await wait();
+  const still = await page.$$eval('main ul > li', (l) => l.length);
+  if (still !== 3) bad.push('Keep it still removed a project');
+  await page.close();
+  if (bad.length) { failed++; console.log('FAIL  library'); bad.forEach((b) => console.log('        ' + b)); } else console.log('PASS  library');
+}
+
 for (const r of READY) await check(r, true);
 await checkNav();
+await checkLibrary();
 if (all) for (const r of PENDING) await check(r, false);
 
 await browser.close(); server.close(); await closeDb();
