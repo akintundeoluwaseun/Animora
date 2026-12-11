@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { compact, nairaCompact } from '../lib/format.js';
 
 const KEY = 'animora-admin-key';
 const read = () => { try { return sessionStorage.getItem(KEY) || ''; } catch { return ''; } };
-const naira = (n) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 const ago = (t) => { const s = (Date.now() - new Date(t).getTime()) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
 
-function Card({ label, value, sub, tone }) {
+function Card({ label, value, sub, tone, failed, retry }) {
+  if (failed) {
+    return (
+      <div className="min-w-0 rounded-[14px] border border-alert/30 bg-white p-3 sm:p-4">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-ink-mute">{label}</p>
+        <p className="mt-1.5 text-[15px] font-semibold text-alert">Couldn't load this</p>
+        <button type="button" onClick={retry} className="press mt-1.5 text-[13px] font-semibold underline">Try again</button>
+      </div>
+    );
+  }
   return (
     <div className="min-w-0 rounded-[14px] border border-ink/10 bg-white p-3 sm:p-4">
       <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-ink-mute">{label}</p>
@@ -114,11 +123,13 @@ export default function Admin() {
   }
 
   const { users, projects, renders, money } = data;
-  const okRate = renders.done + renders.failed ? Math.round((renders.done / (renders.done + renders.failed)) * 100) : 100;
+  const bad = (k) => (data.errors || []).includes(k);
+  const retry = () => load(key);
+  const okRate = renders && renders.done + renders.failed ? Math.round((renders.done / (renders.done + renders.failed)) * 100) : 100;
   return (
     <main className="mx-auto w-full max-w-[1100px] overflow-x-hidden px-4 py-5 sm:px-6 sm:py-8">
       <header className="flex flex-wrap items-center gap-3">
-        <div><h1 className="text-[22px] font-bold tracking-tight sm:text-[26px]">Owner dashboard</h1><p className="text-[13px] text-ink-mute">Updated {ago(data.at)}. Refreshes every minute.</p></div>
+        <div><h1 className="text-[22px] font-bold tracking-tight sm:text-[26px]">Owner dashboard</h1><p className="text-[13px] text-ink-mute">Updated {ago(data.at)}. Refreshes every minute. Days follow Lagos time.</p></div>
         <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
           <button onClick={() => load(key)} disabled={busy} className="press h-10 flex-1 rounded-full border border-ink/15 px-4 text-[14px] font-semibold sm:flex-none">{busy ? 'Refreshing…' : 'Refresh'}</button>
           <button onClick={() => { try { sessionStorage.removeItem(KEY); } catch { /* fine */ } setKey(''); setData(null); setTyped(''); }} className="press h-10 flex-1 rounded-full border border-ink/15 px-4 text-[14px] font-semibold sm:flex-none">Lock</button>
@@ -126,17 +137,17 @@ export default function Admin() {
       </header>
 
       <section className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Totals">
-        <Card label="People" value={users.total} sub={`${users.week} new this week · ${users.pro} on Pro`} />
-        <Card label="Videos & flyers" value={projects.designed} sub={`${projects.videos} videos · ${projects.flyers} flyers started`} />
-        <Card label="MP4s made" value={renders.done} sub={`${renders.today} today · ${okRate}% worked`} tone={okRate < 80 ? 'text-alert' : ''} />
-        <Card label="Money in" value={naira(money.revenue)} sub={`${naira(money.month)} in 30 days · ${money.paid} payments`} tone="text-money" />
+        <Card label="Creators" failed={bad('users') || !users} retry={retry} value={compact(users?.creators.total)} sub={`${users?.creators.today} active today · ${users?.creators.week} this week`} />
+        <Card label="Visitors" failed={bad('users') || !users} retry={retry} value={compact(users?.visitors.total)} sub={`${users?.visitors.today} new today · ${users?.visitors.week} this week`} />
+        <Card label="MP4s made" failed={bad('renders') || !renders} retry={retry} value={compact(renders?.done)} sub={`${renders?.today} today · ${okRate}% worked`} tone={okRate < 80 ? 'text-alert' : ''} />
+        <Card label="Money in" failed={bad('money') || !money} retry={retry} value={nairaCompact(money?.revenue)} sub={`${nairaCompact(money?.month)} in 30 days · ${money?.paid} payments`} tone="text-money" />
       </section>
 
       <section className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Now">
-        <Card label="Made today" value={projects.today} sub="new videos and flyers" />
-        <Card label="This week" value={projects.week} sub="new videos and flyers" />
-        <Card label="Rendering now" value={renders.busy} sub="queued or in progress" />
-        <Card label="Failed MP4s" value={renders.failed} sub="all time" tone={renders.failed ? 'text-alert' : ''} />
+        <Card label="Made today" failed={bad('projects') || !projects} retry={retry} value={compact(projects?.today)} sub="new videos and flyers" />
+        <Card label="This week" failed={bad('projects') || !projects} retry={retry} value={compact(projects?.week)} sub="new videos and flyers" />
+        <Card label="Rendering now" failed={bad('renders') || !renders} retry={retry} value={compact(renders?.busy)} sub="queued or in progress" />
+        <Card label="Failed MP4s" failed={bad('renders') || !renders} retry={retry} value={compact(renders?.failed)} sub="all time" tone={renders?.failed ? 'text-alert' : ''} />
       </section>
 
       <section className="mt-5 grid gap-3 md:grid-cols-2" aria-label="Last 30 days">
