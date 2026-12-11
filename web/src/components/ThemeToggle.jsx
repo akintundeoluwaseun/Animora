@@ -11,7 +11,7 @@ export function applyTheme(t) {
 // first paint: the saved choice, otherwise the device's own light/dark setting
 export function initTheme() {
   const saved = read();
-  const t = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const t = saved || 'dark';   // the studio look is the default; the owner can switch to light
   document.documentElement.dataset.theme = t;
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#0B0A12' : '#F7F6FD');
 }

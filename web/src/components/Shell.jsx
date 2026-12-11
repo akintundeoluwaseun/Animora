@@ -11,6 +11,7 @@ import { Logo, Modal, PlanBadge, BuiltBy } from './ui.jsx';
 import { creditsLeft } from './BuyCredits.jsx';
 
 export function modeFor(pathname, signedIn = false) {
+  if (pathname === '/__kit') return 'bare';
   if (pathname === '/') return 'site';
   if (pathname === '/pricing') return signedIn ? 'app' : 'site';   // signed in: Pricing stays inside the app
   if (pathname.startsWith('/p/') || pathname.startsWith('/new/')) return 'focus';
@@ -227,7 +228,7 @@ function BottomTabs({ onCreate }) {
   };
   return (
     <>
-      <nav className="dock fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 lg:hidden" aria-label="Main">
+      <nav className="dock m-fixed fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40" aria-label="Main">
         <div className="grid grid-cols-5 items-end rounded-[26px] border border-ink/8 bg-white/94 px-1 pb-1 pt-1.5 shadow-[0_18px_40px_-14px_rgba(20,18,40,.35)] backdrop-blur-xl">
           <Slot to="/videos" label="Videos" icon="videos" tone={T.video} active={on('/videos')} />
           <Slot to="/flyers" label="Flyers" icon="flyers" tone={T.flyer} active={on('/flyers')} />
@@ -291,7 +292,7 @@ function AppTopBar() {   // phones only: logo, the library you're in, videos lef
   const left = user ? creditsLeft(user) : null;
   const kind = pathname.startsWith('/flyers') ? 'flyer' : pathname.startsWith('/videos') ? 'video' : null;
   return (
-    <header className="sticky top-0 z-30 border-b border-ink/8 bg-white/88 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
+    <header className="sticky top-0 z-30 border-b border-ink/8 bg-white/88 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <div className="flex h-14 items-center gap-2 px-4">
         <Logo />
         {kind && <span className={`ml-1 rounded-full px-2.5 py-1 text-[12px] font-bold ${kind === 'flyer' ? 'bg-flyer-soft text-flyer' : 'bg-video-soft text-video'}`}>{kind === 'flyer' ? 'Flyers' : 'Videos'}</span>}
@@ -364,11 +365,11 @@ export default function Shell({ children }) {
   const create = useCreate();
   void naira;
   return (
-    <div className={`app ${mode === 'app' ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]' : ''} ${mode === 'site' ? 'bg-white' : ''}`}>
+    <div className={`app phone-frame ${mode === 'site' ? 'bg-white' : ''}`}>
       {mode === 'site' && <SiteBar onCreate={create.show} />}
-      {mode === 'app' && <><Rail onCreate={create.show} /><AppTopBar /></>}
+      {mode === 'app' && <AppTopBar />}
       {mode === 'focus' && <FocusBar />}
-      <main className={`app-main ${mode === 'app' ? 'pb-32 lg:pb-12' : ''}`}>{children}</main>
+      <main className={`app-main ${mode === 'app' ? 'pb-32' : ''}`}>{children}</main>
       {mode === 'site' && <SiteFooter />}
       {mode === 'app' && <BottomTabs onCreate={create.show} />}
       <CreateSheet open={create.open} onClose={create.hide} />

@@ -5,6 +5,7 @@ import { initTheme } from './components/ThemeToggle.jsx';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import './styles.css';
+import './ui/mobile.css';
 import { AuthProvider, useAuth } from './lib.jsx';
 import { PageLoader } from './components/ui.jsx';
 import Shell from './components/Shell.jsx';
@@ -31,6 +32,7 @@ const Render = lazy(() => import('./pages/Render.jsx'));
 const Pricing = lazy(() => import('./pages/Pricing.jsx'));
 const Checkout = lazy(() => import('./pages/Checkout.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
+const Kit = lazy(() => import('./pages/Kit.jsx'));
 
 // After a new version is deployed, the old page's files are gone: reload once to get the new ones.
 window.addEventListener('vite:preloadError', (e) => {
@@ -105,6 +107,7 @@ function App() {
               <Route path="/checkout" element={<Private><Checkout /></Private>} />
               <Route path="/creator" element={<Navigate to="/videos" replace />} />
               <Route path="/admin" element={<Admin />} />
+              <Route path="/__kit" element={<Kit />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
             </PageFade>
