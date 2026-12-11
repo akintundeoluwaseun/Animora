@@ -18,7 +18,7 @@ const shotsDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : 
 if (shotsDir) await mkdir(shotsDir, { recursive: true });
 
 const dataDir = await mkdtemp(path.join(tmpdir(), 'animora-mobile-'));
-const PORT = 3998;
+const PORT = 3990;
 Object.assign(process.env, {
   DATA_DIR: dataDir, PORT: String(PORT), PUBLIC_BASE_URL: `http://localhost:${PORT}`, AI_MODE: 'offline', AUTH: 'off',
   PAYMENT_PROVIDER: 'sandbox', DATABASE_URL: '', SUPABASE_URL: '', SEED_DEMO_HISTORY: 'false', RUN_WORKER: 'false', ADMIN_KEY: 'mobile-key',
@@ -65,7 +65,38 @@ async function check(route, mustPass) {
   else console.log(`PASS  ${route}`);
 }
 
+// Navigation: a docked bottom bar with five slots on library screens, none inside a project; "Me" and "Create" open bottom sheets.
+async function checkNav() {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.setRequestInterception(true);
+  page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));
+  const bad = [];
+  for (const route of ['/videos', '/flyers', '/styles']) {
+    await page.goto(base + route, { waitUntil: 'networkidle2' });
+    const bar = await page.evaluate(() => { const n = document.querySelector('nav.dock'); if (!n) return null; const r = n.getBoundingClientRect(); return { left: r.left, width: r.width, bottom: r.bottom, h: r.height, slots: n.querySelectorAll('a, button').length, vh: innerHeight }; });
+    if (!bar) { bad.push(`${route}: no bottom tab bar`); continue; }
+    if (bar.slots !== 5) bad.push(`${route}: tab bar has ${bar.slots} slots, wanted 5`);
+    if (Math.round(bar.left) !== 0 || Math.round(bar.width) !== 390 || Math.round(bar.bottom) !== bar.vh) bad.push(`${route}: tab bar is not docked edge to edge (left ${Math.round(bar.left)}, width ${Math.round(bar.width)}, bottom ${Math.round(bar.bottom)})`);
+    if (bar.h < 56) bad.push(`${route}: tab bar is only ${Math.round(bar.h)}px tall`);
+  }
+  await page.goto(base + '/videos', { waitUntil: 'networkidle2' });
+  await page.evaluate(() => [...document.querySelectorAll('nav.dock button')].find((b) => /me/i.test(b.getAttribute('aria-label') || b.textContent))?.click());
+  await new Promise((r) => setTimeout(r, 400));
+  if (!(await page.$('.m-sheet'))) bad.push('Me does not open a bottom sheet');
+  await page.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 400));
+  if (await page.$('.m-sheet')) bad.push('Escape does not close the Me sheet');
+  await page.evaluate(() => [...document.querySelectorAll('nav.dock button')].find((b) => /create/i.test(b.getAttribute('aria-label') || b.textContent))?.click());
+  await new Promise((r) => setTimeout(r, 400));
+  if (!(await page.$('.m-sheet'))) bad.push('Create does not open a bottom sheet');
+  await page.goto(base + '/new/video', { waitUntil: 'networkidle2' });
+  if (await page.$('nav.dock')) bad.push('/new/video still shows the tab bar');
+  await page.close();
+  if (bad.length) { failed++; console.log('FAIL  navigation'); bad.forEach((b) => console.log('        ' + b)); } else console.log('PASS  navigation');
+}
+
 for (const r of READY) await check(r, true);
+await checkNav();
 if (all) for (const r of PENDING) await check(r, false);
 
 await browser.close(); server.close(); await closeDb();
