@@ -285,3 +285,44 @@ html[data-theme="dark"] .project-tabs { border-color: rgba(255, 255, 255, .12); 
 .built-by-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(140deg, #7A6CFF, #5546FF 45%, #2FA8FF); color: #fff; flex: none; }
 .built-by strong { color: #fff; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .built-by { transition: none; } .built-by:hover { transform: none; } }
+
+/* ===================================================================================================
+   Premium dark: one warm gold accent on near-black. Quiet surfaces, no coloured boxes, gold only for
+   the thing to do next. (Light theme keeps the earlier look.)
+   =================================================================================================== */
+html[data-theme="dark"] {
+  --color-danfo: #FFC21A; --color-danfo-deep: #FFD456;
+  --color-video: #FFC21A; --color-flyer: #FF8A3D;
+  --color-video-soft: #1A1710; --color-flyer-soft: #1C140E;
+  --color-paper: #131316; --color-lilac: #1C1C20; --color-lilac-deep: #26262B;
+  --color-ink: #F6F5F2; --color-ink-soft: #D2D0CB; --color-ink-mute: #98958E;
+}
+html[data-theme="dark"] body, html[data-theme="dark"] .phone-frame { background: #0A0A0C; }
+html[data-theme="dark"] ::selection { background: #FFC21A; color: #15120A; }
+html[data-theme="dark"] :focus-visible { outline-color: #FFC21A; }
+/* anything solid gold/orange carries dark ink, never white */
+html[data-theme="dark"] .bg-danfo, html[data-theme="dark"] .bg-video, html[data-theme="dark"] .bg-flyer,
+html[data-theme="dark"] .m-btn[data-variant="primary"], html[data-theme="dark"] .dock-create { color: #15120A !important; }
+html[data-theme="dark"] .bg-danfo *, html[data-theme="dark"] .bg-video *, html[data-theme="dark"] .bg-flyer * { color: inherit; }
+html[data-theme="dark"] .m-btn[data-variant="primary"] { background: #FFC21A; box-shadow: 0 8px 28px -10px rgba(255, 194, 26, .55); }
+html[data-theme="dark"] .m-btn[data-variant="primary"]:active:not(:disabled) { background: #FFD456; }
+html[data-theme="dark"] .m-btn[data-variant="secondary"] { background: #1F1F24; color: var(--color-ink); }
+html[data-theme="dark"] .m-btn { letter-spacing: -.015em; font-weight: 700; }
+/* surfaces: raised, borderless-looking */
+html[data-theme="dark"] .m-card { background: #131316; border-color: rgba(255, 255, 255, .06); border-radius: 22px; }
+html[data-theme="dark"] .m-card[data-tone="video"] { background: linear-gradient(140deg, #231C0A 0%, #131316 70%); border-color: rgba(255, 194, 26, .22); }
+html[data-theme="dark"] .m-card[data-tone="flyer"] { background: linear-gradient(140deg, #26160B 0%, #131316 70%); border-color: rgba(255, 138, 61, .22); }
+html[data-theme="dark"] .m-bar { background: rgba(10, 10, 12, .82); }
+html[data-theme="dark"] .m-large h1 { font-size: 34px; letter-spacing: -.045em; }
+html[data-theme="dark"] .m-sheet { background: #131316; border-top: 1px solid rgba(255, 255, 255, .08); }
+/* bottom dock: gold for where you are, a gold create button */
+html[data-theme="dark"] .dock > div { background: rgba(10, 10, 12, .94) !important; border-top-color: rgba(255, 255, 255, .07) !important; }
+html[data-theme="dark"] .dock-create { background: #FFC21A !important; box-shadow: 0 10px 30px -8px rgba(255, 194, 26, .6); --tw-ring-color: #0A0A0C; }
+html[data-theme="dark"] .dock .bg-video, html[data-theme="dark"] .dock .bg-flyer, html[data-theme="dark"] .dock .bg-ink { background: transparent !important; color: #FFC21A !important; }
+html[data-theme="dark"] .dock .text-video, html[data-theme="dark"] .dock .text-flyer { color: var(--color-ink-mute); }
+html[data-theme="dark"] .dock .bg-video + span, html[data-theme="dark"] .dock .bg-flyer + span { color: #FFC21A; }
+/* progress pills ("2 of 3") become a quiet label */
+html[data-theme="dark"] .m-bar [class*="rounded-full"][class*="bg-"]:not(button):not(a) { background: transparent; color: var(--color-ink-mute); font-weight: 600; }
+/* inputs */
+html[data-theme="dark"] input:focus, html[data-theme="dark"] textarea:focus, html[data-theme="dark"] .wiz-box:focus-within { border-color: #FFC21A; box-shadow: 0 0 0 4px rgba(255, 194, 26, .14); }
+html[data-theme="dark"] .range::-webkit-slider-thumb { background: #FFC21A; }

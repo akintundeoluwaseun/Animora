@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ago, duration } from '../../lib.jsx';
-import { KindBadge } from '../../components/styleParts.jsx';
+
+// a poster for projects that have no picture yet: a deep colour from the title and its first letter
+const posterOf = (title = '') => {
+  let h = 0; for (const c of String(title)) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return { background: `radial-gradient(120% 90% at 20% 0%, hsl(${h} 70% 38%) 0%, hsl(${(h + 40) % 360} 60% 14%) 70%)` };
+};
+const DOT = { 'bg-danfo text-white': 'bg-[#FFC21A]', 'bg-money text-white': 'bg-money', 'bg-alert text-white': 'bg-alert', 'bg-ink text-white': 'bg-money', 'bg-ink/10 text-ink': 'bg-ink-mute' };
 
 export function statusLabel(p) {
   const r = p.last_render;
@@ -28,14 +34,13 @@ export default function ProjectCard({ p, onMenu, menuLabel }) {
       <Link to={nextStep(p)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-2xl">
         <span className={`relative grid w-[96px] shrink-0 place-items-center overflow-hidden rounded-xl ${flyer ? 'bg-[#F4EFE8]' : 'bg-[#0B0A12]'} ${THUMB[p.aspect_ratio] || 'aspect-[9/14]'}`} style={{ maxHeight: 150 }}>
           {p.thumbnail_url ? <img src={p.thumbnail_url} alt="" className="size-full object-cover" loading="lazy" />
-            : <img src="/animora-mark.png" alt="" className="size-8 animate-pulse opacity-60" />}
+            : <span className="grid size-full place-items-center font-display text-[40px] font-extrabold text-white/90" style={posterOf(p.title)} aria-hidden="true">{String(p.title || '?').trim()[0]?.toUpperCase()}</span>}
           {!flyer && p.duration_seconds > 0 && <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[11px] font-semibold tabular-nums text-white">{duration(p.duration_seconds)}</span>}
         </span>
         <span className="min-w-0 flex-1 py-1">
           <span className="line-clamp-2 break-words text-[16px] font-semibold leading-snug tracking-[-0.01em]">{p.title}</span>
-          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span className={`rounded-md px-2 py-0.5 text-[12px] font-semibold ${st.c}`}>{st.t}</span>
-            <KindBadge kind={p.kind} />
+          <span className="mt-1.5 flex items-center gap-2 text-[13.5px] font-semibold">
+            <span className={`size-2 rounded-full ${DOT[st.c] || 'bg-ink-mute'}`} aria-hidden="true" />{st.t}{flyer && <span className="font-medium text-ink-mute">· Flyer</span>}
           </span>
           <span className="mt-1.5 block text-[13px] text-ink-mute">{p.aspect_ratio} · {ago(p.updated_at)}</span>
         </span>
