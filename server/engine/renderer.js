@@ -188,7 +188,7 @@ async function openPage(browser, htmlFile, { width, height }, opts, log) {
   }, opts.assetTimeoutMs);
 
   await stopPump();
-  if (info.error) throw new Error(info.error);
+  if (info.error) throw new Error(errors.length ? `${info.error}: ${errors[0].slice(0, 200)}` : info.error);   // say what the page itself complained about
   if (errors.length) info.pageErrors = errors.slice(0, 5);
   return { page, ctx, info };
 }

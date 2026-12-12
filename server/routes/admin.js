@@ -70,7 +70,7 @@ r.get('/admin/stats', adminOnly, async (req, res) => {
     }),
     ...[['users', 'users', "AND email <> 'local@adflash.ng'"], ['videos', 'projects', "AND kind='video'"], ['flyers', 'projects', "AND kind='flyer'"], ['renders', 'renders', "AND status='done'"]].map(([name, table, where]) =>
       section(`daily ${name}`, async () => days(await q(`SELECT (created_at AT TIME ZONE '${LAGOS}')::date AS d, count(*)::int AS n FROM ${table} WHERE created_at >= ${lagosStart(29)} ${where} GROUP BY 1`)))),
-    section('failures', () => q(`SELECT left(COALESCE(error, 'unknown'), 120) AS msg, count(*)::int AS n FROM renders WHERE status = 'failed' AND created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 6`)),
+    section('failures', () => q(`SELECT left(COALESCE(cause, error, 'unknown'), 120) AS msg, count(*)::int AS n FROM renders WHERE status = 'failed' AND created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 6`)),
     section('recent', () => q(`SELECT p.title, p.kind, p.aspect_ratio, p.status, p.created_at, p.duration_seconds FROM projects p
         WHERE p.code_html IS NOT NULL ORDER BY p.created_at DESC LIMIT 12`)),
     section('styles', () => q(`SELECT COALESCE(s.name, 'Auto') AS name, count(*)::int AS n FROM projects p LEFT JOIN styles s ON s.id = p.style_id WHERE p.code_html IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 6`)),

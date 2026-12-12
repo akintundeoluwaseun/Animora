@@ -90,8 +90,10 @@ r.post('/render-jobs/:id/done', async (req, res) => {
 
 r.post('/render-jobs/:id/fail', async (req, res) => {
   const j = await job(req, res); if (!j) return;
-  await q("UPDATE renders SET status='failed', error=$2, finished_at=now(), job_token=NULL WHERE id=$1 AND status<>'cancelled'",
-    [j.id, 'Making the MP4 failed. Please try again.']);
+  const cause = String(req.body?.error || '').slice(0, 300) || null;
+  if (cause) console.error(`[render ${j.id}] failed: ${cause}`);
+  await q("UPDATE renders SET status='failed', error=$2, cause=$3, finished_at=now(), job_token=NULL WHERE id=$1 AND status<>'cancelled'",
+    [j.id, 'Making the MP4 failed. Please try again.', cause]);
   await refundRender(j.id);
   await notifyUser(j.user_id, { title: "Your MP4 didn't finish", body: 'Open Animora and try again.', url: `/p/${j.project_id}/render`, tag: `render-${j.id}` });
   res.json({ ok: true });

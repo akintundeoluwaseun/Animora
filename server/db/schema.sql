@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 
 -- ---- v2: images placed by the AI, voiceover scripts and audio ----
+ALTER TABLE renders  ADD COLUMN IF NOT EXISTS cause text;                -- the real reason a render failed (admin only; people see a plain message)
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS role text;                 -- logo | photo | music | voice
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS width integer;
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS height integer;
