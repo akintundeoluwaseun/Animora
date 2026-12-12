@@ -4,7 +4,7 @@
 //   focus  (/p/:id/...)          no rail: a slim bar with "Back to library", all the room goes to the work
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import ThemeToggle from './ThemeToggle.jsx';
+import ThemeToggle, { applyTheme, currentTheme } from './ThemeToggle.jsx';
 import { useAuth, api, naira } from '../lib.jsx';
 import { useInstall } from './InstallApp.jsx';
 import { Logo, PlanBadge, BuiltBy } from './ui.jsx';
@@ -187,6 +187,17 @@ function BottomTabs({ onCreate }) {
   );
 }
 
+function ThemeRow() {
+  const [t, setT] = useState(currentTheme());
+  const next = t === 'dark' ? 'light' : 'dark';
+  return (
+    <button type="button" onClick={() => { applyTheme(next); setT(next); }} className="press mt-1 flex min-h-[56px] w-full items-center gap-3.5 rounded-2xl px-3 text-left hover:bg-ink/5">
+      <span className="grid size-10 place-items-center rounded-xl bg-ink/[0.05] text-ink-soft" aria-hidden="true">{t === 'dark' ? '☀' : '☾'}</span>
+      <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px] font-semibold">{t === 'dark' ? 'Light mode' : 'Dark mode'}</b><span className="block text-[13px] text-ink-mute">Switch the look of the app</span></span>
+    </button>
+  );
+}
+
 // "Me": credits, plan, the rest of the app, sign out.
 function MeSheet({ open, onClose }) {
   const { user } = useAuth();
@@ -219,8 +230,9 @@ function MeSheet({ open, onClose }) {
         <Row to="/flyers" icon="flyers" sub="Posters and still designs">My flyers</Row>
         <Row to="/styles" icon="styles" sub="Looks to start from">Styles</Row>
         <Row to="/pricing" icon="pricing" sub="Plans and video packs">Pricing</Row>
-        <Row to="/" icon="more" sub="What Animora does">About Animora</Row>
+        <Row to="/" icon="more" sub="What Animora does">Home</Row>
       </div>
+      <ThemeRow />
       {inst.can && <button onClick={() => { inst.install(); onClose(); }} className="press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-ink/12 py-3.5 text-[15px] font-semibold">Install the app on this phone</button>}
       <div className="mt-4"><Account /></div>
       <div className="mt-4 flex justify-center"><BuiltBy /></div>

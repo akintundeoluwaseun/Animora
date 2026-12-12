@@ -5,9 +5,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { api, ASPECTS, duration, shrinkImage, imageLook } from '../lib.jsx';
-import { Alert, Button, PageLoader, ProjectTabs, Spinner } from '../components/ui.jsx';
+import { Alert, Button, PageLoader, Spinner } from '../components/ui.jsx';
 import MicButton from '../components/MicButton.jsx';
-import { StylePicker } from './Dashboard.jsx';
+import { StylePicker } from '../components/styleParts.jsx';
+import { Sheet } from '../ui/index.js';
 
 // Which kinds of scenes the owner can ask for (ids match server/ai/motion/compose.js MOTION_WANTS)
 const SCENE_OPTIONS = [
@@ -400,6 +401,7 @@ export default function Plan() {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [backMode, setBackMode] = useState(false);   // walking back through earlier answers
+  const [answersOpen, setAnswersOpen] = useState(false);
   const [lenWarn, setLenWarn] = useState(null);   // { v, rec, text } while the person decides
   const endRef = useRef(null);
   const logoRef = useRef(null);
@@ -657,34 +659,10 @@ export default function Plan() {
   };
 
   return (
-    <div className="wiz">
-      {project?.plan && <div className="mx-auto flex max-w-6xl justify-center px-4 pt-4"><ProjectTabs project={project} current="chat" /></div>}
-
-      <div className="wiz-grid">
-        {/* left: where you are */}
-        <nav className="wiz-rail" aria-label="Progress">
-          {groups.map((g) => {
-            const items = shownQs.filter(({ qq }) => (GROUP_OF[qq.id] || 'Start') === g);
-            const done = items.filter(({ qq }) => { const v = valueOf(qq, b, pics.length); return v !== undefined || (qq.optional && b[`${qq.id}Skipped`]); }).length;
-            const now = group === g && !finished;
-            return (
-              <div key={g} className="wiz-group" data-now={now} data-done={done === items.length}>
-                <div className="wiz-group-head"><span className="wiz-dot">{done === items.length ? <Chk /> : null}</span><span>{g}</span><small>{done}/{items.length}</small></div>
-                {now && (
-                  <ul className="wiz-items">
-                    {items.map(({ qq, i }) => { const v = valueOf(qq, b, pics.length); const has = v !== undefined; return (
-                      <li key={qq.id}><button type="button" disabled={!has || building} onClick={() => { setBackMode(false); setEditing(true); setStep(i); }} data-cur={i === step} data-has={has}>
-                        <span className="truncate">{has ? label(qq, v, b, styles) : qq.id === q.id ? 'Now' : '·'}</span></button></li>
-                    ); })}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-
+    <div className="plan-screen">
+      <div className="plan-column">
         {/* centre: one question at a time */}
-        <section className="wiz-main" aria-label="Question">
+        <section className="plan-main" aria-label="Question">
           {fresh && (
             <div className={`wiz-kind ${what === 'flyer' ? 'is-flyer' : 'is-video'}`}>
               <span className="wiz-kind-icon" aria-hidden="true">
@@ -694,13 +672,16 @@ export default function Plan() {
               <button type="button" onClick={switchKind} disabled={switching} className="wiz-kind-switch">{switching ? 'Switching…' : what === 'flyer' ? 'Make a video instead' : 'Make a flyer instead'}</button>
             </div>
           )}
-          <div className="wiz-meta">
+          <div className="plan-progress">
             <div className="wiz-track" aria-hidden="true"><div style={{ width: `${Math.round((pos / Math.max(1, shownQs.length)) * 100)}%` }} /></div>
-            <p>{finished ? 'All done, ready to make it' : `Question ${pos + 1} of ${shownQs.length}: ${String(group).toLowerCase()}`}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[14px] font-semibold text-ink-mute">{finished ? 'All done, ready to make it' : `Question ${pos + 1} of ${shownQs.length} · ${String(group).toLowerCase()}`}</p>
+              {!finished && <button type="button" onClick={() => setAnswersOpen(true)} className="press -mr-2 flex min-h-[44px] items-center px-2 text-[14px] font-semibold text-ink-soft">Answers</button>}
+            </div>
           </div>
 
           {/* each question slides in from the side it comes from */}
-          <motion.form className="wiz-card" key={finished ? 'end' : q.id} onSubmit={onContinue}
+          <motion.form id="plan-form" className="plan-card" key={finished ? 'end' : q.id} onSubmit={onContinue}
             initial={{ opacity: 0, x: backMode ? -36 : 36 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 340, damping: 32 }}>
             {!finished && q && (
               <>
@@ -752,7 +733,7 @@ export default function Plan() {
                         {q.examples.map((ex) => <button key={ex} type="button" className="chip-suggest" onClick={() => setText(ex)}>{ex}</button>)}
                       </div>
                     )}
-                    <p className="wiz-foot">{q.type === 'long' ? 'Press Continue when you are done' : 'Press Enter to continue (Shift+Enter for a new line)'} · or tap the mic and say it</p>
+                    <p className="wiz-foot">Tap Continue when you are done · or tap the mic and say it</p>
                   </div>
                 )}
 
@@ -871,57 +852,37 @@ export default function Plan() {
 
             {error && <div className="mt-5"><Alert onClose={() => setError('')}>{error}</Alert></div>}
 
-            <div className="wiz-actions">
-              {!finished && <button type="button" onClick={goBack} disabled={isFirst || building} className="wiz-back">← Back</button>}
-              {!finished && <span className="flex-1" />}
-              {!finished && q?.optional && !q.done && <button type="button" onClick={skip} className="wiz-skip">Skip</button>}
-              {!finished && project.kind === 'flyer' && b.name && q && !['mode', 'paste', 'name'].includes(q.id) && !q.done && <button type="button" onClick={makeNow} disabled={building || reading} className="wiz-now">Make it now</button>}
-              {!finished && needsContinue && <Button type="submit" size="lg" className="wiz-go" loading={reading} disabled={continueDisabled}>{continueLabel}</Button>}
-              {finished && (
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-                  <Button type="button" size="lg" className="w-full sm:w-auto" loading={building} onClick={() => (project.plan && project.code && b.done && !answersChanged ? navigate(`/p/${id}/studio`) : build(b))}>
-                    {project.plan && project.code ? (answersChanged ? `Remake ${what} with updated answers` : `Open my ${what}`) : `Make my ${what}`}
-                  </Button>
-                  {project.plan && project.code && !answersChanged && <button type="button" onClick={() => build(b)} disabled={building} className="text-sm font-semibold text-ink-mute hover:text-ink">Remake {what} from these answers</button>}
-                  {project.plan && project.code && answersChanged && <button type="button" onClick={() => navigate(`/p/${id}/studio`)} className="text-sm font-semibold text-ink-mute hover:text-ink">Keep current {what} for now</button>}
-                </div>
-              )}
-            </div>
           </motion.form>
         </section>
-
-        {/* right: your ad so far */}
-        <aside className="wiz-side">
-          <div className="surface p-5">
-            <h2 className="font-bold">Your {what} so far</h2>
-            <dl className="mt-3 space-y-2.5 text-sm">
-              {b.name && <div><dt className="text-ink-mute">{isBirthday(b) ? 'Celebrating' : 'About'}</dt><dd className="font-semibold">{b.name}{b.category ? ` · ${b.category}` : ''}</dd></div>}
-              {b.relationship && <div><dt className="text-ink-mute">Your relationship</dt><dd className="font-semibold">{b.relationship}</dd></div>}
-              {b.milestone && <div><dt className="text-ink-mute">Milestone</dt><dd className="font-semibold">{b.milestone}</dd></div>}
-              {b.personalMessage && <div><dt className="text-ink-mute">Your message</dt><dd className="font-semibold">{b.personalMessage}</dd></div>}
-              {b.headline && <div><dt className="text-ink-mute">Message</dt><dd className="font-semibold">{(b.headlines || [b.headline]).join(', ')}</dd></div>}
-              {b.aspect && <div><dt className="text-ink-mute">Format</dt><dd className="font-semibold">{ASPECT_OPTS.find((o) => o.v === b.aspect)?.l} {b.duration ? `· ${duration(b.duration)}` : ''}</dd></div>}
-              {b.scenes?.length > 0 && <div><dt className="text-ink-mute">Scenes</dt><dd className="font-semibold">{b.scenes.map((id) => SCENE_OPTIONS.find((o) => o.id === id)?.t || id).join(', ')}</dd></div>}
-              {b.colors?.primary && <div><dt className="text-ink-mute">Colours</dt><dd className="flex gap-1">{Object.values(b.colors).map((c) => <span key={c} className="size-5 rounded-full ring-1 ring-black/10" style={{ background: c }} />)}</dd></div>}
-            </dl>
-            {pics.length > 0 && (
-              <ul className="mt-3 grid grid-cols-5 gap-1.5">
-                {pics.map((a) => <li key={a.id}><img src={a.url} alt={a.name} className={`aspect-square w-full rounded-lg bg-white ${a.role === 'logo' ? 'object-contain p-0.5' : 'object-cover'}`} /></li>)}
-              </ul>
-            )}
-            {!b.name && <p className="mt-2 text-sm text-ink-soft">Answer the questions and I'll make the {what} for you. Paste pictures any time (up to {MAX_PICS}).</p>}
-          </div>
-          {project.plan && (
-            <div className="surface p-5">
-              <h2 className="font-bold">Plan</h2>
-              <p className="text-sm text-ink-mute">{what === 'flyer' ? `Flyer · ${project.plan.aspect_ratio}` : `${duration(project.plan.duration_seconds)} · ${ASPECTS[project.plan.aspect_ratio]?.label} · ${project.plan.scenes.length} scenes`}</p>
-              <ol className="mt-3 max-h-64 space-y-1.5 overflow-auto text-sm">
-                {project.plan.scenes.map((s) => <li key={s.id} className="rounded-xl bg-lilac px-3 py-2">{what !== 'flyer' && <span className="tabular-nums text-ink-mute">{s.start}–{s.end}s</span>} {[].concat(s.on_screen_text).filter(Boolean).join(' · ')}</li>)}
-              </ol>
+        <div className="plan-actions m-fixed" role="group" aria-label="Question actions">
+          {!finished && <button type="button" onClick={goBack} disabled={isFirst || building} className="plan-back press" aria-label="Back to the previous question"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>}
+          {!finished && q?.optional && !q.done && <button type="button" onClick={skip} className="plan-skip press">Skip</button>}
+          {!finished && project.kind === 'flyer' && b.name && q && !['mode', 'paste', 'name'].includes(q.id) && !q.done && <button type="button" onClick={makeNow} disabled={building || reading} className="plan-skip press">Make it now</button>}
+          {!finished && needsContinue && <Button type="submit" form="plan-form" size="lg" className="plan-go flex-1" loading={reading} disabled={continueDisabled}>{continueLabel}</Button>}
+          {finished && (
+            <div className="flex w-full flex-col gap-2">
+              <Button type="button" size="lg" className="plan-go w-full" loading={building} onClick={() => (project.plan && project.code && b.done && !answersChanged ? navigate(`/p/${id}/studio`) : build(b))}>
+                {project.plan && project.code ? (answersChanged ? `Remake ${what} with updated answers` : `Open my ${what}`) : `Make my ${what}`}
+              </Button>
+              {project.plan && project.code && !answersChanged && <button type="button" onClick={() => build(b)} disabled={building} className="plan-skip press">Remake {what} from these answers</button>}
+              {project.plan && project.code && answersChanged && <button type="button" onClick={() => navigate(`/p/${id}/studio`)} className="plan-skip press">Keep current {what} for now</button>}
             </div>
           )}
-        </aside>
+        </div>
       </div>
+      <Sheet open={answersOpen} onClose={() => setAnswersOpen(false)} title="Your answers">
+        <ul className="flex flex-col gap-2">
+          {shownQs.filter(({ qq }) => qq.id !== 'mode').map(({ qq, i }) => {
+            const v = valueOf(qq, b, pics.length); const has = v !== undefined;
+            return (
+              <li key={qq.id}><button type="button" disabled={!has || building} onClick={() => { setAnswersOpen(false); setBackMode(false); setEditing(true); setStep(i); }} className="press flex min-h-[56px] w-full flex-col items-start justify-center rounded-2xl bg-lilac px-4 py-2 text-left disabled:opacity-50">
+                <span className="text-[12px] font-semibold uppercase tracking-wide text-ink-mute">{GROUP_OF[qq.id] || 'Start'}</span>
+                <span className="line-clamp-2 break-words text-[15px] font-medium">{has ? label(qq, v, b, styles) : qq.id === q?.id ? 'Answering now' : 'Not answered yet'}</span>
+              </button></li>
+            );
+          })}
+        </ul>
+      </Sheet>
       {toast && <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white shadow-xl" role="status">{toast}</div>}
     </div>
   );

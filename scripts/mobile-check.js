@@ -136,8 +136,45 @@ async function checkLibrary() {
   if (bad.length) { failed++; console.log('FAIL  library'); bad.forEach((b) => console.log('        ' + b)); } else console.log('PASS  library');
 }
 
+// Create flow: one question per screen, a thumb-reach button that stays above the keyboard, Back works, no desktop columns.
+async function checkCreate() {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.setRequestInterception(true);
+  page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));
+  await page.evaluateOnNewDocument((k) => { try { localStorage.setItem('animora-key', k); } catch { /* fine */ } }, KEYS.empty);
+  const bad = [];
+  const wait = (ms = 450) => new Promise((r) => setTimeout(r, ms));
+  const heading = () => page.$eval('main h2', (h) => h.textContent).catch(() => '');
+  const tapOption = (re) => page.evaluate((src) => { const b = [...document.querySelectorAll('main .option')].find((x) => new RegExp(src, 'i').test(x.textContent)); b?.click(); return !!b; }, re);
+  await page.goto(base + '/new/video', { waitUntil: 'networkidle2' });
+  await page.waitForSelector('main h2', { timeout: 15000 });
+  if (await page.$('.wiz-rail, .wiz-side, .wiz-grid')) bad.push('the desktop columns (rail / side panel) are still in the page');
+  if (!(await page.$('.plan-progress'))) bad.push('no progress line');
+  bad.push(...(await page.evaluate(audit)).map((p) => `question 1: ${p}`));
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'create-1.png') });
+  if (!(await tapOption('one question at a time'))) bad.push('no "one question at a time" option'); await wait();
+  if (!(await tapOption('food'))) bad.push('no Food option'); await wait();
+  const nameQ = await heading();
+  if (!/called/i.test(nameQ)) bad.push(`expected the name question, got "${nameQ}"`);
+  await page.type('textarea#wiz-in', 'Kemi Cakes');
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'create-name.png') });
+  await page.setViewport({ width: 390, height: 500, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(600);   // like the keyboard opening
+  const btn = await page.evaluate(() => { const b = document.querySelector('button[type=submit].plan-go'); if (!b) return null; const r = b.getBoundingClientRect(); return { bottom: r.bottom, top: r.top, h: r.height, vh: innerHeight, off: b.disabled }; });
+  if (!btn) bad.push('no Continue button on a typed question');
+  else {
+    if (btn.bottom > btn.vh + 1 || btn.top < 0) bad.push(`Continue is not on screen when the keyboard is up (top ${Math.round(btn.top)}, bottom ${Math.round(btn.bottom)}, window ${btn.vh})`);
+    if (btn.h < 48) bad.push(`Continue is only ${Math.round(btn.h)}px tall`);
+  }
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait();
+  if (await page.$('button.plan-back')) { await page.click('button.plan-back'); await wait(); if (/called/i.test(await heading())) bad.push('Back did not return to the previous question'); } else bad.push('no Back button');
+  await page.close();
+  if (bad.length) { failed++; console.log('FAIL  create flow'); bad.forEach((b) => console.log('        ' + b)); } else console.log('PASS  create flow');
+}
+
 for (const r of READY) await check(r, true);
 await checkNav();
+await checkCreate();
 await checkLibrary();
 if (all) for (const r of PENDING) await check(r, false);
 

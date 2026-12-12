@@ -61,3 +61,27 @@ a.m-card:active, button.m-card:active { transform: scale(.985); }
   .m-skel { animation: none; } .m-btn, .m-btn:active { transition: none; transform: none; }
 }
 }
+
+/* ---- create flow (Plan): one question per screen, actions pinned to the thumb zone */
+@layer components {
+  .plan-screen { min-height: var(--vvh, 100dvh); display: flex; flex-direction: column; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .plan-column { flex: 1; display: flex; flex-direction: column; padding: 0 var(--m-gap); }
+  .plan-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .plan-progress { padding: 4px 0 6px; }
+  .plan-card { padding: 8px 0 16px; }
+  .plan-card .wiz-q { font-size: 26px; max-width: none; }
+  .plan-card .wiz-hint { font-size: 16px; }
+  .plan-card .wiz-field { max-width: none; }
+  .plan-card .options, .plan-card .options-wide { grid-template-columns: minmax(0, 1fr) !important; }
+  .plan-card .scene-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .plan-card .option { min-height: 56px; }
+  .plan-actions { position: fixed; bottom: 0; left: 0; right: 0; z-index: 35; display: flex; align-items: center; gap: 8px; padding: 10px var(--m-gap) calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--color-paper) 96%, transparent); backdrop-filter: blur(16px); border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
+  .plan-back { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 18px; background: color-mix(in srgb, var(--color-ink) 8%, transparent); color: var(--color-ink); }
+  .plan-back:disabled { opacity: .35; }
+  .plan-skip { min-height: 52px; padding: 0 14px; font-size: 16px; font-weight: 650; color: var(--color-ink-soft); border-radius: 18px; }
+  .plan-go { min-height: 52px; }
+}
+
+@layer components {
+  .wiz-kind-switch { min-height: 44px; }
+}
