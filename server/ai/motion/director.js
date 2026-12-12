@@ -76,6 +76,11 @@ YOU ARE ALSO THE COPY EDITOR. People type messily: typos, ALL CAPS, slang, broke
 - Drop gibberish. Never copy a messy phrase as it is. Never repeat the same line in two beats.
 - Prices as "₦5,000". Names, prices, phone numbers, handles and addresses must stay EXACTLY right.
 
+THINK FIRST (before any beat): who will watch this and where? what is the occasion? what ONE specific idea would make a stranger stop and feel something? Put that thinking in "concept" (idea, audience, occasion in one sentence).
+- The owner's answers are material, not copy. Rewrite them as polished lines; never paste a raw answer, an instruction or a placeholder onto the screen.
+- When the owner gave little, or said things like "anything", "random", "you decide", "surprise me", "up to you": INVENT a concrete, tasteful idea for the occasion yourself (a theme, a story, a line people would repeat). Their instruction words are NOT content and must never appear on screen.
+- Never invent a phone number, website, address, price or name that was not given. A website or "visit / call / order / follow" line appears ONLY if the owner gave that detail and this is an advert.
+
 HOW TO DIRECT
 1. Find the one idea this business should be remembered for, then build the film around it.
 2. Shape: follow THE STRUCTURE in the brief: its OPENING and ENDING are fixed (do not open on a title card or end on the standard card unless it says so). Between them, 3-6 beats that suit THIS content, using their photos and real objects only where the content calls for them. A "button" beat with the real call to action belongs only to a business selling something.
@@ -198,16 +203,19 @@ export async function directMotion({ plan, brief = null, assets = [], themeColor
   const personalBirthday = isPersonalBirthdayBrief(brief || {}, plan);
   const logo = personalBirthday ? null : (assets || []).find((a) => (a.kind || 'image') === 'image' && (a.role === 'logo' || /logo/i.test(a.name || '')));
   let beats = null, font = rules.font, concept = '', aiMotion = null;
-  if (useAi && !personalBirthday) {
+  // a personal film that carries the owner's own words keeps them exactly; the AI writes only when they gave none (it invents, never paraphrases a message)
+  const ownWords = personalBirthday && !!(brief?.personalMessage || (brief?.memories || []).length);
+  if (useAi && !ownWords) {
     try {
       const f = factsFrom(plan, brief || {}, assets);
-      const facts = { brand: rules.brand, category: f.cat, messages: f.headlines, strengths: f.features, products: f.products, call_to_action: f.cta, contact: f.phone, address: f.address, goal: f.goal, offer: brief?.offer, when: brief?.when, extra: brief?.extra, pasted: brief?.pasteText ? String(brief.pasteText).slice(0, 2500) : undefined };
+      const personal = (brief?.kind === 'personal') || personalBirthday;
+      const facts = personal ? { occasion: brief?.category || f.cat, person: brief?.name || undefined, relationship: brief?.relationship, milestone: brief?.milestone, owner_message: brief?.personalMessage, memories: brief?.memories, extra: brief?.extra, pasted: brief?.pasteText ? String(brief.pasteText).slice(0, 1500) : undefined } : { brand: rules.brand, category: f.cat, messages: f.headlines, strengths: f.features, products: f.products, call_to_action: f.cta, contact: f.phone, address: f.address, goal: f.goal, offer: brief?.offer, when: brief?.when, extra: brief?.extra, pasted: brief?.pasteText ? String(brief.pasteText).slice(0, 2500) : undefined };
       const assetLines = (assets || []).filter((a) => (a.kind || 'image') === 'image').map((a) => `- url "${a.url}" (${a.role || 'photo'}${a.description ? `, shows: ${a.description}` : ''})`).join('\n') || '- none';
       const wants = [].concat(brief?.scenes || []).filter((id) => MOTION_WANTS[id]);
       const wantLine = wants.length ? `\n\nTHE OWNER CHOSE THESE BEATS (include each, adapted to this business): ${wants.map((id) => `${id} -> ${MOTION_WANTS[id].join(' or ')}`).join('; ')}.` : '';
       const { text } = await withDeadline(geminiGenerate({
         system: system({ duration, aspect }),
-        messages: [{ role: 'user', images, text: `THE LOOK (the owner's chosen style): ${look.theme} stages ("bg": "${look.theme}" for most beats; one or two contrasting beats are fine), ${look.energy} energy${look.energy === 'high' ? ' (fast cuts, "slam" hooks, whip/zoom/drop transitions)' : look.energy === 'calm' ? ' (unhurried, "build" or "glow" hooks, push/fade/rise transitions)' : ''}.\n\nTHE BUSINESS (facts you may use, typed by the owner; clean them up): ${JSON.stringify(facts)}\n\nASSETS (use exact urls):\n${assetLines}${wantLine}${avoid.length ? `\n\nTHE LAST VERSION USED THESE BEATS (make this one clearly different: another hook, another order, another stage colour): ${avoid.join(', ')}${prevConcept ? `. Its idea was: "${prevConcept}"` : ''}` : ''}\n\nCREATIVE DIRECTION: ${dir.concept} STORYTELLING ANGLE FOR THIS FILM (follow it; do not use the standard recipe): ${angle[1]}\n\nTHE STRUCTURE (fixed, from the content):\n${structureBrief(structure)}${group !== 'business' ? `\n\nTHIS IS NOT AN ADVERT. Never use these beats: ${[...UI_BEATS].join(', ')}, and no price, offer, order or shop language.` : `\n\nUse at most ONE phone-screen beat (${[...UI_BEATS].join(', ')}), and only if it genuinely fits this business; a WhatsApp chat is only for businesses that take orders on WhatsApp.`}\n\nA rule-based draft (arrangement only, you may ignore it): ${JSON.stringify(rules.beats.map((b) => b.type + (b.layout ? ':' + b.layout : '')))}\n\nDirect the film. ${duration} seconds, ${aspect}.` }],
+        messages: [{ role: 'user', images, text: `THE LOOK (the owner's chosen style): ${look.theme} stages ("bg": "${look.theme}" for most beats; one or two contrasting beats are fine), ${look.energy} energy${look.energy === 'high' ? ' (fast cuts, "slam" hooks, whip/zoom/drop transitions)' : look.energy === 'calm' ? ' (unhurried, "build" or "glow" hooks, push/fade/rise transitions)' : ''}.\n\nTHE BUSINESS (facts you may use, typed by the owner; clean them up): ${JSON.stringify(facts)}\n\nASSETS (use exact urls):\n${assetLines}${wantLine}${avoid.length ? `\n\nTHE LAST VERSION USED THESE BEATS (make this one clearly different: another hook, another order, another stage colour): ${avoid.join(', ')}${prevConcept ? `. Its idea was: "${prevConcept}"` : ''}` : ''}\n\nCREATIVE DIRECTION: ${dir.concept} STORYTELLING ANGLE FOR THIS FILM (follow it; do not use the standard recipe): ${angle[1]}\n\nTHE STRUCTURE (fixed, from the content):\n${structureBrief(structure)}${group !== 'business' ? `\n\nTHIS IS NOT AN ADVERT. Never use these beats: ${[...UI_BEATS].join(', ')}, and no price, offer, order or shop language. NO website, NO phone number, NO "visit", "call", "order", "follow" or "subscribe" line unless the owner gave one. Write warm, specific lines for this person and occasion, using the owner's own words where they gave a message; never invent facts about the person.` : `\n\nUse at most ONE phone-screen beat (${[...UI_BEATS].join(', ')}), and only if it genuinely fits this business; a WhatsApp chat is only for businesses that take orders on WhatsApp.`}\n\nA rule-based draft (arrangement only, you may ignore it): ${JSON.stringify(rules.beats.map((b) => b.type + (b.layout ? ':' + b.layout : '')))}\n\nDirect the film. ${duration} seconds, ${aspect}.` }],
         model: MODEL, temperature: 0.9, maxOutputTokens: 8000, json: true, timeoutMs: DEADLINE, thinking: THINK,
       }), DEADLINE, 'The AI director');
       const j = JSON.parse(String(text).match(/\{[\s\S]*\}/)[0]);
@@ -240,7 +248,7 @@ export async function directMotion({ plan, brief = null, assets = [], themeColor
   const sig = { ...signatureOf(beats, look), angle: angle[0], presentation: structure.presentation?.id || '', motion, intended: { opening: structure.opening, ending: structure.ending, photos: structure.photos } };
   remember(sig);
   const data = { W, H, qa: qa.fixes, angle: angle[0], motion, sig, concept, seed: seedOf(`${rules.brand}${salt}${Math.random()}`), brand: rules.brand, logo: logo?.url || null, font: look.ui || font, look, accent: rules.accent, accent2: look.accent2, beats, sound: sound === 'none' ? 'none' : 'on', music };
-  return { html: motionHtml(data), data, concept, source: aiBeats ? 'gemini' : 'template', aiSkipped: !!personalBirthday };
+  return { html: motionHtml(data), data, concept, source: aiBeats ? 'gemini' : 'template', aiSkipped: ownWords };
 }
 
 /** Plain-words edit of a Motion film: Gemini gets the storyboard and returns a new one. */

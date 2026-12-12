@@ -405,7 +405,7 @@ async function runGenerate(p, user) {
   } catch (e) {
     console.error('[generate]', e);
     await q(`UPDATE projects SET status=CASE WHEN code_html IS NULL THEN 'planning' ELSE 'ready' END, gen_state='failed', gen_error=$2 WHERE id=$1`,
-      [p.id, `Something went wrong making the video (${String(e.message).slice(0, 120)}). Press Make my video to try again.`]).catch(() => {});
+      [p.id, e.busy ? e.message : 'Something went wrong making the video. Press Make my video to try again.']).catch(() => {});
     await notifyUser(user.id, { title: "Your video didn't finish", body: `${name}: open Animora and press Make my video to try again.`, url: `/p/${p.id}/studio`, tag: `gen-${p.id}` });
   }
 }

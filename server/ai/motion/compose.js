@@ -303,7 +303,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
     const relationship = sceneText(brandScene)[1] || (brief.relationship ? `From your ${String(brief.relationship).replace(/^(my|our)\s+/i, '')}` : 'A day all about you');
     const details = storyScenes.filter((scene) => scene.purpose === 'detail').flatMap(sceneText);
     const endingScene = storyScenes.find((scene) => scene.purpose === 'cta') || storyScenes.at(-1);
-    const closing = sceneText(endingScene)[0] || `Blessed new age, ${f.brand}!`;
+    const closing = sceneText(endingScene)[0] || (f.brand && f.brand !== 'Someone special' ? `Blessed new age, ${f.brand}!` : 'Blessed new age!');
     const intro = B.brand(); intro.tagline = relationship;
     const photoBeat = photos.length ? B.photos() : null;
     if (photoBeat) photoBeat.lines = [f.brand];

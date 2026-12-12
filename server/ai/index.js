@@ -14,6 +14,7 @@ import { describeAssets, upgradeRuntime } from './describe.js';
 import { isFlyer, editFlyer } from './flyer.js';
 import { THEMES } from './themes.js';
 import { adjustDesign, changesFromText } from './adjust.js';
+import { isThinBrief, isPlaceholder, busyError } from './placeholder.js';
 import { directCinema, cinemaEdit, isCinema, readCinema, CINEMA_ASPECTS } from './cinema/index.js';
 import { directMotion, motionEdit, motionOfflineEdit, isMotion, readMotion, MOTION_ASPECTS } from './motion/index.js';
 import { piecesFilm, piecesEdit, isPieces, PIECES_ASPECTS, isTemplateBrief } from './pieces/index.js';
@@ -130,7 +131,7 @@ export const CALM_NOTE = "Made with Animora's built-in designer.";
 export async function generateCode(args) {
   try { return await generateCodeChecked(args); }
   catch (e) {
-    if (!args?.plan) throw e;
+    if (!args?.plan || e.busy) throw e;
     console.warn('[ai] every engine failed, using the built-in designer:', e.message);
     const themeKey = themeKeyFor(args.style);
     const html = templateFromPlan(enrichPlan(args.plan, args.assets || []), { themeKey, salt: args.previous ? String(Date.now()) : '' });
@@ -142,7 +143,12 @@ async function generateCodeChecked(args) {
   const b = args.brief || {};
   if (args.plan) qaPlan(b, args.plan);
   if (process.env.ANIMORA_FORCE_THROW === '1') throw new Error('forced failure (test)');
+  // nothing concrete to build from: only the AI can invent something worth watching, so without it say so instead of making a poor film
+  const planName = String(args.plan?.business?.name || '').trim();
+  const thin = isThinBrief(b) && (!planName || /^(your business|someone special)$/i.test(planName) || isPlaceholder(planName));   // a plan made in the chat already holds the business
+  if (thin && !config.useGemini) throw busyError();
   const out = await generateCodeInner(args);
+  if (thin && out.source !== 'gemini') throw busyError();
   if (out && !out.reason && !config.useGemini) out.reason = 'ai-off';
   // the length the owner asked for was kept: say plainly if content had to be left out (or the film made longer) to stay readable
   if (out && args.plan?.duration_note && !out.notice) out.notice = args.plan.duration_note;

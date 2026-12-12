@@ -4,6 +4,7 @@
 // Each answer is stored once, so no question is ever asked twice. This file turns the finished brief
 // into the plan the rest of AdFlash uses: Gemini writes it when available, our own rules otherwise.
 
+import { realText, realList, realName as realNameOnly } from './placeholder.js';
 import { config } from '../config.js';
 import { geminiGenerate } from '../engine/gemini.js';
 import { birthdayPhotoAssets, isPersonalBirthdayBrief } from './personal.js';
@@ -84,7 +85,10 @@ function realName(name, category) {
 }
 export function cleanBrief(b = {}) {
   const rn = realName(b.name, b.category);
-  b = { ...b, name: rn.n, category: rn.cat };
+  b = { ...b, name: realNameOnly(rn.n), category: rn.cat };
+  // instructions such as "anything" or "random" are not content: nothing like that may reach the screen
+  for (const k of ['headlines', 'features', 'products', 'memories', 'goals', 'ctas', 'phrases']) if (Array.isArray(b[k])) b[k] = realList(b[k]);
+  for (const k of ['headline', 'goal', 'cta', 'personalMessage', 'offer', 'when', 'relationship', 'milestone']) if (typeof b[k] === 'string') b[k] = realText(b[k]);
   const out = {
     name: titleFromName(b.name), category: str(b.category, 60),
     relationship: str(b.relationship, 50), milestone: str(b.milestone, 60),
@@ -247,15 +251,15 @@ export function fitScenes(scenes, D, minScene = MIN_SCENE_SECONDS) {
 function birthdayPlan(b, { assets, limits, palette }) {
   const min = limits.minSeconds || 15, max = limits.maxSeconds || 300;
   const photos = birthdayPhotoAssets(assets, b);
-  const name = b.name || 'Someone special';
+  const named = !!b.name, name = b.name || 'Someone special';
   const relationship = str(b.relationship, 40).replace(/^(my|our)\s+/i, '').toLowerCase();
   const age = birthdayAge(b.milestone);
-  const greeting = `Happy${age ? ` ${age}` : ''} Birthday${name ? `, ${name}` : ''}!`;
+  const greeting = `Happy${age ? ` ${age}` : ''} Birthday${named ? `, ${name}` : ''}!`;
   const memories = (b.memories || []).flatMap((x) => shortPersonalLines(x, 2)).slice(0, 4);
   const message = b.personalMessage
     ? shortPersonalLines(b.personalMessage, 8)
     : ['May your new age be filled with blessings.', 'Wishing you joy, good health and beautiful opportunities.', "I'm so happy to celebrate you."];
-  const closing = `Blessed new age, ${name}!`;
+  const closing = named ? `Blessed new age, ${name}!` : 'Blessed new age!';
   const lines = [
     { purpose: 'hook', text: [greeting], weight: 1.25, photo: photos[0] },
     { purpose: 'brand', text: [name, relationship ? `From your ${relationship}` : 'A day all about you'], weight: 1.05 },
