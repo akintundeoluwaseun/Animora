@@ -12,7 +12,7 @@ import { Sheet } from '../ui/index.js';
 import { creditsLeft } from './BuyCredits.jsx';
 
 export function modeFor(pathname, signedIn = false) {
-  if (pathname === '/__kit' || pathname === '/checkout' || pathname === '/admin') return 'bare';   // Checkout has its own pay bar
+  if (pathname === '/checkout' || pathname === '/admin') return 'bare';   // Checkout has its own pay bar
   if (pathname === '/') return 'app';
   if (pathname === '/pricing') return signedIn ? 'app' : 'site';   // signed in: Pricing stays inside the app
   if (pathname.startsWith('/p/') || pathname.startsWith('/new/')) return 'focus';
@@ -237,27 +237,6 @@ function MeSheet({ open, onClose }) {
       <div className="mt-4"><Account /></div>
       <div className="mt-4 flex justify-center"><BuiltBy /></div>
     </Sheet>
-  );
-}
-
-function AppTopBar() {   // phones only: logo, the library you're in, videos left
-  const { user } = useAuth();
-  const { pathname } = useLocation();
-  const left = user ? creditsLeft(user) : null;
-  const kind = pathname.startsWith('/flyers') ? 'flyer' : pathname.startsWith('/videos') ? 'video' : null;
-  return (
-    <header className="sticky top-0 z-30 border-b border-ink/8 bg-white/88 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-      <div className="flex h-14 items-center gap-2 px-4">
-        <Logo />
-        {kind && <span className={`ml-1 rounded-full px-2.5 py-1 text-[12px] font-bold ${kind === 'flyer' ? 'bg-flyer-soft text-flyer' : 'bg-video-soft text-video'}`}>{kind === 'flyer' ? 'Flyers' : 'Videos'}</span>}
-        <ThemeToggle className="ml-auto !size-9" />
-        {left !== null && (
-          <Link to="/pricing" className="press flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-3 py-1.5 text-[13px] font-semibold text-ink-soft">
-            <span className="size-2 rounded-full bg-money" aria-hidden="true" /><b className="tabular-nums text-ink">{left}</b> left
-          </Link>
-        )}
-      </div>
-    </header>
   );
 }
 

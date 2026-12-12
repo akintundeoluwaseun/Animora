@@ -8,7 +8,7 @@ import path from 'node:path';
 import puppeteer from 'puppeteer';
 
 // Routes that have been rebuilt for phones: these must pass. Each redesign task appends its routes.
-export const READY = ['/__kit', '/', '/videos@empty', '/videos@full', '/flyers@empty', '/flyers@full', '/styles@full', '/pricing@full', '/checkout@full', '/admin'];
+export const READY = ['/', '/videos@empty', '/videos@full', '/flyers@empty', '/flyers@full', '/styles@full', '/pricing@full', '/checkout@full', '/admin'];
 // Everything else still on the old layout: reported with --all so progress is visible.
 const PENDING = [];
 // Each device key is its own private account. 'empty' never makes anything; 'full' gets seeded projects (one with a very long name).
