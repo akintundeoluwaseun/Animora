@@ -114,6 +114,8 @@ export function composeStory({ facts: f, duration, seed, look: lookId, aspect, o
   if (hookType === 'cover') hookData.lines = feats.slice(0, 3);
   if (hookType === 'matte') hookData.word = word;
   add(hookType, hookData, 10, hookType === 'hook' ? hookV : undefined);
+  // a personal film says what the owner wrote to the person: their message is the heart of it, so those lines are kept before anything else is cut
+  if (f.personalBirthday) (f.personalLines || []).slice(0, 3).forEach((t) => add('statement', { text: t, label: f.name }, 8));
   const rest = photos.filter((p) => !(p0 && hookV !== 'type' && p === p0));
   const cap = (i) => feats[i] || f.products[i]?.title || '';
   // each further picture gets the layout that suits it: a cut-out product steps out of a frame, an app shows on a phone,
