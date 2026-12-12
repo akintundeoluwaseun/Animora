@@ -89,30 +89,32 @@ async function check(spec, mustPass) {
   else console.log(`PASS  ${spec}`);
 }
 
-// Navigation: a docked bottom bar with five slots on library screens, none inside a project; "Me" and "Create" open bottom sheets.
+// Navigation: a floating bottom dock with three slots (Home, Create, Library) on app screens, none inside a project; the avatar (Me) and Create open bottom sheets.
 async function checkNav() {
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.setRequestInterception(true);
   page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));
   const bad = [];
-  for (const route of ['/videos', '/flyers', '/styles']) {
+  for (const route of ['/', '/videos', '/flyers', '/styles']) {
     await page.goto(base + route, { waitUntil: 'networkidle2' });
     const bar = await page.evaluate(() => { const n = document.querySelector('nav.dock'); if (!n) return null; const r = n.getBoundingClientRect(); return { left: r.left, width: r.width, bottom: r.bottom, h: r.height, slots: n.querySelectorAll('a, button').length, vh: innerHeight }; });
     if (!bar) { bad.push(`${route}: no bottom tab bar`); continue; }
-    if (bar.slots !== 5) bad.push(`${route}: tab bar has ${bar.slots} slots, wanted 5`);
-    if (Math.round(bar.left) !== 0 || Math.round(bar.width) !== 390 || Math.round(bar.bottom) !== bar.vh) bad.push(`${route}: tab bar is not docked edge to edge (left ${Math.round(bar.left)}, width ${Math.round(bar.width)}, bottom ${Math.round(bar.bottom)})`);
-    if (bar.h < 56) bad.push(`${route}: tab bar is only ${Math.round(bar.h)}px tall`);
+    if (bar.slots !== 3) bad.push(`${route}: dock has ${bar.slots} slots, wanted 3`);
+    if (Math.round(bar.bottom) !== bar.vh) bad.push(`${route}: dock is not at the bottom (bottom ${Math.round(bar.bottom)} of ${bar.vh})`);
+    if (bar.h < 56) bad.push(`${route}: dock is only ${Math.round(bar.h)}px tall`);
   }
   await page.goto(base + '/videos', { waitUntil: 'networkidle2' });
-  await page.evaluate(() => [...document.querySelectorAll('nav.dock button')].find((b) => /me/i.test(b.getAttribute('aria-label') || b.textContent))?.click());
+  await page.evaluate(() => document.querySelector('header.m-bar button[aria-label^="Me"]')?.click());
   await new Promise((r) => setTimeout(r, 400));
   if (!(await page.$('.m-sheet'))) bad.push('Me does not open a bottom sheet');
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'me.png') });
   await page.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 400));
   if (await page.$('.m-sheet')) bad.push('Escape does not close the Me sheet');
   await page.evaluate(() => [...document.querySelectorAll('nav.dock button')].find((b) => /create/i.test(b.getAttribute('aria-label') || b.textContent))?.click());
   await new Promise((r) => setTimeout(r, 400));
   if (!(await page.$('.m-sheet'))) bad.push('Create does not open a bottom sheet');
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'create-sheet.png') });
   await page.goto(base + '/new/video', { waitUntil: 'networkidle2' });
   if (await page.$('nav.dock')) bad.push('/new/video still shows the tab bar');
   await page.close();
@@ -130,7 +132,7 @@ async function checkLibrary() {
   const wait = (ms = 350) => new Promise((r) => setTimeout(r, ms));
   await page.goto(base + '/videos', { waitUntil: 'networkidle2' });
   const rows = await page.$$eval('main ul > li', (l) => l.length);
-  if (rows !== 3) bad.push(`/videos shows ${rows} project rows, wanted the 3 seeded videos`);
+  if (rows !== 4) bad.push(`/videos shows ${rows - 1} projects, wanted the 3 seeded videos`);
   const flyersOnVideos = await page.evaluate(() => /Owambe night/.test(document.body.innerText));
   if (flyersOnVideos) bad.push('/videos lists a flyer');
   await page.click('button[aria-label^="More for"]'); await wait();
@@ -142,7 +144,7 @@ async function checkLibrary() {
   if (!/^Delete “/.test(title)) bad.push(`delete does not name the project: "${title}"`);
   await clickItem('^Keep it'); await wait();
   const still = await page.$$eval('main ul > li', (l) => l.length);
-  if (still !== 3) bad.push('Keep it still removed a project');
+  if (still !== 4) bad.push('Keep it still removed a project');
   await page.close();
   if (bad.length) { failed++; console.log('FAIL  library'); bad.forEach((b) => console.log('        ' + b)); } else console.log('PASS  library');
 }

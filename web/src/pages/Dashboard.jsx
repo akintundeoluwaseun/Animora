@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, naira, useAuth, usePolling } from '../lib.jsx';
+import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { api, useAuth, usePolling } from '../lib.jsx';
 import { Alert } from '../components/ui.jsx';
 import BuyCredits, { creditsLeft } from '../components/BuyCredits.jsx';
 import { FullView, goFull } from '../components/Preview.jsx';
 import { newPath } from '../components/Shell.jsx';
-import { Screen, Card, Button, Skeleton } from '../ui/index.js';
-import ProjectCard from './dashboard/ProjectCard.jsx';
+import { Screen, Skeleton } from '../ui/index.js';
+import { Poster } from './dashboard/ProjectCard.jsx';
 import ProjectMenu from './dashboard/ProjectMenu.jsx';
-import OtherDevice from './dashboard/OtherDevice.jsx';
 
 // Other pages still import these from here.
 export { StyleCard, StylePicker, KindBadge } from '../components/styleParts.jsx';
@@ -23,7 +22,6 @@ export default function Dashboard({ kind = 'video' }) {   // /videos shows video
   const [pricing, setPricing] = useState(null);
   const [error, setError] = useState('');
   const [buyOpen, setBuyOpen] = useState(false);
-  const [syncOpen, setSyncOpen] = useState(false);
   const [paidMsg, setPaidMsg] = useState('');
   const [menu, setMenu] = useState(null);       // the project whose ⋯ sheet is open
   const flyer = kind === 'flyer';
@@ -39,7 +37,7 @@ export default function Dashboard({ kind = 'video' }) {   // /videos shows video
   // old "new" links (/videos?new=1, /flyers?new=flyer) start the project straight away
   const newParam = params.get('new');
   useEffect(() => { if (newParam) navigate(newPath(newParam === 'video' || newParam === 'flyer' ? newParam : kind), { replace: true }); }, [newParam]); // eslint-disable-line react-hooks/exhaustive-deps
-  const startNew = () => navigate(newPath(kind));
+  const startPath = newPath(kind);
 
   const [full, setFull] = useState(null);   // { html, aspect } of the flyer shown full screen
   // full screen starts inside the tap (browsers only allow it there); the flyer loads into it a moment later
@@ -83,61 +81,36 @@ export default function Dashboard({ kind = 'video' }) {   // /videos shows video
   const limit = pricing?.proVideosPerMonth || 30;
   const left = user ? creditsLeft(user) : null;
   const count = projects?.length;
-  const tone = flyer ? '!bg-flyer' : '!bg-video';
-
   return (
-    <Screen tabs title={flyer ? 'Flyers' : 'Videos'} sub={count ? `${count} ${flyer ? 'flyer' : 'video'}${count === 1 ? '' : 's'}` : undefined}>
+    <Screen tabs title="Library" large={false}>
       {full && <FullView html={full.html} aspect={full.aspect} still onClose={() => setFull(null)} />}
       <div className="flex flex-col gap-3">
-        <Button full size="lg" className={tone} onClick={startNew}><Plus />New {flyer ? 'flyer' : 'video'}</Button>
+        <nav className="lib-switch" aria-label="Library">
+          <NavLink to="/videos" aria-current={flyer ? undefined : 'page'} replace>Videos</NavLink>
+          <NavLink to="/flyers" aria-current={flyer ? 'page' : undefined} replace>Flyers</NavLink>
+        </nav>
 
-        {user && (
-          <Card className="!p-3">
-            <div className="flex min-h-[44px] items-center gap-3 px-1">
-              {left !== null ? <span className="text-[15px] text-ink-soft"><b className="text-[19px] tabular-nums text-ink">{left}</b> {user.credits.free > 0 && !user.credits.paid ? 'free ' : ''}video{left === 1 ? '' : 's'} left</span> : <span className="text-[15px] text-ink-soft">Unlimited videos</span>}
-              {left !== null && <Button variant="secondary" className="ml-auto !min-h-[44px]" onClick={() => setBuyOpen(true)}>Buy {user.credits.packSize}</Button>}
-            </div>
-            {!user.testMode && (
-              <div className="border-t border-ink/8 px-1 pt-2 text-[14px] text-ink-soft">
-                {user.plan === 'pro' ? <span className="flex min-h-[36px] items-center">{user.proVideosRemaining} of {limit} ad-free videos left this month</span>
-                  : <Link to="/checkout" className="flex min-h-[44px] items-center font-semibold text-ink">Upgrade to Pro for {naira(pricing?.proPriceNgn || 5000)}/month</Link>}
-              </div>
-            )}
-            <button type="button" onClick={() => setSyncOpen(true)} className="press mt-1 flex min-h-[44px] w-full items-center gap-2 border-t border-ink/8 px-1 pt-1 text-[14px] font-semibold text-ink-soft">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="4" width="13" height="10" rx="1.5" /><rect x="16" y="8" width="6" height="12" rx="1.5" /><path d="M6 18h6" /></svg>
-              Sync my phone and computer
-            </button>
-          </Card>
+        {user && left !== null && (
+          <div className="lib-pill">
+            <span><b className="tabular-nums">{left}</b> {user.credits.free > 0 && !user.credits.paid ? 'free ' : ''}video{left === 1 ? '' : 's'} left</span>
+            <button type="button" onClick={() => setBuyOpen(true)}>Buy {user.credits.packSize}</button>
+          </div>
         )}
+        {user && !user.testMode && user.plan === 'pro' && <p className="px-1 text-[14px] text-ink-soft">{user.proVideosRemaining} of {limit} ad-free videos left this month</p>}
         {paidMsg && <div className="rounded-2xl border border-money/30 bg-money/10 px-4 py-3 text-[15px] font-semibold" role="status">{paidMsg}</div>}
         <Alert>{error}</Alert>
 
         {!projects ? (
-          <div className="flex flex-col gap-3" aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} h={118} />)}</div>
-        ) : !projects.length ? (
-          <Card tone={flyer ? 'flyer' : 'video'} className="!p-5">
-            <h2 className="text-[24px] font-bold leading-[1.15] tracking-[-0.03em]">{flyer ? 'Your first flyer is a few answers away.' : 'Your first video is a few answers away.'}</h2>
-            <ol className="mt-4 flex flex-col gap-3">
-              {(flyer
-                ? [['Tell me about your business', 'Name, what you sell, your offer. Skip anything you like.'], ['Pick a look', 'Or let Animora choose one that suits you.'], ['Download the picture', 'Ready for WhatsApp, Instagram or print.']]
-                : [['Say what you want', 'A birthday, an invite, a tribute or an ad. One sentence is enough.'], ['Watch the preview', 'Change anything by typing it, like "make it red".'], ['Download the MP4', 'With music and sound, ready for WhatsApp, TikTok or Instagram.']]
-              ).map(([t, d], i) => (
-                <li key={t} className="flex gap-3">
-                  <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[14px] font-bold text-white ${flyer ? 'bg-flyer' : 'bg-video'}`} aria-hidden="true">{i + 1}</span>
-                  <span><b className="block text-[16px]">{t}</b><span className="text-[15px] text-ink-soft">{d}</span></span>
-                </li>
-              ))}
-            </ol>
-            <Button full size="lg" className={`mt-5 ${tone}`} onClick={startNew}>{flyer ? 'Make my first flyer' : 'Make my first video'}</Button>
-          </Card>
+          <div className="poster-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={230} />)}</div>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {projects.map((p) => <ProjectCard key={p.id} p={p} onMenu={setMenu} menuLabel={(x) => `More for ${x.title}`} />)}
+          <ul className="poster-grid">
+            <li><Link to={startPath} className="poster-new press"><span className="ico"><Plus /></span>New {flyer ? 'flyer' : 'video'}</Link></li>
+            {projects.map((p) => <Poster key={p.id} p={p} onMenu={setMenu} menuLabel={(x) => `More for ${x.title}`} />)}
           </ul>
         )}
+        {projects && !projects.length && <p className="px-1 text-center text-[15px] text-ink-soft">{flyer ? 'Your flyers will show up here.' : 'Your videos will show up here.'}</p>}
       </div>
       <ProjectMenu p={menu} onClose={() => setMenu(null)} onDelete={remove} onFull={openFull} />
-      <OtherDevice open={syncOpen} onClose={() => setSyncOpen(false)} onLinked={() => { load(); refresh(); }} />
       <BuyCredits open={buyOpen} onClose={() => setBuyOpen(false)} />
     </Screen>
   );

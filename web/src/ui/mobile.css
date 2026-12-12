@@ -16,7 +16,7 @@
 }
 
 .m-screen { padding: 0 var(--m-gap) calc(var(--m-gap) + env(safe-area-inset-bottom)); min-width: 0; }
-.m-screen[data-tabs="true"] { padding-bottom: calc(var(--m-tabs) + 36px + env(safe-area-inset-bottom)); }
+.m-screen[data-tabs="true"] { padding-bottom: calc(var(--m-tabs) + 52px + env(safe-area-inset-bottom)); }
 
 .m-bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; height: calc(var(--m-bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; background: color-mix(in srgb, var(--color-paper) 88%, transparent); backdrop-filter: blur(18px); border-bottom: 1px solid transparent; transition: border-color .2s; }
 .m-bar[data-solid="true"] { border-bottom-color: color-mix(in srgb, var(--color-ink) 10%, transparent); }

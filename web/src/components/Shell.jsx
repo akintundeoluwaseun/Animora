@@ -10,6 +10,7 @@ import { useInstall } from './InstallApp.jsx';
 import { Logo, PlanBadge, BuiltBy } from './ui.jsx';
 import { Sheet } from '../ui/index.js';
 import { creditsLeft } from './BuyCredits.jsx';
+import OtherDevice from '../pages/dashboard/OtherDevice.jsx';
 
 export function modeFor(pathname, signedIn = false) {
   if (pathname === '/checkout' || pathname === '/admin') return 'bare';   // Checkout has its own pay bar
@@ -22,6 +23,8 @@ export function modeFor(pathname, signedIn = false) {
 export const newPath = (kind) => `/new/${kind === 'flyer' ? 'flyer' : 'video'}`;
 
 const P = {
+  home: <path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />,
+  library: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
   videos: <path d="M4 5h16v14H4zM10 9l5 3-5 3z" />,
   flyers: <path d="M5 3h14v18H5zM8 15l3-3 2 2 3-3M9 7.5h.01" />,
   styles: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />,
@@ -148,42 +151,19 @@ export function announceKind(kind, project = null) {
 }
 const lastLib = () => { try { return sessionStorage.getItem(LIB_KEY) || '/videos'; } catch { return '/videos'; } };
 
-// Docked tab bar, edge to edge: Videos, Flyers, a raised Create in the middle, Styles, Me.
+// Floating dock: Home, a wide Create button, Library. Everything else (Styles, plans, account) lives behind the avatar.
 function BottomTabs({ onCreate }) {
-  const [me, setMe] = useState(false);
   const { pathname } = useLocation();
-  const on = (to) => pathname.startsWith(to);
-  const Slot = ({ to, label, icon, tone, onClick, active }) => {
-    const inner = (
-      <>
-        <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 ${active ? tone.on : tone.idle}`}><Icon k={icon} size={22} /></span>
-        <span className={`text-[12px] font-semibold leading-none ${active ? tone.text : 'text-ink-mute'}`}>{label}</span>
-      </>
-    );
-    const cls = 'press flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-1';
-    return to ? <NavLink to={to} className={cls} aria-current={active ? 'page' : undefined}>{inner}</NavLink> : <button type="button" onClick={onClick} className={cls} aria-label={label === 'Me' ? 'Me: account, credits and more' : label}>{inner}</button>;
-  };
-  const T = {
-    video: { on: 'bg-video text-white', idle: 'text-video', text: 'text-video' },
-    flyer: { on: 'bg-flyer text-white', idle: 'text-flyer', text: 'text-flyer' },
-    plain: { on: 'bg-ink text-white', idle: 'text-ink-soft', text: 'text-ink' },
-  };
+  const lib = pathname.startsWith('/videos') || pathname.startsWith('/flyers');
+  const home = pathname === '/';
   return (
-    <>
-      <nav className="dock m-fixed fixed inset-x-0 bottom-0 z-40" aria-label="Main">
-        <div className="grid grid-cols-5 items-end border-t border-ink/10 bg-white/[.985] px-1 pb-[max(6px,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl">
-          <Slot to="/videos" label="Videos" icon="videos" tone={T.video} active={on('/videos')} />
-          <Slot to="/flyers" label="Flyers" icon="flyers" tone={T.flyer} active={on('/flyers')} />
-          <button type="button" onClick={onCreate} aria-label="Create a video or flyer" className="press flex min-h-[56px] flex-col items-center justify-end gap-1 pb-1">
-            <span className="dock-create -mt-7 grid size-14 place-items-center rounded-full text-white ring-4 ring-white"><Icon k="plus" size={26} /></span>
-            <span className="text-[12px] font-bold leading-none text-ink">Create</span>
-          </button>
-          <Slot to="/styles" label="Styles" icon="styles" tone={T.plain} active={on('/styles')} />
-          <Slot label="Me" icon="user" tone={T.plain} active={me} onClick={() => setMe(true)} />
-        </div>
-      </nav>
-      <MeSheet open={me} onClose={() => setMe(false)} />
-    </>
+    <nav className="dock m-fixed fixed inset-x-0 bottom-0 z-40" aria-label="Main">
+      <div className="dock-pill">
+        <Link to="/" className="dock-tab press" aria-current={home ? 'page' : undefined}><Icon k="home" size={22} />Home</Link>
+        <button type="button" onClick={onCreate} aria-label="Create a video or flyer" className="dock-make press"><Icon k="plus" size={22} />Create</button>
+        <Link to={lastLib()} className="dock-tab press" aria-current={lib ? 'page' : undefined}><Icon k="library" size={22} />Library</Link>
+      </div>
+    </nav>
   );
 }
 
@@ -200,7 +180,8 @@ function ThemeRow() {
 
 // "Me": credits, plan, the rest of the app, sign out.
 function MeSheet({ open, onClose }) {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
+  const [sync, setSync] = useState(false);
   const inst = useInstall();
   const left = user ? creditsLeft(user) : null;
   const Row = ({ to, icon, children, sub }) => (
@@ -212,7 +193,6 @@ function MeSheet({ open, onClose }) {
   );
   return (
     <Sheet open={open} onClose={onClose} title="Me">
-      <div className="mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full bg-ink/12 sm:hidden" aria-hidden="true" />
       {user && (
         <div className="flex items-center gap-3">
           <span className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-video to-flyer text-lg font-bold text-white">{String(user.name || 'You').trim().charAt(0).toUpperCase()}</span>
@@ -226,12 +206,14 @@ function MeSheet({ open, onClose }) {
         </div>
       )}
       <div className="mt-4 flex flex-col">
-        <Row to="/videos" icon="videos" sub="Motion ads you made">My videos</Row>
-        <Row to="/flyers" icon="flyers" sub="Posters and still designs">My flyers</Row>
         <Row to="/styles" icon="styles" sub="Looks to start from">Styles</Row>
         <Row to="/pricing" icon="pricing" sub="Plans and video packs">Pricing</Row>
-        <Row to="/" icon="more" sub="What Animora does">Home</Row>
+        <button type="button" onClick={() => setSync(true)} className="press flex items-center gap-3.5 rounded-2xl px-3 py-3.5 text-left hover:bg-ink/5">
+          <span className="grid size-10 place-items-center rounded-xl bg-ink/[0.05] text-ink-soft"><Icon k="more" size={19} /></span>
+          <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px] font-semibold">Sync phone and computer</b><span className="block text-[13px] text-ink-mute">See the same work on both</span></span>
+        </button>
       </div>
+      <OtherDevice open={sync} onClose={() => setSync(false)} onLinked={() => { refresh(); onClose(); }} />
       <ThemeRow />
       {inst.can && <button onClick={() => { inst.install(); onClose(); }} className="press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-ink/12 py-3.5 text-[15px] font-semibold">Install the app on this phone</button>}
       <div className="mt-4"><Account /></div>
@@ -299,15 +281,18 @@ export default function Shell({ children }) {
   const mode = modeFor(pathname, !!user);
   useEffect(() => { rememberLib(pathname); }, [pathname]);
   const create = useCreate();
+  const [me, setMe] = useState(false);
+  useEffect(() => { const on = () => setMe(true); window.addEventListener('animora:me', on); return () => window.removeEventListener('animora:me', on); }, []);
   void naira;
   return (
     <div className={`app phone-frame ${mode === 'site' ? 'bg-white' : ''}`}>
       {mode === 'site' && <SiteBar onCreate={create.show} />}
             {mode === 'focus' && <FocusBar />}
-      <main className={`app-main ${mode === 'app' ? 'pb-28' : ''}`}>{children}</main>
+      <main className={`app-main ${mode === 'app' && pathname === '/pricing' ? 'pb-28' : ''}`}>{children}</main>
       {mode === 'site' && <SiteFooter />}
       {mode === 'app' && <BottomTabs onCreate={create.show} />}
       <CreateSheet open={create.open} onClose={create.hide} />
+      {mode === 'app' && <MeSheet open={me} onClose={() => setMe(false)} />}
     </div>
   );
 }
