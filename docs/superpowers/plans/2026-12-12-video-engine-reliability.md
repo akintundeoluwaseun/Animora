@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Videos always get made, in the style the owner picked, and edits never end in "failed".
+**Goal:** Not a patch. Videos that are made every time, look like the style picked, feel designed rather than templated, and can be edited like a real tool.
 
 **Architecture:** Keep the layered generators, but wrap them in one `generateCode` contract that always returns a film and records `source` and `reason`. The style slug drives the look (`LOOKS`); business type only picks layout. `adjustDesign` learns a style change so Studio's edit paths need no AI. Diagnostics (renderer page errors, render cause, engine counts) come first so later work is measured.
 
@@ -19,6 +19,16 @@
 - The AI being off or out of allowance must not change what the owner sees except one calm note.
 - Premium becomes default only if it renders for every starter style at 9:16, 1:1, 4:5, 16:9; otherwise Motion stays default.
 - Each test is a standalone `node scripts/test-*.js` file that exits non-zero on failure, same style as `scripts/test-format.js`.
+
+## Quality Bar (what "better" means)
+
+Reliability is the floor. The plan is done only when these hold, checked by eye on real renders, not only by tests:
+
+- **Five starter styles, five clearly different films.** Side by side with the same business, a stranger can tell them apart in one second (type, colour, background world, pacing, transitions).
+- **Every film has a point of view:** a strong opening, one idea per scene, a clear call to action. No two scenes look alike.
+- **The October "premium" feel is the target**, not just the fallback. Task 5 compares October films with today's on the same brief and keeps whichever looks better, per style.
+- **Editing feels like a tool:** change style, size, colour, words, order of scenes; see it at once; undo.
+- **The questions feel like a conversation with a designer** (Task 7), not a form.
 
 ## Review Focus
 
@@ -129,6 +139,26 @@
 - [ ] **Step 3: Diagnose** `test-birthday` and `test-qa` with systematic-debugging: fix the code if the behaviour regressed, or update the test and note why if the copy intentionally changed.
 - [ ] **Step 4: Run the full** `npm test` and `node scripts/mobile-check.js`. Expected: all PASS.
 - [ ] **Step 5: Commit** `Admin shows engine and render causes; repair birthday and QA tests`, push.
+
+### Task 7: The questions (guided planning) rebuilt
+
+**Files:** `server/ai/brief.js`, `web/src/pages/Plan.jsx`, `web/src/pages/NewProject.jsx`, `scripts/test-brief-flow.js` (new)
+
+**Interfaces:** Produces a brief with `{ name, category, offer, contact, style, aspect, duration }` after at most 5 short questions; every question has tappable answers plus free text; every answer has a sensible default so "skip" always works.
+
+- [ ] **Step 1: Review** the current flow end to end on a phone (`mobile-check.js --shots`) and list what is bad: question count, repeated asks, dead ends, wording. Write the list into the spec under "Quiz findings" before changing anything.
+- [ ] **Step 2: Write failing tests** in `scripts/test-brief-flow.js`: a vague first message ("I sell shoes") reaches a plan in at most 5 turns; "skip" and "you decide" are always accepted; no turn repeats a question already answered; offline (no AI) the same flow works.
+- [ ] **Step 3: Implement** to the Findings list; keep one question per screen with large answer chips.
+- [ ] **Step 4: Run** the new test, `test-birthday.js`, `mobile-check.js`. Expected PASS.
+- [ ] **Step 5: Commit** `Rebuild the guided questions`.
+
+### Task 8: Side-by-side quality review
+
+**Files:** `scripts/tmp/gallery.mjs` (scratch, not committed), spec note
+
+- [ ] **Step 1:** Render one brief in each of the five starter styles at 9:16 with the Motion and Premium engines; export a contact sheet of frames.
+- [ ] **Step 2:** Judge against the Quality Bar; for any style that fails, fix its `LOOKS` entry or recipe and repeat. Send the owner the contact sheet.
+- [ ] **Step 3: Commit** the fixes.
 
 ## Self-review notes
 
