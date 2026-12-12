@@ -1,12 +1,12 @@
 import { publicMessage } from '../lib/errors.js';
 // Download a flyer: a picture for WhatsApp / Instagram, or a PDF for printing. Made on this device in a few seconds.
 import { useState } from 'react';
-import { Button } from './ui.jsx';
+import { Button } from '../ui/index.js';
 import { prepareHtml } from './Preview.jsx';
 
 const fileName = (title, ext) => `${String(title || 'flyer').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'flyer'}.${ext}`;
 
-export default function FlyerDownload({ project, size = 'md', className = '', alt = 'outline' }) {
+export default function FlyerDownload({ project, size = 'md', className = '' }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const go = async (format) => {
@@ -21,9 +21,9 @@ export default function FlyerDownload({ project, size = 'md', className = '', al
   };
   return (
     <div className={className}>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2">
         <Button size={size} onClick={() => go('png')} loading={busy === 'png'} disabled={!project?.code || !!busy}>Download picture</Button>
-        <Button size={size} variant={alt} onClick={() => go('pdf')} loading={busy === 'pdf'} disabled={!project?.code || !!busy}>PDF for printing</Button>
+        <Button size={size} variant="secondary" onClick={() => go('pdf')} loading={busy === 'pdf'} disabled={!project?.code || !!busy}>PDF for printing</Button>
       </div>
       {error && <p className="mt-2 text-sm text-alert" role="alert">{publicMessage(error)}</p>}
     </div>

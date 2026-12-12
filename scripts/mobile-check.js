@@ -12,7 +12,7 @@ export const READY = ['/__kit', '/', '/videos@empty', '/videos@full', '/flyers@e
 // Everything else still on the old layout: reported with --all so progress is visible.
 const PENDING = ['/styles', '/pricing'];
 // Each device key is its own private account. 'empty' never makes anything; 'full' gets seeded projects (one with a very long name).
-const KEYS = { empty: 'e'.repeat(32), full: 'f'.repeat(32) };
+const KEYS = { empty: 'e'.repeat(32), full: 'f'.repeat(32), make: 'a'.repeat(32) };
 const LONG = 'Kemi Cakes and Pastries, birthday and wedding cakes, cupcakes and small chops, free delivery across Ado Ekiti and Ibadan this December';
 
 const args = process.argv.slice(2);
@@ -39,6 +39,15 @@ for (const [kind, title] of [['video', 'Kemi Cakes'], ['video', LONG], ['video',
 // The list hides projects nobody has put anything into, so give each seeded one a name; one video is "ready" so its full menu shows.
 await q(`UPDATE projects SET brief_json = COALESCE(brief_json, '{}'::jsonb) || jsonb_build_object('name', title)`);
 await q(`UPDATE projects SET status = 'ready', code_html = '<p>x</p>' WHERE title = 'Kemi Cakes'`);
+
+// One finished video made through the offline AI, for the studio and render screens.
+const hdr = { 'content-type': 'application/json', 'x-animora-key': KEYS.make };
+const post = async (url, body) => (await fetch(base + url, { method: 'POST', headers: hdr, body: JSON.stringify(body || {}) })).json();
+const made = (await post('/api/projects', { kind: 'video', title: 'Kemi Cakes promo' })).project;
+let said = await post(`/api/projects/${made.id}/chat`, { message: 'yes, generate it' });
+await post(`/api/projects/${made.id}/generate`);
+for (let i = 0; i < 60; i++) { const r = await (await fetch(`${base}/api/projects/${made.id}`, { headers: hdr })).json(); if (r.project?.code) break; await new Promise((r2) => setTimeout(r2, 500)); }
+const PID = made.id;
 
 const browser = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
 
@@ -172,7 +181,51 @@ async function checkCreate() {
   if (bad.length) { failed++; console.log('FAIL  create flow'); bad.forEach((b) => console.log('        ' + b)); } else console.log('PASS  create flow');
 }
 
+async function checkStudio() {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.setRequestInterception(true);
+  page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));
+  await page.evaluateOnNewDocument((k) => { try { localStorage.setItem('animora-key', k); } catch { /* fine */ } }, KEYS.make);
+  const bad = [];
+  const wait = (ms = 450) => new Promise((r) => setTimeout(r, ms));
+  await page.goto(`${base}/p/${PID}/studio`, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('iframe', { timeout: 15000 }).catch(() => bad.push('no preview on the studio screen'));
+  await wait(600);
+  bad.push(...(await page.evaluate(audit)));
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'studio.png') });
+  const geo = await page.evaluate(() => { const f = document.querySelector('iframe')?.getBoundingClientRect(); const c = document.querySelector('.studio-composer')?.getBoundingClientRect(); return { fw: f?.width, ft: f?.top, c: c && { top: c.top, bottom: c.bottom }, vh: innerHeight, desk: !!document.querySelector('[role=tablist]') }; });
+  if (geo.desk) bad.push('the desktop tab strip is still on the studio screen');
+  if (!geo.c) bad.push('no bottom composer'); else if (geo.c.bottom > geo.vh + 1) bad.push('composer is below the screen');
+  const tools = await page.evaluate(() => [...document.querySelectorAll('.studio-tools button')].map((b) => b.textContent.trim()));
+  if (!tools.length) bad.push('no tool buttons (Size, Sound, ...)');
+  else {
+    await page.evaluate(() => document.querySelector('.studio-tools button')?.click()); await wait();
+    if (!(await page.$('.m-sheet'))) bad.push('a tool button does not open a bottom sheet');
+  }
+  await page.close();
+  if (bad.length) { failed++; console.log('FAIL  studio'); [...new Set(bad)].slice(0, 8).forEach((b) => console.log('        ' + b)); } else console.log('PASS  studio');
+}
+async function checkRender() {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.setRequestInterception(true);
+  page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));
+  await page.evaluateOnNewDocument((k) => { try { localStorage.setItem('animora-key', k); } catch { /* fine */ } }, KEYS.make);
+  const bad = [];
+  await page.goto(`${base}/p/${PID}/render`, { waitUntil: 'networkidle2' });
+  await new Promise((r) => setTimeout(r, 500));
+  bad.push(...(await page.evaluate(audit)));
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'render.png') });
+  if (!(await page.$('.render-go'))) bad.push('no thumb-reach Generate button');
+  if (await page.$('[role=tablist], .segmented')) bad.push('desktop project tabs are still on the render screen');
+  await page.close();
+  if (bad.length) { failed++; console.log('FAIL  render'); [...new Set(bad)].slice(0, 8).forEach((b) => console.log('        ' + b)); } else console.log('PASS  render');
+}
+
 for (const r of READY) await check(r, true);
+await checkStudio();
+await checkRender();
 await checkNav();
 await checkCreate();
 await checkLibrary();

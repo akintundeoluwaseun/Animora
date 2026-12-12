@@ -52,7 +52,7 @@ export default function SoundPanel({ project, onUpdate, info, time = 0, control 
   };
   const sfx = useMemo(() => (info?.sfx || []).filter((e) => e.id), [info]);
   const D = info?.d || 1;
-  if (!data) return <div className="grid h-full place-items-center"><Spinner /></div>;
+  if (!data) return <div className="grid h-full place-items-center py-10"><Spinner /></div>;
   if (!data.premium) return <div className="p-4 text-sm text-ink-soft">These sound settings work on the new premium videos. Press <b>Regenerate</b> under the preview to make this video with them.</div>;
   const a = data.audio || {}, voice = data.voice || {};
   const muted = new Set(a.mute || []);
@@ -62,7 +62,7 @@ export default function SoundPanel({ project, onUpdate, info, time = 0, control 
   const toggleMute = (id) => { const m = new Set(muted); if (m.has(id)) m.delete(id); else m.add(id); save('mute', { mute: [...m] }); };
 
   return (
-    <div className="h-full space-y-6 overflow-y-auto p-4">
+    <div className="space-y-6 pb-2">
       {msg && <p className="rounded-xl bg-money/10 px-3 py-2 text-sm font-semibold text-ink" role="status">{msg}</p>}
       {err && <Alert onClose={() => setErr('')}>{err}</Alert>}
 
