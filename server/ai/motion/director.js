@@ -193,7 +193,7 @@ export async function directMotion({ plan, brief = null, assets = [], themeColor
   const look = lookFor(useStyle?.slug || useStyle?.palette?.theme || '', { ...(useStyle?.palette || {}), ...(useStyle === style ? themeColors : {}) });
   // how the film opens, ends and is composed: chosen from the content, weighed against what was made recently
   const imageUrls = (assets || []).filter((a) => (a.kind || 'image') === 'image' && a.role !== 'logo' && !/logo/i.test(a.name || '')).map((a) => a.url);
-  const structure = pickStructure({ direction: dir.id || 'general', angle: angle[0], photos: imageUrls.length, group, memory: mem, solemn: MEMORIAL.test(`${brief?.category || ''} ${brief?.name || ''}`), prev: salt ? prevSig : null });
+  const structure = pickStructure({ direction: dir.id || 'general', angle: angle[0], photos: imageUrls.length, group, memory: mem, solemn: MEMORIAL.test(`${brief?.category || ''} ${brief?.name || ''}`), prev: salt ? prevSig : null, look: look.key });
   const rules = composeMotion(plan, { brief: brief || {}, assets, salt, avoid, colors, look, angle: angle[0], structure });
   const personalBirthday = isPersonalBirthdayBrief(brief || {}, plan);
   const logo = personalBirthday ? null : (assets || []).find((a) => (a.kind || 'image') === 'image' && (a.role === 'logo' || /logo/i.test(a.name || '')));

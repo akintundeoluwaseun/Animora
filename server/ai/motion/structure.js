@@ -90,7 +90,7 @@ const weighted = (items, rnd) => {
 // the signature prefix each opening produces (so a recorded film can be matched back to the opening that made it)
 const OPENING_SIG = { brandFirst: 'icon', story: 'words:left', photoFirst: 'photos:full', atmospheric: 'photos:full', documentary: 'photos:editorial' };
 const openingSig = (o) => OPENING_SIG[o] || 'words:slam';
-export function pickStructure({ direction = 'general', angle = 'clean', photos = 0, group = 'business', memory = [], rnd = Math.random, solemn = false, prev = null } = {}) {
+export function pickStructure({ direction = 'general', angle = 'clean', photos = 0, group = 'business', memory = [], rnd = Math.random, solemn = false, prev = null, look = '' } = {}) {
   const d = BY_DIRECTION[direction] || BY_DIRECTION.general;
   const a = BY_ANGLE[angle] || BY_ANGLE.clean;
   const rank = (list, v) => { const i = list.indexOf(v); return i < 0 ? 0 : list.length - i; };   // earlier in the list = stronger fit
@@ -116,7 +116,7 @@ export function pickStructure({ direction = 'general', angle = 'clean', photos =
   const photosLayout = weighted(layouts, rnd);
   const wordsLeft = rnd() < d.left * (1 / (1 + recency(memory, (m) => m.left > 0) * 0.5)) ? 1 : 0;
   const list = rnd() < (LIST_DIRECTIONS[direction] ?? 0.3) * (1 / (1 + recency(memory, (m) => m.lists > 0) * 0.8)) ? 1 : 0;
-  const presentation = pickPresentation({ direction, angle, photos, group, memory, rnd, solemn, prev });
+  const presentation = pickPresentation({ direction, angle, photos, group, memory, rnd, solemn, prev, look });
   return { opening, ending, photos: photosLayout, wordsLeft, list, direction, angle, group, presentation };
 }
 
@@ -154,12 +154,31 @@ const PRES_BY_ANGLE = {
 };
 // subjects whose films are not about pictures cannot be product/documentary/cinematic without pictures
 const NEEDS_PICTURES = new Set(['product', 'documentary', 'cinematic']);
-export function pickPresentation({ direction = 'general', angle = 'clean', photos = 0, group = 'business', memory = [], rnd = Math.random, solemn = false, prev = null } = {}) {
+// how each chosen style likes to tell its story (a lean, not a rule: the subject still decides what is allowed)
+export const LOOK_PRES = {
+  'naija-bold': { typographic: 2, split: 1 }, 'gold-luxe': { cinematic: 2, minimalist: 1, editorial: 1 }, 'clean-pro': { structured: 2, minimalist: 1 },
+  'neon-nights': { typographic: 2, demo: 1, split: 1 }, 'street-hype': { typographic: 2, split: 2 }, 'owambe-party': { split: 2, typographic: 1 },
+  'fresh-market': { product: 2, split: 1 }, 'tech-pulse': { demo: 2, structured: 1 }, 'glory-light': { cinematic: 2, minimalist: 1 },
+  'beauty-bloom': { editorial: 2, minimalist: 1 }, 'retro-pop': { typographic: 2, split: 1 }, 'sports-blitz': { split: 2, typographic: 2 },
+  'prime-estate': { cinematic: 2, structured: 1 }, 'kiddies-fun': { split: 2, typographic: 1 }, 'mono-editorial': { editorial: 2, documentary: 1 },
+  'afro-vibes': { editorial: 1, split: 1 }, 'ocean-breeze': { minimalist: 2 }, 'studio-white': { minimalist: 2, structured: 1 },
+  'midnight-glow': { cinematic: 2 }, 'fintech-blue': { structured: 2, demo: 1 }, 'health-pulse': { structured: 1, minimalist: 1 }, 'graphite-pro': { structured: 2, product: 1 },
+};
+// the way each style sets its statements first (a luxe film frames and leaves air; a hype film bleeds and marquees)
+export const LOOK_WORDS = {
+  'naija-bold': ['bleed', 'stagger', 'left'], 'gold-luxe': ['frame', 'left', 'layers'], 'clean-pro': ['columns', 'left', 'split'], 'neon-nights': ['marquee', 'bleed', 'layers'],
+  'street-hype': ['marquee', 'bleed', 'split'], 'owambe-party': ['stagger', 'bleed', 'right'], 'fresh-market': ['split', 'right', 'stagger'], 'tech-pulse': ['columns', 'split', 'left'],
+  'glory-light': ['frame', 'layers', 'left'], 'beauty-bloom': ['right', 'layers', 'frame'], 'retro-pop': ['bleed', 'stagger', 'marquee'], 'sports-blitz': ['marquee', 'split', 'bleed'],
+  'prime-estate': ['columns', 'frame', 'left'], 'kiddies-fun': ['stagger', 'bleed', 'right'], 'mono-editorial': ['right', 'layers', 'columns'], 'afro-vibes': ['stagger', 'layers', 'right'],
+  'ocean-breeze': ['left', 'right', 'frame'], 'studio-white': ['frame', 'left', 'columns'], 'midnight-glow': ['frame', 'layers', 'left'], 'fintech-blue': ['columns', 'split', 'left'],
+  'health-pulse': ['left', 'columns', 'right'], 'graphite-pro': ['columns', 'left', 'frame'],
+};
+export function pickPresentation({ direction = 'general', angle = 'clean', photos = 0, group = 'business', memory = [], rnd = Math.random, solemn = false, prev = null, look = '' } = {}) {
   const d = PRES_BY_DIRECTION[direction] || PRES_BY_DIRECTION.general, a = PRES_BY_ANGLE[angle] || {};
   const strict = direction !== 'general' && PRES_BY_DIRECTION[direction];   // a known subject only ever gets presentations that suit it
   const cands = Object.keys(PRESENTATIONS).filter((k) => (photos > 0 || !NEEDS_PICTURES.has(k)) && !(solemn && ['typographic', 'split', 'demo'].includes(k)) && !(strict && !d[k]))
     .map((k) => {
-      const fit = 0.1 + (d[k] || 0) * 1.2 + (a[k] || 0) * ((d[k] || 0) ? 0.9 : 0.15);   // the subject decides; the angle only leans within it
+      const fit = (0.1 + (d[k] || 0) * 1.2 + (a[k] || 0) * ((d[k] || 0) ? 0.9 : 0.15)) * (1 + 1.4 * ((LOOK_PRES[look] || {})[k] || 0));   // the subject decides; the angle and the chosen style lean within it
       const used = recency(memory, (m) => m.presentation === k);
       return [k, fit / (1 + used * 2.2)];
     });
@@ -171,7 +190,9 @@ export function pickPresentation({ direction = 'general', angle = 'clean', photo
   // the middle's compositions: a pool ordered by fit, the strongest first, the rest used as the film goes on
   const rot = (list) => { const k = list.length > 1 && rnd() < 0.4 ? 1 : 0; return k ? [...list.slice(1), list[0]] : list; };
   const textOnly = photos <= 0;
-  return { id, motion, textOnly, photos: photos > 0 ? rot(P.photos) : ['float'], words: rot(textOnly ? (P.textWords || P.words) : [...P.words, ...(P.textWords || []).filter((l) => ['frame', 'columns', 'layers'].includes(l) && !P.words.includes(l)).slice(0, 1)]), facts: P.facts[Math.floor(rnd() * P.facts.length)], stat: P.stat, cta: rnd() < P.cta, pics: P.pics, wordsShare: P.words_share, avoid: P.avoid };
+  const pref = LOOK_WORDS[look] || [];
+  const lean = (pool) => [...pref.filter((l) => textOnly || pool.includes(l)), ...pool].filter((l, i, all) => all.indexOf(l) === i);   // the chosen style's layouts first
+  return { id, motion, textOnly, photos: photos > 0 ? rot(P.photos) : ['float'], words: rot(lean(textOnly ? (P.textWords || P.words) : [...P.words, ...(P.textWords || []).filter((l) => ['frame', 'columns', 'layers'].includes(l) && !P.words.includes(l)).slice(0, 1)])), facts: P.facts[Math.floor(rnd() * P.facts.length)], stat: P.stat, cta: rnd() < P.cta, pics: P.pics, wordsShare: P.words_share, avoid: P.avoid };
 }
 
 /** The instructions the AI director gets for the same structure (so the choice survives the AI path). */
