@@ -158,3 +158,18 @@ export function aspectOf(html) {
   if (!d?.W || !d?.H) return null;
   return Object.entries(CANVAS).find(([, c]) => c.width === d.W && c.height === d.H)?.[0] || null;
 }
+
+/** What a plain sentence asks for that needs no AI: a named style ("switch to Gold Luxe") or a format ("make it square"). */
+export function changesFromText(text) {
+  const t = String(text || '').toLowerCase().replace(/[-_]/g, ' ');
+  const changes = {};
+  const styles = Object.keys(LOOKS).map((slug) => [slug, slug.replace(/-/g, ' ')]).concat(Object.entries(THEMES).map(([k, v]) => [BY_THEME[k] || k, String(v.label || k).toLowerCase()]));
+  // "from Naija Bold to Gold Luxe": the style named last is the one wanted
+  const hit = styles.filter(([, name]) => name.length > 3 && t.includes(name)).sort((x, y) => t.lastIndexOf(y[1]) - t.lastIndexOf(x[1]))[0];
+  if (hit) changes.style = hit[0];
+  if (/\b1\s?:\s?1\b|\bsquare\b|\binstagram post\b/.test(t)) changes.aspect = '1:1';
+  else if (/\b16\s?:\s?9\b|\blandscape\b|\bwide\b|\byoutube\b|\bwidescreen\b/.test(t)) changes.aspect = '16:9';
+  else if (/\b4\s?:\s?5\b|\bportrait post\b/.test(t)) changes.aspect = '4:5';
+  else if (/\b9\s?:\s?16\b|\bvertical\b|\bstory\b|\bstatus\b|\breel\b|\btiktok\b/.test(t)) changes.aspect = '9:16';
+  return Object.keys(changes).length ? changes : null;
+}

@@ -430,8 +430,10 @@ r.post('/:id/edit', async (req, res) => {
     return res.json({ project: shape(u), summary: out.summary, changed: false });
   }
   const versions = [...(p.code_versions || []), p.code_html].slice(-MAX_VERSIONS);
-  const u = await one(`UPDATE projects SET code_html=$2, code_versions=$3, edit_history=$4, updated_at=now() WHERE id=$1 RETURNING *`,
-    [p.id, out.html, JSON.stringify(versions), JSON.stringify(history)]);
+  // a size asked for in words ("make it square") moves the project's size and plan along with the film
+  const plan = out.aspect && p.plan_json ? { ...p.plan_json, aspect_ratio: out.aspect } : p.plan_json;
+  const u = await one(`UPDATE projects SET code_html=$2, code_versions=$3, edit_history=$4, aspect_ratio=COALESCE($5, aspect_ratio), plan_json=$6, updated_at=now() WHERE id=$1 RETURNING *`,
+    [p.id, out.html, JSON.stringify(versions), JSON.stringify(history), out.aspect || null, plan ? JSON.stringify(plan) : null]);
   thumbnail(p.id, out.html, u.aspect_ratio);
   res.json({ project: shape(u), summary: out.summary, changed: true });
 });

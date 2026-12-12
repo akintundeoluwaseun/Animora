@@ -19,4 +19,12 @@ ok('style change keeps the words', JSON.stringify(readMotion(lux.html).beats) ==
 ok('look panel reports the current style', currentLook(lux.html).theme === 'luxe');
 let msg = ''; try { adjustDesign({ html, plan, assets: [], changes: { aspect: '9:16' } }); } catch (e) { msg = e.message; }
 ok('asking for what it already is says so', /^Nothing to change/.test(msg));
+const { editCode, } = await import('../server/ai/index.js');
+const { changesFromText } = await import('../server/ai/adjust.js');
+ok('"make it square" is understood', changesFromText('please make it square').aspect === '1:1');
+ok('a style name is understood', changesFromText('change it from Naija Bold to Gold Luxe').style === 'gold-luxe');
+const e1 = await editCode({ html, instruction: 'switch to Gold Luxe and make it landscape', plan, assets: [] });
+ok('edit box: style + format together, no AI, no failure', !e1.unchanged && readMotion(e1.html).look.key === 'gold-luxe' && readMotion(e1.html).W === 1920 && e1.aspect === '16:9');
+const e2 = await editCode({ html, instruction: 'switch to Naija Bold', plan, assets: [] });
+ok('already that style says so plainly', e2.unchanged === true && /already/i.test(e2.summary));
 process.exit(bad ? 1 : 0);

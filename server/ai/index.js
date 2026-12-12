@@ -13,6 +13,7 @@ import { directedHtml, directorEdit, readData } from './director.js';
 import { describeAssets, upgradeRuntime } from './describe.js';
 import { isFlyer, editFlyer } from './flyer.js';
 import { THEMES } from './themes.js';
+import { adjustDesign, changesFromText } from './adjust.js';
 import { directCinema, cinemaEdit, isCinema, readCinema, CINEMA_ASPECTS } from './cinema/index.js';
 import { directMotion, motionEdit, motionOfflineEdit, isMotion, readMotion, MOTION_ASPECTS } from './motion/index.js';
 import { piecesFilm, piecesEdit, isPieces, PIECES_ASPECTS, isTemplateBrief } from './pieces/index.js';
@@ -249,6 +250,12 @@ export async function editCode({ html, instruction, aspectRatio, duration, plan 
     return { html, source: 'offline', unchanged: true, summary: config.useGemini ? "I couldn't make that change just now. Please try again in a moment." : 'Without the AI I can change the colour ("make it blue"), dark or light, the pace ("make it calmer") or give a fresh mix ("try a different one").' };
   }
   if (isMotion(html)) {
+    // a named style or a format needs no AI: do it directly, instantly, and it cannot fail
+    const direct = changesFromText(instruction);
+    if (direct) {
+      try { const r = adjustDesign({ html, plan: plan || {}, assets, changes: direct }); return { html: r.html, source: 'offline', summary: r.summary, aspect: r.aspect || undefined }; }
+      catch (e) { if (/^Nothing to change/.test(e.message)) return { html, source: 'offline', unchanged: true, summary: "It's already like that." }; }
+    }
     if (config.useGemini) {
       try { const r = await motionEdit({ html, instruction, assets, images: await imageParts(assets) }); return { html: r.html, source: 'gemini', summary: r.summary }; }
       catch (e) { console.warn('[motion] edit failed:', e.message); }
