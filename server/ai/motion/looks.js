@@ -31,7 +31,7 @@ export const LOOKS = {
   'graphite-pro':   { theme: 'dark',  display: 'Inter', dw: 650, ui: 'Inter', text: 'plain', deco: 'spot', energy: 'medium' },
 };
 // old theme keys (themes.js) -> the style that uses them
-const BY_THEME = { bold: 'naija-bold', luxe: 'gold-luxe', clean: 'clean-pro', neon: 'neon-nights', street: 'street-hype', owambe: 'owambe-party', market: 'fresh-market', tech: 'tech-pulse', glory: 'glory-light', bloom: 'beauty-bloom', retro: 'retro-pop', blitz: 'sports-blitz', prime: 'prime-estate', kids: 'kiddies-fun', mono: 'mono-editorial', afro: 'afro-vibes', ocean: 'ocean-breeze', apple: 'studio-white', midnight: 'midnight-glow', fintech: 'fintech-blue', pulse: 'health-pulse', graphite: 'graphite-pro' };
+export const BY_THEME = { bold: 'naija-bold', luxe: 'gold-luxe', clean: 'clean-pro', neon: 'neon-nights', street: 'street-hype', owambe: 'owambe-party', market: 'fresh-market', tech: 'tech-pulse', glory: 'glory-light', bloom: 'beauty-bloom', retro: 'retro-pop', blitz: 'sports-blitz', prime: 'prime-estate', kids: 'kiddies-fun', mono: 'mono-editorial', afro: 'afro-vibes', ocean: 'ocean-breeze', apple: 'studio-white', midnight: 'midnight-glow', fintech: 'fintech-blue', pulse: 'health-pulse', graphite: 'graphite-pro' };
 
 // Google Fonts families with the weights each one really has (asking for a missing weight breaks the request)
 export const FONT_AXES = {

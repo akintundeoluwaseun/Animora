@@ -446,7 +446,11 @@ r.post('/:id/adjust', async (req, res) => {
   if (!p.code_html) return res.status(400).json({ error: 'Make the design first.' });
   let out;
   try { out = adjustDesign({ html: p.code_html, plan: p.plan_json || {}, assets: await projectAssets(p.id), changes: req.body || {} }); }
-  catch (e) { return res.status(400).json({ error: e.message }); }
+  catch (e) {
+    // asking for what it already is is not a failure
+    if (/^Nothing to change/.test(e.message)) return res.json({ project: shape(p), summary: "It's already like that.", unchanged: true });
+    return res.status(400).json({ error: e.message });
+  }
   const versions = [...(p.code_versions || []), p.code_html].slice(-MAX_VERSIONS);
   const history = [...(p.edit_history || []), { role: 'model', text: out.summary }];
   const plan = out.aspect && p.plan_json ? { ...p.plan_json, aspect_ratio: out.aspect } : p.plan_json;

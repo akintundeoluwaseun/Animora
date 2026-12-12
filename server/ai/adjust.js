@@ -7,6 +7,8 @@ import { readFlyer, flyerHtml, isFlyer } from './flyer.js';
 import { THEMES } from './themes.js';
 import { storyLookInfo, storyAdjust } from './pieces/index.js';
 import { isPremium } from './premium/index.js';
+import { isMotion, readMotion, motionHtml } from './motion/page.js';
+import { lookFor, LOOKS, BY_THEME } from './motion/looks.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const VIDEO_SIZES = ['9:16', '1:1', '4:5', '16:9'];
@@ -19,7 +21,13 @@ const THEME_LIST = Object.entries(THEMES).map(([key, t]) => ({ key, label: t.lab
 const MUSIC = { piano: { url: '/music/piano.mp3', builtin: 'piano' }, soft: { url: '/music/soft.mp3', builtin: 'soft' } };
 
 /** What the panel shows as the current values. */
+const themeKeyOfLook = (key) => Object.entries(BY_THEME).find(([, v]) => v === key)?.[0] || key;
 export function currentLook(html) {
+  if (isMotion(html)) {
+    const m = readMotion(html) || {};
+    return { flyer: false, theme: themeKeyOfLook(m.look?.key), themes: THEME_LIST, music: m.music?.builtin || (m.music?.url ? 'own' : 'none'),
+      colors: { primary: m.accent, secondary: m.accent2, background: m.look?.bg }, scale: 1, speed: 1 };
+  }
   const story = storyLookInfo(html); if (story) return story;
   if (isFlyer(html)) {
     const d = readFlyer(html) || {};
@@ -37,7 +45,36 @@ export function currentLook(html) {
  * changes: { aspect?, colors?: { primary?, secondary?, background?, text? }, textScale? (multiplier), speed? (multiplier) }
  * Returns { html, aspect, summary } ; throws a plain message when nothing could change.
  */
+/** Size, look, colours and music of a Motion film: the storyboard is kept, only how it is dressed changes. */
+function adjustMotion(html, changes) {
+  const m = readMotion(html); if (!m?.beats) throw new Error("This video can't be adjusted. Try Regenerate.");
+  const d = { ...m }, done = []; let aspect = null;
+  if (changes.aspect && VIDEO_SIZES.includes(changes.aspect)) {
+    const { width, height } = CANVAS[changes.aspect];
+    if (width !== d.W || height !== d.H) { d.W = width; d.H = height; aspect = changes.aspect; done.push(`size ${changes.aspect}`); }
+  }
+  const want = changes.style || changes.theme;
+  if (want && (LOOKS[want] || BY_THEME[want]) && (LOOKS[want] ? want : BY_THEME[want]) !== d.look?.key) {
+    const look = lookFor(want, {});
+    const c = THEMES[changes.theme]?.colors || {};
+    d.look = look; d.font = look.ui || d.font; d.accent2 = look.accent2 || c.secondary || d.accent2;
+    if (c.primary) d.accent = c.primary;
+    done.push(`look (${THEMES[changes.theme]?.label || look.key})`);
+  }
+  const col = changes.colors || {};
+  if (HEX.test(col.primary || '') && col.primary !== d.accent) { d.accent = col.primary; done.push('colours'); }
+  if (HEX.test(col.secondary || '') && col.secondary !== d.accent2) { d.accent2 = col.secondary; if (!done.includes('colours')) done.push('colours'); }
+  if (HEX.test(col.background || '') && col.background !== d.look?.bg) { d.look = { ...d.look, bg: col.background }; if (!done.includes('colours')) done.push('colours'); }
+  if (changes.music && ['none', 'piano', 'soft'].includes(changes.music)) {
+    const cur = d.music?.builtin || (d.music ? 'own' : 'none');
+    if (cur !== changes.music) { d.music = MUSIC[changes.music] || null; done.push(changes.music === 'none' ? 'no background music' : 'background music'); }
+  }
+  if (!done.length) throw new Error('Nothing to change.');
+  return { html: motionHtml(d), aspect, summary: `Changed: ${done.join(', ')}.` };
+}
+
 export function adjustDesign({ html, plan = {}, assets = [], changes = {} }) {
+  if (isMotion(html)) return adjustMotion(html, changes);
   const story = storyAdjust(html, changes); if (story) return story;   // Story films are re-told from their own recipe
   if (isPremium(html)) throw new Error('This premium design keeps its own size, colours and timing. Type the change you want (for example "change the headline"), or press Regenerate for a different design.');
   const done = [];
@@ -116,6 +153,7 @@ export function adjustDesign({ html, plan = {}, assets = [], changes = {} }) {
 
 /** The size of a design, read from its own code (so Undo puts the size back too). */
 export function aspectOf(html) {
+  if (isMotion(html)) { const m = readMotion(html); return Object.entries(CANVAS).find(([, c]) => c.width === m?.W && c.height === m?.H)?.[0] || null; }
   const d = isFlyer(html) ? readFlyer(html) : readData(html);
   if (!d?.W || !d?.H) return null;
   return Object.entries(CANVAS).find(([, c]) => c.width === d.W && c.height === d.H)?.[0] || null;
