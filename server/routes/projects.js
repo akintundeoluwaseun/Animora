@@ -10,6 +10,7 @@ import { chatTurn, generateCode, editCode, limitsFor, aiMode } from '../ai/index
 import { validateHtml, inspectProblems, validatePlan } from '../engine/validate.js';
 import { inspectAnimation, snapshotFrames } from '../engine/renderer.js';
 import { probeBuffer, toMp3 } from '../media.js';
+import { motionVoiceScenes } from '../ai/motion/script.js';
 import { voiceoverFormats, generateVoiceTrack, VOICES, hasOfflineVoice } from '../ai/voice.js';
 import { config } from '../config.js';
 import { cleanBrief, briefToPlanRules, suggest, autoStyleSlug, parseBrief, parseBriefRules, fillDemoBrief, repairLegacyBirthdayBrief } from '../ai/brief.js';
@@ -545,13 +546,16 @@ r.post('/:id/voiceover/generate', async (req, res) => {
   const engine = req.body?.engine === 'basic' || !config.useGemini ? 'basic' : 'gemini';
   try {
     let out;
+    // a Motion film is read from what its scenes show; other engines keep the plan's script
+    const scenes = motionVoiceScenes(p.code_html);
+    const plan = scenes ? { ...p.plan_json, scenes } : p.plan_json;
     try {
-      out = await generateVoiceTrack(p.plan_json, { voice, style, engine });
+      out = await generateVoiceTrack(plan, { voice, style, engine });
     } catch (e) {
       // Gemini unreachable: fall back to the basic offline voice so the user isn't stuck.
       if (engine !== 'gemini' || !hasOfflineVoice) throw e;
       console.warn('[voice] Gemini failed, using basic voice:', e.message);
-      out = { ...(await generateVoiceTrack(p.plan_json, { engine: 'basic' })), fellBack: true };
+      out = { ...(await generateVoiceTrack(plan, { engine: 'basic' })), fellBack: true };
     }
     const u = await saveVoice(p, out.mp3, out.duration, out.engine);
     res.json({ project: shape(u), notice: out.fellBack ? "The AI voice service couldn't be reached, so a basic offline voice was used. Try again later for the natural AI voice." : undefined });
