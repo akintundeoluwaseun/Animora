@@ -85,7 +85,7 @@ export async function chatTurn({ history, user, style, assets, newAssets = [] })
     } catch (e) {
       console.warn('[ai] Gemini chat failed, using practice AI:', e.message);
       const r = offlinePlannerTurn(history, { limits, assets });
-      return { ...r, source: 'offline', notice: 'The AI service is busy, so the backup assistant answered.' };
+      return { ...r, source: 'offline' };   // the built-in assistant answers; no alarming pop-up
     }
   }
   return { ...offlinePlannerTurn(history, { limits, assets }), source: 'offline' };
@@ -123,12 +123,26 @@ export function aiReason(e) {
   return m.replace(/key=\S+/g, '').slice(0, 100);
 }
 
-/** Plan -> HTML. Returns { html, source, problems, notice? } */
+/** The one note shown when the AI could not finish and Animora's own designer made the film. */
+export const CALM_NOTE = "Made with Animora's built-in designer.";
+/** Plan -> HTML. Returns { html, source, problems, reason?, notice? }. Never rejects when a plan is given: the built-in designer is the last resort. */
 export async function generateCode(args) {
+  try { return await generateCodeChecked(args); }
+  catch (e) {
+    if (!args?.plan) throw e;
+    console.warn('[ai] every engine failed, using the built-in designer:', e.message);
+    const themeKey = themeKeyFor(args.style);
+    const html = templateFromPlan(enrichPlan(args.plan, args.assets || []), { themeKey, salt: args.previous ? String(Date.now()) : '' });
+    return { html, source: 'template', problems: [], reason: 'engine-error', notice: CALM_NOTE };
+  }
+}
+async function generateCodeChecked(args) {
   // Creative QA: clean the plan before the film is made, and check the finished film before it is delivered
   const b = args.brief || {};
   if (args.plan) qaPlan(b, args.plan);
+  if (process.env.ANIMORA_FORCE_THROW === '1') throw new Error('forced failure (test)');
   const out = await generateCodeInner(args);
+  if (out && !out.reason && !config.useGemini) out.reason = 'ai-off';
   // the length the owner asked for was kept: say plainly if content had to be left out (or the film made longer) to stay readable
   if (out && args.plan?.duration_note && !out.notice) out.notice = args.plan.duration_note;
   if (out?.html && /<\/?(div|svg|canvas)/i.test(out.html)) { const r = qaHtml(b, out.html); out.html = r.html; out.qa = r.qa; }
@@ -172,7 +186,7 @@ async function generateCodeInner({ plan, style, assets, brief = null, previous =
         images: config.useGemini ? await imageParts(assets) : [], useAi: !!config.useGemini,
         salt: previous ? String(Date.now()) : '', avoid: (prev?.beats || prev?.scenes || []).map((x) => x.type), style, prevAngle: prev?.angle || null, prevConcept: prev?.concept || '', prevLook: prev?.look?.key || null, prevSig: prev?.sig || null, memory,
       });
-      return { html: r.html, source: config.useGemini && r.source === 'gemini' ? 'gemini' : 'template', problems: [], ...(config.useGemini && r.source !== 'gemini' && !r.aiSkipped ? { notice: "The AI director couldn't finish, so this version was arranged automatically. Press Regenerate to try the AI again." } : {}) };
+      return { html: r.html, source: config.useGemini && r.source === 'gemini' ? 'gemini' : 'template', problems: [], ...(config.useGemini && r.source !== 'gemini' && !r.aiSkipped ? { notice: CALM_NOTE, reason: 'ai-error' } : {}) };
     } catch (e) { console.warn('[motion] failed, trying Cinema:', e.message); }
     // the older engines below use picture descriptions
     if (config.useGemini) { onStatus?.('Looking at your pictures'); assets = await describeAssets(assets, loadImage); planWithAssets = enrichPlan(plan, assets); }
@@ -187,7 +201,7 @@ async function generateCodeInner({ plan, style, assets, brief = null, previous =
         images: config.useGemini ? await imageParts(assets) : [], useAi: !!config.useGemini,
         salt: previous ? String(Date.now()) : '', avoid: (readCinema(previous)?.scenes || []).map((x) => x.type),
       });
-      return { html: r.html, source: config.useGemini && r.source === 'gemini' ? 'gemini' : 'template', problems: [], ...(config.useGemini && r.source !== 'gemini' ? { notice: "The AI director couldn't finish, so this version was arranged automatically. Press Regenerate to try the AI again." } : {}) };
+      return { html: r.html, source: config.useGemini && r.source === 'gemini' ? 'gemini' : 'template', problems: [], ...(config.useGemini && r.source !== 'gemini' ? { notice: CALM_NOTE, reason: 'ai-error' } : {}) };
     } catch (e) { console.warn('[cinema] failed, using the classic engine:', e.message); }
   }
   const rule = () => templateFromPlan(planWithAssets, { themeKey, salt: previous ? String(Date.now()) : '' });   // regenerate = a different arrangement
@@ -198,7 +212,7 @@ async function generateCodeInner({ plan, style, assets, brief = null, previous =
       return { html, source: 'gemini', problems: [] };
     } catch (e) {
       console.warn('[ai] Gemini director failed:', e.message);
-      return { html: rule(), source: 'template', problems: [], notice: `The AI director couldn't finish (${aiReason(e)}), so this version was arranged automatically. Press Regenerate to try the AI again.` };
+      return { html: rule(), source: 'template', problems: [], notice: CALM_NOTE, reason: 'ai-error' };
     }
   }
   if (config.useGemini) {
@@ -210,7 +224,7 @@ async function generateCodeInner({ plan, style, assets, brief = null, previous =
       console.warn('[ai] Gemini codegen failed:', e.message);
     }
     onStatus?.('Using the Animora template engine');
-    return { html: rule(), source: 'template', problems: [], notice: 'The AI writer had trouble, so we built this with the Animora template engine. You can still edit it.' };
+    return { html: rule(), source: 'template', problems: [], notice: CALM_NOTE, reason: 'ai-error' };
   }
   onStatus?.('Building animation');
   return { html: rule(), source: 'template', problems: [] };
