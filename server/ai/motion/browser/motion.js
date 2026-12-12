@@ -102,6 +102,8 @@
   const blur = (n) => `blur(${N(n)}px)`;
   const initials = (s) => { const w = String(s || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).filter((x) => !/^(the|and|of|&)$/i.test(x)); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?')[0]).toUpperCase(); };
 
+  // short statements are set bigger so the words fill the frame (a 3-word line at a timid size leaves half the stage empty)
+  const heroK = (o) => { const n = [].concat(o.lines || o.text || '').join(' ').length; return n <= 12 ? 1.5 : n <= 22 ? 1.32 : n <= 34 ? 1.16 : 1; };
   // the brand's app icon: a glossy squircle (their logo on white, or a monogram on the brand colour)
   const hasMark = () => !!D.logo || D.monogram === true;   // is there a visible brand mark (an uploaded logo), or only a name?
   function brandIcon(parent, size, opts) {
@@ -393,7 +395,7 @@
   }
   // WORDS / right: the statement sits high and right-aligned, a rule above it on the right
   function wordsRight(s, o, t0, t1, bg) {
-    const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3), size = o.size || (PORTRAIT ? 118 : 96);
+    const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3), size = o.size || Math.round((PORTRAIT ? 118 : 96) * heroK(o));
     const rule = el('div', '', s, '', { position: 'absolute', right: px(padX()), top: PORTRAIT ? '17%' : '18%', width: px(130), height: px(8), background: ACC, borderRadius: px(4), transformOrigin: '100% 50%' });
     tl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: 'expo.out' }, t0 + 0.05);
     const r = leftLines(s, lines, size, { at: t0 + 0.2, bg, color: inkOf(bg), mute: muteOf(bg), accColor: accOf(bg), accent: o.accent, top: PORTRAIT ? '20%' : '22%', align: 'right', weight: 700 });
@@ -401,7 +403,7 @@
   }
   // WORDS / stagger: lines step down and across the stage on a diagonal, shrinking as they go
   function wordsStagger(s, o, t0, t1, bg) {
-    const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3), base = o.size || (PORTRAIT ? 128 : 104);
+    const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3), base = o.size || Math.round((PORTRAIT ? 128 : 104) * heroK(o));
     const acc = new Set([].concat(o.accent || [])); let off = 0;
     lines.forEach((L, i) => {
       const size = base * (1 - i * 0.2), box = el('div', '', s, '', { position: 'absolute', left: px(padX() + i * (PORTRAIT ? W * 0.07 : W * 0.1)), right: px(padX()), top: PORTRAIT ? `${24 + i * 15}%` : `${22 + i * 20}%`, display: 'flex' });
@@ -454,7 +456,7 @@
     fitFont(g2, W * 1.15, N(140));
     tl.fromTo(g2, { opacity: 0, x: -N(100) }, { opacity: 1, x: 0, duration: 1.0, ease: 'expo.out' }, t0 + 0.2);
     tl.to(g2, { x: N(90), duration: Math.max(1, t1 - t0), ease: 'none' }, t0 + 1.2);
-    leftLines(s, lines, o.size || (PORTRAIT ? 112 : 92), { at: t0 + 0.5, bg, color: ink, mute: muteOf(bg), accColor: accOf(bg), accent: o.accent, top: PORTRAIT ? '40%' : '40%', weight: 750, left: padX() + (PORTRAIT ? N(40) : N(80)), width: W - 2 * padX() - (PORTRAIT ? N(40) : N(80)) });
+    leftLines(s, lines, o.size || Math.round((PORTRAIT ? 112 : 92) * heroK(o)), { at: t0 + 0.5, bg, color: ink, mute: muteOf(bg), accColor: accOf(bg), accent: o.accent, top: PORTRAIT ? '40%' : '40%', weight: 750, left: padX() + (PORTRAIT ? N(40) : N(80)), width: W - 2 * padX() - (PORTRAIT ? N(40) : N(80)) });
   }
   // WORDS / marquee: the keyword runs across the stage in two huge bands going opposite ways while the statement lands word by word on top
   function wordsMarquee(s, o, t0, t1, bg) {
@@ -553,7 +555,7 @@
   // WORDS / left: an editorial statement set left-aligned in the lower half with a short rule above it
   function wordsLeft(s, o, t0, t1, bg) {
     const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3);
-    const size = o.size || (PORTRAIT ? 124 : 100);
+    const size = o.size || Math.round((PORTRAIT ? 124 : 100) * heroK(o));
     const rule = el('div', '', s, '', { position: 'absolute', left: px(padX()), top: PORTRAIT ? '47%' : '40%', width: px(PORTRAIT ? 150 : 120), height: px(8), background: ACC, borderRadius: px(4), transformOrigin: '0 50%' });
     tl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: 'expo.out' }, t0 + 0.05);
     const r = leftLines(s, lines, size, { at: t0 + 0.2, bg, color: inkOf(bg), mute: muteOf(bg), accColor: accOf(bg), accent: o.accent, top: PORTRAIT ? '51%' : '46%', weight: o.mode === 'glow' ? 600 : 700 });
@@ -653,7 +655,7 @@
     }
     const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3);
     const acc = new Set([].concat(o.accent || []));
-    const size = o.size || (PORTRAIT ? 120 : 100);
+    const size = o.size || Math.round((PORTRAIT ? 120 : 100) * heroK(o));
     const total = lines.join(' ').split(/\s+/).length;
     if (o.mode === 'slam') {
       const words = lines.join(' ').split(/\s+/);
