@@ -147,9 +147,9 @@ const lookAuto = (b) => b.lookAuto !== 'own';   // Animora chooses the look unle
 
 const QUESTIONS = [
   { id: 'mode', type: 'single', options: [
-    { v: 'paste', l: 'Write my full idea in one go (recommended)', d: "Type or paste everything: the occasion, names, wording, places, phone, style. I'll only ask what's missing." },
-    { v: 'steps', l: 'Ask me one question at a time' },
-  ], ask: () => "Hi! I'm your Animora director. Let's make your video. Should I ask you questions one by one, or will you paste all your details at once?" },
+    { v: 'paste', l: 'Describe it in my own words', d: "Write or speak it all at once. I'll only ask what's missing." },
+    { v: 'steps', l: 'Ask me questions', d: 'One short question at a time.' },
+  ], ask: () => 'How do you want to start?' },
   { id: 'paste', type: 'long', show: (b) => b.mode === 'paste', ask: () => 'What video do you want to make?', hint: "Tell me your idea in your own words. I'll pick up what I can, then ask about the missing details before making the video.", placeholder: 'e.g. A birthday video for my brother Tony turning 20, warm and fun, with his photos\n\nor: An ad for my laptop repair shop in Ado Ekiti, call 0807 691 1614',
     examples: ['A birthday video for my mum turning 60', 'An ad for my cake business', 'A wedding invitation for 14 December', 'A church programme announcement', 'A tribute to my best friend', 'A promo for my new app'] },
   { id: 'name', type: 'text', ask: (b) => groupOf(b) === 'birthday' ? 'Who are we celebrating? Their name will make the greeting feel personal.' : "What's the video about? A name or title is enough.", placeholder: "e.g. Tony, Kemi Cakes, Tola's 30th Birthday, Our Wedding" },
@@ -675,7 +675,7 @@ export default function Plan() {
           <div className="plan-progress">
             <div className="wiz-track" aria-hidden="true"><div style={{ width: `${Math.round((pos / Math.max(1, shownQs.length)) * 100)}%` }} /></div>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[14px] font-semibold text-ink-mute">{finished ? 'All done, ready to make it' : `Question ${pos + 1} of ${shownQs.length} · ${String(group).toLowerCase()}`}</p>
+              <p className="text-[14px] font-semibold text-ink-mute">{finished ? 'All done, ready to make it' : `${pos + 1} of ${shownQs.length}`}</p>
               {!finished && <button type="button" onClick={() => setAnswersOpen(true)} className="press -mr-2 flex min-h-[44px] items-center px-2 text-[14px] font-semibold text-ink-soft">Answers</button>}
             </div>
           </div>

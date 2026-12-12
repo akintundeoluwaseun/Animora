@@ -164,7 +164,7 @@ async function checkCreate() {
   if (!(await page.$('.plan-progress'))) bad.push('no progress line');
   bad.push(...(await page.evaluate(audit)).map((p) => `question 1: ${p}`));
   if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'create-1.png') });
-  if (!(await tapOption('one question at a time'))) bad.push('no "one question at a time" option'); await wait();
+  if (!(await tapOption('ask me questions'))) bad.push('no "Ask me questions" option'); await wait();
   if (!(await tapOption('food'))) bad.push('no Food option'); await wait();
   const nameQ = await heading();
   if (!/called/i.test(nameQ)) bad.push(`expected the name question, got "${nameQ}"`);
