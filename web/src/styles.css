@@ -358,3 +358,39 @@ html[data-theme="dark"] .lib-switch a[aria-current="page"] { background: #2A2650
 .lib-pill { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 4px 4px 14px; border-radius: 999px; background: color-mix(in srgb, var(--color-ink) 6%, transparent); font-size: 14px; color: var(--color-ink-soft); }
 .lib-pill b { color: var(--color-ink); font-size: 16px; }
 .lib-pill button, .lib-pill a { margin-left: auto; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--color-paper); color: var(--color-ink); font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; }
+
+/* ===================================================================================================
+   Questions: one idea per screen. Eyebrow, big question, picture tiles, a floating action bar.
+   =================================================================================================== */
+.plan-screen { background: radial-gradient(90% 38% at 50% 0%, color-mix(in srgb, var(--color-danfo) 16%, transparent), transparent 70%); }
+.wiz-eyebrow { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--color-danfo); background: color-mix(in srgb, var(--color-danfo) 14%, transparent); }
+.plan-card .wiz-q { font-size: 30px; line-height: 1.08; font-weight: 800; letter-spacing: -.045em; }
+.plan-card .wiz-hint { font-size: 16px; line-height: 1.45; }
+.wiz-track { height: 6px; background: color-mix(in srgb, var(--color-ink) 9%, transparent); }
+.wiz-track > div { background: var(--brand-grad); }
+/* choices: rows with a picture, or a two-up grid of tiles */
+.plan-card .option { gap: 14px; align-items: center; border-radius: 20px !important; min-height: 64px !important; padding: 12px 16px !important; font-weight: 650; letter-spacing: -.01em; }
+.option-ico { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; font-size: 22px; background: color-mix(in srgb, var(--color-ink) 7%, transparent); }
+.option[aria-pressed="true"] .option-ico { background: color-mix(in srgb, var(--color-danfo) 22%, transparent); }
+.plan-card .options-tiles { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+.plan-card .options-tiles .option { flex-direction: column; align-items: flex-start; justify-content: flex-end; min-height: 112px !important; gap: 12px; padding: 14px !important; font-size: 15.5px !important; line-height: 1.2; }
+.plan-card .options-tiles .option-ico { width: 46px; height: 46px; font-size: 24px; }
+.plan-card .option[aria-pressed="true"] { background: color-mix(in srgb, var(--color-danfo) 14%, var(--color-paper)) !important; border-color: var(--color-danfo) !important; }
+html[data-theme="dark"] .plan-card .option { background: #17142F !important; border-color: rgba(160, 150, 255, .14) !important; }
+html[data-theme="dark"] .plan-card .option[aria-pressed="true"] { background: #2A2468 !important; border-color: #7A6CFF !important; }
+/* the text box */
+.plan-card .wiz-box { border-radius: 22px; padding: 6px 8px 6px 0; }
+.plan-card .wiz-input { font-size: 18px; padding: 14px 16px; }
+/* the start card and the action bar */
+.wiz-kind { padding: 10px 12px; border-radius: 18px; border-width: 1px; }
+.plan-actions { gap: 10px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-paper) 92%, transparent) 38%); backdrop-filter: none; border-top: 0; padding-top: 22px; }
+html[data-theme="dark"] .plan-actions { background: linear-gradient(180deg, rgba(11, 10, 24, 0), rgba(11, 10, 24, .96) 38%); }
+.plan-back { border-radius: 20px; width: 56px; height: 56px; }
+.plan-go { min-height: 56px; border-radius: 20px; font-size: 17px; }
+/* the review screen */
+.plan-card .wiz-q + .wiz-hint { max-width: none; }
+@media (max-width: 420px) { .wiz-kind { flex-wrap: nowrap; padding: 8px 10px; } .wiz-kind-switch { width: auto; min-height: 44px; padding: 6px 12px; font-size: 12.5px; } .wiz-kind small { display: none; } }
+.wiz-kind-icon { width: 2.25rem; height: 2.25rem; }
+.plan-card .wiz-input, html[data-theme="dark"] .plan-card .wiz-input { background-color: transparent !important; }
+.plan-go { background: var(--brand-grad) !important; color: #fff !important; box-shadow: 0 12px 28px -12px rgba(85, 70, 255, .85); }
+.plan-go:disabled { opacity: .45; box-shadow: none; }

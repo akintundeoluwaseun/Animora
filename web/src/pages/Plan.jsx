@@ -56,6 +56,8 @@ const INTENSITY_OPTS = [
 const GROUP_OF = { template: 'Look and feel', intensity: 'Look and feel', videoEngine: 'Look and feel', mode: 'Start', paste: 'Start', flyerType: 'Your business', offer: 'Your message', when: 'Event details', layout: 'Look and feel', name: 'Basics', category: 'Video type', goal: 'Your message', headline: 'Main message', payment: 'Donation details', features: 'Your message', products: 'Your message', cta: 'Next step', contact: 'Contact', relationship: 'Birthday details', milestone: 'Birthday details', personalMessage: 'Main message', memories: 'Birthday details', aspect: 'Format', duration: 'Format', pictures: 'Photos', colors: 'Look and feel', style: 'Look and feel', scenes: 'Look and feel', voiceover: 'Finish', sound: 'Finish', extra: 'Finish' };
 
 const MAX_PICS = 10;
+// A small picture for each choice, so a question reads at a glance
+const ICON = { paste: '✍️', steps: '💬', 'Business / product / service': '🏪', 'Food & drinks': '🍲', 'Fashion & clothing': '👗', 'Beauty & salon': '💅', 'Tech & software': '📱', 'Church or ministry': '⛪', Announcement: '📣', 'Event or wedding': '💍', Birthday: '🎂', 'Burial or memorial': '🕊️', 'Fundraiser or donation': '🤝', '9:16': '📱', '16:9': '🖥️', '1:1': '⬜', female: '👩', male: '👨', no: '🔇', Brother: '👦', Sister: '👧', Mum: '👩', Dad: '👨', Friend: '🤝', Partner: '💞', Son: '🧒', Daughter: '👧', Cousin: '🧑', 'Someone special': '💝' };
 
 const CATEGORIES = ['Fundraiser or donation', 'Birthday', 'Wedding', 'Church or ministry', 'Announcement', 'Personal story or tribute', 'Food & drinks', 'Fashion & clothing', 'Beauty & salon', 'Tech & software', 'Finance & payments', 'Health & fitness', 'Real estate', 'Events & parties', 'School & training', 'Shop & retail', 'Services'];
 const VIDEO_TYPES = [
@@ -325,9 +327,10 @@ async function logoColors(url) {
 const Chk = () => <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 // one option: a card you tap (with a tick for multi-choice)
-function Chip({ active, onClick, children, sub, multi }) {
+function Chip({ active, onClick, children, sub, multi, icon }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={!!active} className="option press">
+      {icon && <span className="option-ico" aria-hidden="true">{icon}</span>}
       {multi && <span className="option-check" aria-hidden="true">{active && <Chk />}</span>}
       <span className="min-w-0">{children}{sub && <span className="mt-0.5 block text-[13px] font-normal leading-snug text-ink-mute">{sub}</span>}</span>
     </button>
@@ -685,6 +688,7 @@ export default function Plan() {
             initial={{ opacity: 0, x: backMode ? -36 : 36 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 340, damping: 32 }}>
             {!finished && q && (
               <>
+                <p className="wiz-eyebrow">{GROUP_OF[q.id] || 'Start'}</p>
                 <h2 className="wiz-q">{q.ask(b)}</h2>
                 {q.type === 'multi' && <p className="wiz-hint">{q.hint || 'Pick one or more, or type your own.'}</p>}
                 {(q.type === 'scenes' || q.id === 'paste') && <p className="wiz-hint">{q.hint}</p>}
@@ -692,13 +696,13 @@ export default function Plan() {
                 {q.type === 'long' && q.optional && <p className="wiz-hint">You can skip this one.</p>}
 
                 {(q.type === 'single' || q.type === 'multi') && (
-                  <div className={`options mt-6 ${opts.some((o) => o.d || String(o.l ?? o).length > 26) ? 'options-wide' : ''}`}>
+                  <div className={`options mt-6 ${opts.some((o) => o.d || String(o.l ?? o).length > 26) ? 'options-wide' : ''} ${q.type === 'single' && opts.length >= 4 && opts.some((o) => ICON[o.v ?? o]) && !opts.some((o) => o.d) ? 'options-tiles' : ''}`}>
                     {loadingSug && !opts.length && <span className="flex items-center gap-2 text-sm text-ink-mute"><Spinner className="size-4" />Writing some ideas…</span>}
                     {opts.filter((o) => q.id !== 'duration' || (o >= limits.minSeconds && o <= limits.maxSeconds)).map((o) => {
                       const v = o.v ?? o, l = o.l ?? (q.id === 'duration' ? `${o} seconds` : o);
                       const on = q.type === 'multi' ? multi.includes(v) : Array.isArray(b[q.id]) ? b[q.id].includes(v) : b[q.id] === v;
                       const best = false;
-                      return <Chip key={v} active={on} sub={o.d || (best ? 'Fits your details best' : undefined)} multi={q.type === 'multi'} onClick={() => {
+                      return <Chip key={v} active={on} icon={q.type === 'single' ? ICON[v] : undefined} sub={o.d || (best ? 'Fits your details best' : undefined)} multi={q.type === 'multi'} onClick={() => {
                         if (q.id === 'duration') { const w = lengthWarning(b, v); if (w) { setLenWarn({ v, ...w }); return undefined; } setLenWarn(null); }
                         if (q.type === 'single') return answer(v);
                         setMulti((m) => (m.includes(v) ? m.filter((x) => x !== v) : m.length >= (q.max || 9) ? m : [...m, v]));
