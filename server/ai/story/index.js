@@ -87,6 +87,7 @@ export function composeStory({ facts: f, duration, seed, look: lookId, aspect, o
   const r = mulberry(seed), pick = (a) => a[Math.floor(r() * a.length)];
   const L = { id: lookId, ...LOOKS[lookId] };
   const head = f.heads[0] || f.name;
+  const catLabel = f.category && !/^(business|announcement|general|other|personal|event)$/i.test(f.category.trim()) ? f.category : f.name;   // a placeholder category is never printed as a label
   const cuts = new Set(f.cutouts || []);
   // how much of each picture survives a full-screen crop at this size (1 = all of it; unknown sizes count as fine)
   const [aw, ah] = String(aspect || '9:16').split(':').map(Number), rb = aw / ah || 9 / 16;
@@ -110,7 +111,7 @@ export function composeStory({ facts: f, duration, seed, look: lookId, aspect, o
   } else if (['bold', 'fresh', 'tech'].includes(L.id) && r() < 0.55) hookType = 'stack';
   const feats = f.features.slice(0, 4);
   const word = f.name.length <= 12 ? f.name : keyWord(head);
-  const hookData = { headline: head, label: f.category || f.name, sub: f.sub && f.sub !== head ? f.sub : '', ...(p0 && hookV !== 'type' ? { photo: p0.url, fit: p0.fit, pos: p0.pos } : {}) };
+  const hookData = { headline: head, label: catLabel, sub: f.sub && f.sub !== head ? f.sub : '', ...(p0 && hookV !== 'type' ? { photo: p0.url, fit: p0.fit, pos: p0.pos } : {}) };
   if (hookType === 'cover') hookData.lines = feats.slice(0, 3);
   if (hookType === 'matte') hookData.word = word;
   add(hookType, hookData, 10, hookType === 'hook' ? hookV : undefined);
@@ -136,7 +137,7 @@ export function composeStory({ facts: f, duration, seed, look: lookId, aspect, o
   photoBeat(hookType === 'hook' && hookV === 'type' ? (f.sub && f.sub !== head ? f.sub : '') : '', f.category || '', 6);
   if (feats.length >= 2) {
     if (f.whatsapp && r() < 0.6) add('chat', { items: feats, cta: f.cta }, 8);
-    else { const v = feats.every((x) => x.length <= 22) && r() < 0.3 ? 'rotate' : feats.length <= 3 && r() < 0.45 ? 'seq' : 'list'; add('features', { items: feats, title: f.category || f.name, ...(aspect === '16:9' && rest[0] && !rest[0].cut ? { photo: rest[0].url, fit: rest[0].fit, pos: rest[0].pos } : {}) }, 8, v); }
+    else { const v = feats.every((x) => x.length <= 22) && r() < 0.3 ? 'rotate' : feats.length <= 3 && r() < 0.45 ? 'seq' : 'list'; add('features', { items: feats, title: catLabel, ...(aspect === '16:9' && rest[0] && !rest[0].cut ? { photo: rest[0].url, fit: rest[0].fit, pos: rest[0].pos } : {}) }, 8, v); }
     used = feats.length;
   } else if (feats.length === 1) add('statement', { text: feats[0] }, 5);
   photoBeat(cap(used) || '', f.name, 5);
@@ -154,11 +155,11 @@ export function composeStory({ facts: f, duration, seed, look: lookId, aspect, o
   if (f.heads[1] && f.heads[1] !== head) ideas.push(() => ({ type: 'statement', data: { text: f.heads[1], label: f.name }, keep: 3 }));
   if (f.sub && f.sub !== head && hookV !== 'type') ideas.push(() => ({ type: 'statement', data: { text: f.sub, label: f.name }, keep: 3 }));
   photos.forEach((p, i) => ideas.push(() => (p.cut ? { type: 'popout', data: { photo: p.url, caption: feats[(i + 1) % Math.max(1, feats.length)] || '', label: f.name }, keep: 2 } : { type: 'photo', data: { photo: p.url, fit: p.fit, pos: `${30 + Math.round(r() * 40)}% ${30 + Math.round(r() * 40)}%`, caption: feats[(i + 1) % Math.max(1, feats.length)] || '', label: f.name }, keep: 2, v: p.full < 0.55 ? 'frame' : pick(['frame', 'full']) })));
-  feats.forEach((x) => ideas.push(() => ({ type: 'statement', data: { text: x, label: f.category || f.name }, keep: 2 })));
+  feats.forEach((x) => ideas.push(() => ({ type: 'statement', data: { text: x, label: catLabel }, keep: 2 })));
   priced.forEach((p) => ideas.push(() => ({ type: 'products', data: { items: [p], title: 'Prices' }, keep: 2, v: 'hero' })));
   if (f.offer) ideas.push(() => ({ type: 'offer', data: { offer: f.offer, label: 'Special offer' }, keep: 2, surface: 'accent' }));
   if (f.cta) ideas.push(() => ({ type: 'statement', data: { text: f.cta, label: f.name }, keep: 2 }));
-  ideas.push(() => ({ type: 'statement', data: { text: head, label: f.category || f.name }, keep: 2 }));
+  ideas.push(() => ({ type: 'statement', data: { text: head, label: catLabel }, keep: 2 }));
   if (!beats.some((b) => b.type === 'sting')) ideas.push(() => ({ type: 'sting', data: {}, keep: 2 }));
 
   const base = (b) => (b.type === 'features' ? featDur(b.data.items.length, b.v) : b.type === 'chat' ? 1.6 + 1.05 * (b.data.items.length + (b.data.cta ? 1 : 0)) : b.type === 'products' ? prodDur(b.data.items.length) : BASE[b.type]);
@@ -180,6 +181,7 @@ export function composeStory({ facts: f, duration, seed, look: lookId, aspect, o
     const sting = ideas[k % ideas.length]().type === 'sting';
     const b = ideas[k % ideas.length](); k++;
     if (sting && (k > ideas.length || beats.some((x) => x.type === 'sting'))) continue;
+    if (b.type === 'statement' && beats.some((x) => [x.data?.headline, x.data?.text, x.data?.cta].some((t) => t && String(t).toLowerCase() === String(b.data.text).toLowerCase()))) continue;   // never say the same thing twice on screen
     if (k > ideas.length && b.type === 'info') continue;
     b.dur = base(b);
     if (sting) { beats.unshift(b); continue; }
