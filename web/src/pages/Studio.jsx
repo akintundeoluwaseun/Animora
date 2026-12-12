@@ -89,6 +89,9 @@ function EditPanel({ project, onUpdate }) {
 
   return (
     <>
+      <div className="studio-ideas" data-tap-ok>
+        {(project.kind === 'flyer' ? FLYER_SUGGESTIONS : SUGGESTIONS).map((s) => <button key={s} disabled={busy} onClick={() => send(s)} className="chip press">{s}</button>)}
+      </div>
       <div className="space-y-3 px-4 pb-4" aria-live="polite">
         {history.length === 0 && <p className="text-ink-soft">Tell me what to change, in your own words. {project.kind === 'flyer' ? "I'll update the flyer" : "I'll update the video"} and you'll see it straight away.</p>}
         {history.map((m, i) => (
@@ -101,9 +104,6 @@ function EditPanel({ project, onUpdate }) {
       </div>
       <div className="studio-composer m-fixed">
         {error && <div className="mb-2"><Alert onClose={() => setError('')}>{error}</Alert></div>}
-        <div className="studio-ideas" data-tap-ok>
-          {(project.kind === 'flyer' ? FLYER_SUGGESTIONS : SUGGESTIONS).map((s) => <button key={s} disabled={busy} onClick={() => send(s)} className="chip press">{s}</button>)}
-        </div>
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-center gap-2">
           <input value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} placeholder={pasting ? 'Adding your picture…' : 'Tell me what to change'} aria-label="Describe a change" enterKeyHint="send"
             className="h-12 min-w-0 flex-1 rounded-2xl border border-ink/15 bg-paper px-4 text-[16px] focus:border-ink focus:outline-none" />
@@ -358,13 +358,13 @@ export default function Studio() {
 
   const premium = /ANIMORA_PREMIUM/.test(project.code || '');
   const sheets = [
-    ['look', 'Size & look', 'M4 6h16M4 12h10M4 18h6'],
+    ['look', 'Look', 'M4 6h16M4 12h10M4 18h6'],
     !flyer && ['sound', premium ? 'Sound & voice' : 'Sound', 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6'],
     !flyer && !premium && ['voice', 'Script', 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h4'],
     !flyer && !premium && ['plan', 'Scenes', 'M3 6h18v12H3zM9 6v12M15 6v12'],
   ].filter(Boolean);
   const aspect = ASPECTS[project.aspectRatio] || ASPECTS['9:16'];
-  const previewW = Math.round(Math.min(358, 470 * (aspect.w / aspect.h)));
+  const previewW = Math.round(Math.min(340, 350 * (aspect.w / aspect.h)));
   const closeSheet = () => setSheet('');
   const icon = (d) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
   const sheetTitle = { look: 'Size & look', sound: premium ? 'Sound & voice' : 'Sound', voice: 'Narration script', plan: 'Scenes', more: 'More' }[sheet];
@@ -372,7 +372,7 @@ export default function Studio() {
   return (
     <div className="studio-screen">
       <div className="px-4">
-        <p className="text-sm text-ink-mute">{flyer ? 'Flyer' : duration(project.durationSeconds)} · {aspect.label}</p>
+        <p className="truncate text-sm text-ink-mute">{flyer ? 'Flyer' : duration(project.durationSeconds)} · {aspect.label}</p>
         <BuyCredits open={needBuy} onClose={() => setNeedBuy(false)} reason="You've used your free videos" />
         <Feedback open={askOpen} onClose={() => setAskOpen(false)} />
         {error && <div className="mt-3"><Alert onClose={() => setError('')}>{error}</Alert></div>}
@@ -387,13 +387,10 @@ export default function Studio() {
               onEnded={flyer ? undefined : () => { if (!full) ask(project.code); }}
               sound={project.sfx !== false} onInfo={setPInfo} onTime={(x) => { if (sheetRef.current === 'sound' && Math.abs(x - lastPT.current) > 0.08) { lastPT.current = x; setPTime(x); } }} controlRef={control}
               onSoundChange={async (on) => { setProject((p) => ({ ...p, sfx: on })); try { const r = await api(`/projects/${id}`, { method: 'PATCH', body: { sfx: on } }); setProject((p) => ({ ...p, code: r.project.code, sfx: r.project.sfx })); } catch { /* keep the local choice */ } }} />
-            {!flyer && <p className="mt-3 text-center text-xs text-white/60">{project.sfx !== false ? 'Sound is on. The same effects go into your MP4.' : 'Sound is off for this video.'}</p>}
           </section>
 
           <div className="studio-tools" role="group" aria-label="Change this design">
             {sheets.map(([k, l, d]) => <button key={k} type="button" className="press" onClick={() => setSheet(k)}>{icon(d)}<span>{l}</span></button>)}
-            <button type="button" className="press" onClick={() => { goFull(project.aspectRatio); setFull(true); }}>{icon('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}<span>Full screen</span></button>
-            <button type="button" className="press" onClick={undo} disabled={!project.versions}>{icon('M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3')}<span>Undo</span></button>
             <button type="button" className="press" onClick={() => setSheet('more')}>{icon('M5 12h.01M12 12h.01M19 12h.01')}<span>More</span></button>
           </div>
 
@@ -403,7 +400,7 @@ export default function Studio() {
                 : <DownloadVideo project={project} size="lg" className="w-full" />}
           </div>
 
-          <h2 className="px-4 pb-2 pt-6 text-[15px] font-semibold text-ink-soft">Your edits</h2>
+          <h2 className="px-4 pb-2 pt-6 text-[15px] font-semibold text-ink-soft">Ask for a change</h2>
           <EditPanel project={project} onUpdate={setProject} />
 
           <Sheet open={!!sheet} onClose={closeSheet} title={sheetTitle}>
@@ -427,6 +424,8 @@ export default function Studio() {
             )}
             {sheet === 'more' && (
               <div className="grid gap-2">
+                <Button variant="secondary" onClick={() => { closeSheet(); goFull(project.aspectRatio); setFull(true); }}>Full screen</Button>
+                <Button variant="secondary" onClick={() => { closeSheet(); undo(); }} disabled={!project.versions}>Undo last change</Button>
                 {!flyer && <Button as={Link} to={`/p/${id}/plan`} variant="secondary">Edit video brief</Button>}
                 {!flyer && <Button variant="secondary" onClick={() => { closeSheet(); makeFlyer(); }}>Make a flyer from this</Button>}
                 <Button variant="secondary" onClick={() => { closeSheet(); setAgain(true); }}>{flyer ? 'Design it again' : 'Write the animation again'}</Button>

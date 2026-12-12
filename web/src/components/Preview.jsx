@@ -211,11 +211,11 @@ export function LivePreview({ html, aspect = '9:16', autoPlay = true, maxWidth =
             ? <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" /></svg>
             : <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11a.5.5 0 0 0 .77.42l8.5-5.5a.5.5 0 0 0 0-.84l-8.5-5.5A.5.5 0 0 0 4 2.5Z" /></svg>}
         </button>
-        <input type="range" className="range min-w-0 flex-1" min={0} max={d || 1} step={1 / 30} value={t} disabled={!ready}
+        <input type="range" className="range h-11 min-w-0 flex-1" min={0} max={d || 1} step={1 / 30} value={t} disabled={!ready}
           onChange={(e) => { send({ cmd: 'pause' }); send({ cmd: 'seek', t: Number(e.target.value) }); }} aria-label="Seek" />
         <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-white/70 sm:text-sm">{clock(t)} / {clock(d)}</span>
         {onSoundChange && (
-          <button onClick={() => { unlock(); onSoundChange(!(soundOn && audioReady) ? true : false); }} className="press grid size-10 shrink-0 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"
+          <button onClick={() => { unlock(); onSoundChange(!(soundOn && audioReady) ? true : false); }} className="press grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"
             aria-label={soundOn && audioReady ? 'Turn sound effects off' : 'Turn sound effects on'} title={soundOn ? 'Sound effects on' : 'Sound effects off'}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" />{soundOn && audioReady ? <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> : <path d="M17 9l5 6M22 9l-5 6" />}</svg>
           </button>

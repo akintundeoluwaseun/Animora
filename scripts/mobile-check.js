@@ -44,10 +44,12 @@ await q(`UPDATE projects SET status = 'ready', code_html = '<p>x</p>' WHERE titl
 const hdr = { 'content-type': 'application/json', 'x-animora-key': KEYS.make };
 const post = async (url, body) => (await fetch(base + url, { method: 'POST', headers: hdr, body: JSON.stringify(body || {}) })).json();
 const made = (await post('/api/projects', { kind: 'video', title: 'Kemi Cakes promo' })).project;
+for (const msg of ["Kemi Cakes, we bake birthday and wedding cakes", 'Birthday cake ₦15,000, Cupcakes (6) ₦4,500, Free delivery in Ado', '08061234567, 3 Fajuyi Road, Ado Ekiti', 'no', '3', 'pink and gold, whatsapp status, 20 seconds']) await post(`/api/projects/${made.id}/chat`, { message: msg });
 let said = await post(`/api/projects/${made.id}/chat`, { message: 'yes, generate it' });
 await post(`/api/projects/${made.id}/generate`);
 for (let i = 0; i < 60; i++) { const r = await (await fetch(`${base}/api/projects/${made.id}`, { headers: hdr })).json(); if (r.project?.code) break; await new Promise((r2) => setTimeout(r2, 500)); }
 const PID = made.id;
+if (process.env.DEBUG_SEED) { const r = await (await fetch(`${base}/api/projects/${PID}`, { headers: hdr })).json(); console.log('seed', !!r.project.plan, !!r.project.code, r.project.gen, said.planReady, said.error); }
 
 const browser = await puppeteer.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
 

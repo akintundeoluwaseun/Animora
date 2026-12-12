@@ -75,8 +75,8 @@ button:disabled { cursor: not-allowed; }
 .style-card { transition: transform .2s ease, box-shadow .2s ease; }
 .style-card:hover, .style-card:focus-visible { transform: translateY(-2px); }
 
-.range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .18); }
-.range.light { background: var(--color-lilac-deep); }
+.range { -webkit-appearance: none; appearance: none; height: 44px; border-radius: 999px; background: linear-gradient(rgba(255, 255, 255, .18), rgba(255, 255, 255, .18)) center / 100% 6px no-repeat; }
+.range.light { background: linear-gradient(var(--color-lilac-deep), var(--color-lilac-deep)) center / 100% 6px no-repeat; }
 .range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--color-danfo); border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); }
 .range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--color-danfo); border: 3px solid #fff; }
 
