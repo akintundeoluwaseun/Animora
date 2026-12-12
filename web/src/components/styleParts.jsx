@@ -36,11 +36,11 @@ export function StylePicker({ value, onPick }) {
   return (
     <div>
       {cats.length > 2 && (
-        <div className="no-scrollbar -mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter styles">
-          {cats.map((c) => <button key={c} className="chip press shrink-0" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
+        <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 scroll-px-4" role="group" aria-label="Filter styles" data-tap-ok>
+          {cats.map((c) => <button key={c} className="chip press min-h-11 shrink-0" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3">
         {shown.map((s) => <StyleCard key={s.id} s={s} selected={value === s.id} onPick={onPick} />)}
       </div>
     </div>

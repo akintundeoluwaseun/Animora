@@ -8,9 +8,9 @@ import path from 'node:path';
 import puppeteer from 'puppeteer';
 
 // Routes that have been rebuilt for phones: these must pass. Each redesign task appends its routes.
-export const READY = ['/__kit', '/', '/videos@empty', '/videos@full', '/flyers@empty', '/flyers@full'];
+export const READY = ['/__kit', '/', '/videos@empty', '/videos@full', '/flyers@empty', '/flyers@full', '/styles@full', '/pricing@full', '/checkout@full'];
 // Everything else still on the old layout: reported with --all so progress is visible.
-const PENDING = ['/styles', '/pricing'];
+const PENDING = [];
 // Each device key is its own private account. 'empty' never makes anything; 'full' gets seeded projects (one with a very long name).
 const KEYS = { empty: 'e'.repeat(32), full: 'f'.repeat(32), make: 'a'.repeat(32) };
 const LONG = 'Kemi Cakes and Pastries, birthday and wedding cakes, cupcakes and small chops, free delivery across Ado Ekiti and Ibadan this December';

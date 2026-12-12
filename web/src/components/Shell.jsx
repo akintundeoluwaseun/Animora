@@ -12,7 +12,7 @@ import { Sheet } from '../ui/index.js';
 import { creditsLeft } from './BuyCredits.jsx';
 
 export function modeFor(pathname, signedIn = false) {
-  if (pathname === '/__kit') return 'bare';
+  if (pathname === '/__kit' || pathname === '/checkout') return 'bare';   // Checkout has its own pay bar
   if (pathname === '/') return 'app';
   if (pathname === '/pricing') return signedIn ? 'app' : 'site';   // signed in: Pricing stays inside the app
   if (pathname.startsWith('/p/') || pathname.startsWith('/new/')) return 'focus';
