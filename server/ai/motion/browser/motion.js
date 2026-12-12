@@ -107,10 +107,11 @@
   function brandIcon(parent, size, opts) {
     opts = opts || {};
     const onBrand = opts.onBrand;
-    const ic = el('div', 'squircle gloss', parent, '', { width: px(size), height: px(size), flex: '0 0 auto', boxShadow: onBrand ? `0 ${N(20)}px ${N(50)}px rgba(0,0,0,.22)` : shadow(1.1) });
+    // an uploaded logo is shown exactly as the owner made it: no white plate, no rounded frame, no gloss
+    const ic = el('div', D.logo ? '' : 'squircle gloss', parent, '', { width: px(D.logo ? size * 1.15 : size), height: px(size), flex: '0 0 auto', boxShadow: D.logo ? 'none' : onBrand ? `0 ${N(20)}px ${N(50)}px rgba(0,0,0,.22)` : shadow(1.1) });
     if (D.logo) {
-      ic.style.background = '#FFFFFF';
-      el('img', '', ic, null, { width: '90%', height: '90%', objectFit: 'contain', imageRendering: 'auto' }).src = D.logo;
+      ic.style.background = 'transparent';
+      el('img', '', ic, null, { width: '100%', height: '100%', objectFit: 'contain', imageRendering: 'auto', filter: `drop-shadow(0 ${N(6)}px ${N(18)}px rgba(0,0,0,.28))` }).src = D.logo;
     } else if (D.monogram !== true) {
       ic.style.display = 'none';   // no logo uploaded: never invent one from the initials
     } else {
