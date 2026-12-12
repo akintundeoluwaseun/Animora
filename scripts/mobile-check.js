@@ -8,7 +8,7 @@ import path from 'node:path';
 import puppeteer from 'puppeteer';
 
 // Routes that have been rebuilt for phones: these must pass. Each redesign task appends its routes.
-export const READY = ['/__kit', '/', '/videos@empty', '/videos@full', '/flyers@empty', '/flyers@full', '/styles@full', '/pricing@full', '/checkout@full'];
+export const READY = ['/__kit', '/', '/videos@empty', '/videos@full', '/flyers@empty', '/flyers@full', '/styles@full', '/pricing@full', '/checkout@full', '/admin'];
 // Everything else still on the old layout: reported with --all so progress is visible.
 const PENDING = [];
 // Each device key is its own private account. 'empty' never makes anything; 'full' gets seeded projects (one with a very long name).
@@ -225,7 +225,30 @@ async function checkRender() {
   if (bad.length) { failed++; console.log('FAIL  render'); [...new Set(bad)].slice(0, 8).forEach((b) => console.log('        ' + b)); } else console.log('PASS  render');
 }
 
+// Admin with the key already entered: stat grid, snapping charts, stacked lists, Lock tucked in a menu.
+async function checkAdmin() {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.setRequestInterception(true);
+  page.on('request', (rq) => (rq.url().includes('/_vercel/') ? rq.respond({ status: 200, contentType: 'text/javascript', body: '' }) : rq.continue()));
+  await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('animora-admin-key', 'mobile-key'); } catch { /* fine */ } });
+  const bad = [];
+  await page.goto(base + '/admin', { waitUntil: 'networkidle2' });
+  await new Promise((r) => setTimeout(r, 600));
+  bad.push(...(await page.evaluate(audit)));
+  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, 'admin-data.png') });
+  if (await page.$('nav.dock')) bad.push('the app tab bar is showing on the admin screen');
+  if (await page.$('table')) bad.push('a table is on the phone admin screen');
+  if (!(await page.$('button[aria-label="Refresh"]'))) bad.push('no Refresh button in the top bar');
+  if (!(await page.$('.admin-charts'))) bad.push('no snapping chart row');
+  await page.evaluate(() => document.querySelector('button[aria-label="Admin menu"]')?.click()); await new Promise((r) => setTimeout(r, 400));
+  if (!(await page.$('.m-sheet'))) bad.push('the menu does not open a bottom sheet');
+  await page.close();
+  if (bad.length) { failed++; console.log('FAIL  admin (with data)'); [...new Set(bad)].slice(0, 8).forEach((b) => console.log('        ' + b)); } else console.log('PASS  admin (with data)');
+}
+
 for (const r of READY) await check(r, true);
+await checkAdmin();
 await checkStudio();
 await checkRender();
 await checkNav();

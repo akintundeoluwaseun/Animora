@@ -22,6 +22,7 @@ const days = (rows, field = 'n') => Object.fromEntries(rows.map((x) => [String(x
 const LAGOS = 'Africa/Lagos';
 const series = (map, n = 30) => Array.from({ length: n }, (_, i) => { const d = new Date(Date.now() + 36e5 - (n - 1 - i) * 864e5).toISOString().slice(0, 10); return { day: d, n: map[d] || 0 }; });
 const num = (v) => Number(v || 0);
+const safe = async (fn, fallback) => { try { return await fn(); } catch (e) { console.warn('[admin]', e.message); return fallback; } };   // storage report only: a failure shows as empty, the main stats name what failed
 /** SQL for "Lagos midnight, <offset> days ago" as a timestamptz. */
 const lagosStart = (offset = 0) => `((date_trunc('day', now() AT TIME ZONE '${LAGOS}') - interval '${Number(offset)} days') AT TIME ZONE '${LAGOS}')`;
 const TESTER = `'local@adflash.ng'`;

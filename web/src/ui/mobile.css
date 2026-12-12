@@ -99,3 +99,9 @@ a.m-card:active, button.m-card:active { transform: scale(.985); }
   .render-screen { padding: 8px 16px calc(120px + env(safe-area-inset-bottom)); }
   .render-actions { position: fixed; bottom: 0; left: 0; right: 0; z-index: 35; display: grid; gap: 8px; padding: 10px var(--m-gap) calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--color-paper) 96%, transparent); backdrop-filter: blur(16px); border-top: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent); }
 }
+
+/* ---- admin: charts snap sideways */
+@layer components {
+  .admin-charts { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--m-gap); margin-inline: calc(var(--m-gap) * -1); padding-inline: var(--m-gap); scrollbar-width: none; }
+  .admin-charts > * { flex: 0 0 86%; scroll-snap-align: start; }
+}

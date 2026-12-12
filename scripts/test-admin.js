@@ -63,6 +63,10 @@ ok('a failing section is named in errors', broken.errors?.includes('renders'), J
 ok('a failing section is null, not 0', broken.renders === null);
 ok('other sections still load', broken.users?.visitors?.total === 4);
 
+// The storage report (the "Database space" card) must load, not crash
+const st = await fetch(`http://localhost:${PORT}/api/admin/storage`, { headers: { 'x-admin-key': 'test-key' } });
+ok('storage report loads', st.status === 200, `status ${st.status}`);
+
 server.close(); await closeDb();
 console.log(failures ? `\n${failures} FAILED` : '\nAll admin tests passed');
 process.exit(failures ? 1 : 0);
