@@ -32,6 +32,8 @@ export class ApiError extends Error {
   constructor(message, status, data) { super(message); this.status = status; this.data = data; }
 }
 
+// In the Android app the pages are bundled, so the API lives at an absolute address (set at build time).
+export const API_BASE = (import.meta.env?.VITE_API_BASE || '').replace(/\/$/, '');
 export async function api(path, { method = 'GET', body, form } = {}) {
   const headers = { 'X-Animora-Key': deviceKey() };
   const token = getToken();
@@ -39,7 +41,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined) });
+    res = await fetch(`${API_BASE}/api${path}`, { method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined) });
   } catch {
     throw new ApiError('Cannot reach Animora. Check your internet connection.', 0);
   }

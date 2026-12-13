@@ -29,3 +29,16 @@ different, change `server.url` in `capacitor.config.json` before building.
 ## Play Store
 A debug APK is only for your own phone and testers. For the Play Store you need a
 signed release bundle (Build, Generate Signed Bundle) and a Play developer account.
+
+## The video engine lives in the app
+Inside the Android app (and on the website when you run `localStorage.setItem('animora-device-engine','1')`), the film is
+made **on the phone**: the director, the looks and the film runtime are bundled in `web/src/engine/motion-device.gen.js`
+(built from `server/ai/motion` by `npm run build:engine`, which `npm run build` runs for you). The phone asks the server only for:
+
+- `GET /api/projects/:id/device-input` (the plan, brief and pictures; this is where the video credit is used),
+- `POST /api/ai/gemini` (the AI's thinking, through a proxy so the Gemini key never reaches the phone),
+- `POST /api/projects/:id/device-code` (saves the finished film).
+
+If the AI is busy or off, the built-in designer on the phone still makes a film (or says "busy" for a brief too thin to build from).
+The MP4 itself is already made on the phone by `web/src/lib/exportVideo.js`.
+Not yet on the phone: flyers, voice-over audio, and storing projects offline (they still use the server).

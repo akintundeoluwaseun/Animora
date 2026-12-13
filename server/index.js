@@ -17,6 +17,7 @@ import authRoutes from './routes/auth.js';
 import { requireAuth } from './auth.js';
 import projectRoutes from './routes/projects.js';
 import renderRoutes from './routes/renders.js';
+import aiRoutes from './routes/ai.js';
 import moneyRoutes from './routes/money.js';
 import transcribeRoutes from './routes/transcribe.js';
 import renderJobRoutes, { clearOldVideos } from './routes/renderJobs.js';
@@ -66,6 +67,7 @@ export async function createApp() {
   app.use('/api', (req, res, next) => { clearOldVideos().catch((e) => console.warn('[renders] cleanup:', e.message)); next(); });
   app.use('/api/auth', authRoutes);
   app.use('/api/projects', projectRoutes);
+  app.use('/api', aiRoutes);
   app.use('/api', renderRoutes);
   app.use('/api', moneyRoutes);
   app.use('/api', transcribeRoutes);

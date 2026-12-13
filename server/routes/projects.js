@@ -6,7 +6,8 @@ import { requireAuth } from '../auth.js';
 import { putObject, deleteObjects, keyOf } from '../storage.js';
 import { waitUntil } from '@vercel/functions';
 import { notifyUser } from '../push.js';
-import { chatTurn, generateCode, editCode, limitsFor, aiMode } from '../ai/index.js';
+import { chatTurn, generateCode, editCode, limitsFor, aiMode, enrichPlan, themeKeyFor } from '../ai/index.js';
+import { THEMES } from '../ai/themes.js';
 import { validateHtml, inspectProblems, validatePlan } from '../engine/validate.js';
 import { inspectAnimation, snapshotFrames } from '../engine/renderer.js';
 import { probeBuffer, toMp3 } from '../media.js';
@@ -360,6 +361,30 @@ r.post('/:id/generate', async (req, res) => {
   res.status(202).json({ project: shape(u), started: true });
   const job = runGenerate(p, req.user);
   if (config.serverless) waitUntil(job); else job.catch(() => {});
+});
+
+// The phone app makes the film itself. The server hands over what the engine needs and takes the finished film back.
+r.get('/:id/device-input', async (req, res) => {
+  const p = await loadProject(req, res); if (!p) return;
+  if (p.kind === 'flyer' || !p.plan_json) return res.status(400).json({ error: 'This one is made on the server.' });
+  const problems = validatePlan(p.plan_json, limitsFor(req.user));
+  if (problems.length) return res.status(400).json({ error: `The plan needs fixing: ${problems.join('; ')}` });
+  if (!(await useCredit(req.user, p.id)).ok) { const e = NEED_CREDITS(); return res.status(402).json({ error: e.message, code: e.code }); }
+  const style = await loadStyle(p.style_id);
+  const assets = await projectAssets(p.id);
+  const plan = enrichPlan(p.plan_json, assets);
+  res.json({ plan, brief: cleanBrief(p.brief_json || {}), assets: plan.assets, style: style ? { palette: style.palette, name: style.name } : null, themeColors: THEMES[themeKeyFor(style)]?.colors || {}, previous: p.code_html || null, memory: await recentSignatures(), ai: config.useGemini });
+});
+r.post('/:id/device-code', async (req, res) => {
+  const p = await loadProject(req, res); if (!p) return;
+  const html = String(req.body?.html || '');
+  if (html.length > 3e6 || !readMotion(html)?.beats?.length) return res.status(400).json({ error: 'That film could not be saved.' });
+  const source = req.body?.source === 'gemini' ? 'gemini' : 'template';
+  const versions = [...(p.code_versions || []), ...(p.code_html ? [p.code_html] : [])].slice(-MAX_VERSIONS);
+  const u = await one(`UPDATE projects SET code_html=$2, code_versions=$3, status='ready', ai_source=$4, edit_history='[]'::jsonb, updated_at=now(),
+    gen_state='done', gen_message=$5, gen_error=NULL WHERE id=$1 RETURNING *`, [p.id, html, JSON.stringify(versions), source, source === 'gemini' ? '' : "Made with Animora's built-in designer."]);
+  thumbnail(p.id, html, u.aspect_ratio);
+  res.json({ project: shape(u) });
 });
 
 async function runGenerate(p, user) {

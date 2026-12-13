@@ -1,4 +1,5 @@
 import { announceKind } from '../components/Shell.jsx';
+import { deviceEngineOn, generateOnDevice } from '../engine/device.js';
 import { publicMessage } from '../lib/errors.js';
 // Page 2: live preview + edit by prompt + code view.
 import { useEffect, useRef, useState } from 'react';
@@ -299,8 +300,18 @@ export default function Studio() {
   };
   useEffect(() => () => clearInterval(poll.current), []);
 
-  const generate = async () => {
+  const generate = async (kind = project?.kind) => {
     setError(''); setNotice('');
+    if (deviceEngineOn() && kind !== 'flyer') {   // the app makes the film itself; only the AI's thinking goes online
+      setGenerating(true);
+      try {
+        const r = await generateOnDevice(id);
+        setProject(r.project); setParams({}, { replace: true });
+        if (r.project.gen?.message) setNotice(r.project.gen.message);
+      } catch (e) { if (e.data?.code === 'NEED_CREDITS') setNeedBuy(true); else setError(e.message || 'Something went wrong making the video. Press Make my video to try again.'); }
+      setGenerating(false);
+      return;
+    }
     enablePush().then(setPushOn);
     try {
       const r = await api(`/projects/${id}/generate`, { method: 'POST' });
@@ -313,7 +324,7 @@ export default function Studio() {
     api(`/projects/${id}`).then((r) => {
       setProject(r.project);
       if (r.project.gen?.state === 'working') { started.current = true; watch(); return; }   // still being made (e.g. after closing the app)
-      if (!started.current && r.project.plan && (params.get('generate') === '1' || !r.project.code)) { started.current = true; generate(); }
+      if (!started.current && r.project.plan && (params.get('generate') === '1' || !r.project.code)) { started.current = true; generate(r.project.kind); }
     }).catch((e) => setError(e.message));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -441,7 +452,7 @@ export default function Studio() {
           </Sheet>
         </>
       ) : (
-        <div className="px-4 pt-10 text-center"><Button size="lg" full onClick={generate}>{flyer ? 'Make my flyer' : 'Make my video'}</Button></div>
+        <div className="px-4 pt-10 text-center"><Button size="lg" full onClick={() => generate()}>{flyer ? 'Make my flyer' : 'Make my video'}</Button></div>
       )}
     </div>
   );
