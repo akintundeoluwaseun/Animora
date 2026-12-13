@@ -40,3 +40,8 @@ export function isThinBrief(b = {}) {
   const pasted = String(b.pasteText || '').split(/[.!?\n]+/).filter((x) => x && !isPlaceholder(x)).join(' ');
   return words(pasted) < 4;
 }
+
+/** Sentences of what the owner typed that are requests to the app ("make it premium", "I want a video…"), not facts about the business. */
+export function requestSentences(text) {
+  return String(text || '').split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => x && (isPlaceholder(x) || ASK_VERB.test(x.replace(ASK_LEAD, '').replace(ASK_LEAD, ''))));
+}

@@ -6,7 +6,8 @@ const run = (p) => { const b = cleanBrief({ ...parseBriefRules(p), mode: 'paste'
 
 let r = run('Use this prompt to make a video: we sell cupcakes and wedding cakes in Lekki, call 08035550101');
 assert.ok(!/prompt|make a video|\bwe\b/i.test(texts(r.plan)), 'instruction echoed: ' + texts(r.plan));
-assert.match(r.b.name, /cupcakes/i);
+assert.ok(!r.b.name, 'a description is not a name (the questions ask for it): ' + r.b.name);
+assert.ok((r.b.features || []).join(' ').match(/cupcakes/i), 'what they sell is kept as selling points');
 
 r = run('make a video for Techwave Repairs, a laptop repair business. Is your laptop crashing again? Visit 12 Allen Avenue, Ikeja or call 0803 555 0101');
 assert.equal(r.b.name, 'Techwave Repairs');

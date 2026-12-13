@@ -11,6 +11,7 @@ import { CREATIVE_STANDARD } from '../standard.js';
 import { videoGroup, MEMORIAL } from '../closing.js';
 import { directionOf } from '../direction.js';
 import { qaBeats } from './qa.js';
+import { requestSentences } from '../placeholder.js';
 import { recall, remember } from './memory.js';
 import { pickStructure, structureBrief, conformStructure, composeMiddle, signatureOf, recency, LAYOUTS, MOTIONS } from './structure.js';
 
@@ -244,7 +245,10 @@ export async function directMotion({ plan, brief = null, assets = [], themeColor
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
   const music = sound === 'own' && plan.music_url ? { url: plan.music_url } : sound === 'piano' || sound === 'soft' ? { url: `/music/${sound}.mp3`, builtin: sound } : null;
   const motion = aiBeats && aiMotion ? aiMotion : structure.presentation?.motion || 'kinetic';
-  const qa = qaBeats(beats, { energy: look.energy || 'medium', caps: BEAT_MAX, motion });
+  // grounding: whatever the owner typed as a request to the app may shape the film but never appear on it, unless it is also a fact they stated
+  const forbid = [brief?.intent, ...requestSentences(brief?.pasteText), ...requestSentences(brief?.extra)];
+  const keep = [brief?.name, brief?.headline, ...[].concat(brief?.headlines || [], brief?.features || [], brief?.products || [], brief?.ctas || [], brief?.phrases || []), brief?.cta, brief?.offer, brief?.when, brief?.contact, brief?.personalMessage, ...[].concat(brief?.memories || [])];
+  const qa = qaBeats(beats, { energy: look.energy || 'medium', caps: BEAT_MAX, motion, forbid, keep });
   beats = qa.beats;
   const sig = { ...signatureOf(beats, look), angle: angle[0], presentation: structure.presentation?.id || '', motion, intended: { opening: structure.opening, ending: structure.ending, photos: structure.photos } };
   remember(sig);

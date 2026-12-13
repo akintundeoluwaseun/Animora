@@ -119,7 +119,7 @@ export function cleanBrief(b = {}) {
     phrases: (Array.isArray(b.phrases) ? b.phrases : String(b.phrases || '').split(/\n/)).map((x) => str(x, 90)).filter(Boolean).slice(0, 12), slideshow: b.slideshow === true || b.slideshow === 'yes' ? true : undefined,
     personalPhotoIds: (Array.isArray(b.personalPhotoIds) ? b.personalPhotoIds : []).map((x) => str(x, 80)).filter(Boolean).slice(0, 10),
     steps: list(b.steps).slice(0, 8), lookAuto: ['auto', 'own'].includes(b.lookAuto) ? b.lookAuto : undefined,
-    extra: str(b.extra, 3000), done: !!b.done, mode: ['steps', 'paste'].includes(b.mode) ? b.mode : undefined, pasted: b.pasted ? true : undefined, pasteText: str(b.pasteText, 6000),
+    intent: str(b.intent, 800), extra: str(b.extra, 3000), done: !!b.done, mode: ['steps', 'paste'].includes(b.mode) ? b.mode : undefined, pasted: b.pasted ? true : undefined, pasteText: str(b.pasteText, 6000),
     colorMode: ['style', 'logo', 'own'].includes(b.colorMode) ? b.colorMode : undefined, picturesDone: b.picturesDone ? true : undefined,
     // signature templates (After Effects-style recipes); 'auto' or empty means the library mixes its own film
     template: b.template === 'auto' || TEMPLATE_IDS.includes(b.template) ? b.template : undefined,
@@ -550,6 +550,52 @@ export function stripAsk(text) {
   const kept = parts.filter((p) => !REQ_SENTENCE.test(p));
   return (kept.length ? kept : parts).join('\n').trim();
 }
+
+// ---- Names. A name is only ever something the owner STATED: "called X", "business name is X", a lead-in "X, we bake…",
+// "for X" with a proper noun. A fragment of the request ("Barbing salon please make it look cool") is never a name:
+// what is left unnamed is asked for ("What is your business called?"), not guessed.
+const NOT_PROPER = new Set(('i we you he she they it my our your the a an this that these those there here please can could would will make create generate design build produce write do does did want need like get got let lets ' +
+  'monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december ' +
+  'instagram tiktok whatsapp facebook youtube twitter snapchat linkedin telegram google reels status story stories ' +
+  'lagos abuja ibadan kano enugu kaduna jos owerri abeokuta ilorin benin ekiti ado akure osogbo ogun oyo osun ondo edo delta rivers abia imo anambra kwara kogi niger plateau nigeria nigerian ghana london dubai ' +
+  'use using write give show add include keep try take send post share click visit call order book happy birthday wedding church video ad advert flyer promo').split(/\s+/));
+const properPhrase = (raw, whole = false) => {
+  const words = String(raw || '').trim().replace(/^["'“‘]+|["'”’.,;:!?]+$/g, '').split(/\s+/);
+  const ok = [];
+  for (const w of words) { const c = w.replace(/[.,;:!?]+$/, ''); if (!/^[A-Z0-9][\p{L}\d&'’.-]*$/u.test(c) && !/^(?:of|and|&|the|by)$/.test(c)) break; if (NOT_PROPER.has(c.toLowerCase())) break; ok.push(c); }
+  while (ok.length && /^(?:of|and|&|the|by)$/.test(ok[ok.length - 1])) ok.pop();
+  if (whole && ok.length !== words.length) return '';   // the whole phrase must be a name, not just its first words
+  const n = ok.join(' ');
+  return n.length >= 2 && ok.length <= 5 ? n : '';
+};
+export function explicitName(t) {
+  const text = String(t || '');
+  const late = text.match(/\b(?:the\s+)?late\s+((?:(?:Chief|Mr|Mrs|Miss|Dr|Pastor|Elder|Prof|Alhaji|Alhaja|Engr|Mama|Papa|Pa|Ma|Sir|Lady|Evangelist|Deaconess|Deacon|Rev|Hon|Barr)\.?\s+)?[A-Z][\p{L}'’.-]+(?:\s+[A-Z][\p{L}'’.-]+){0,3})/u);
+  if (late) return `Late ${late[1].trim()}`;
+  // after "called" / "name is" the owner wrote the name themselves: take it as typed, up to where the sentence moves on ("Music mart", "Tola Hair")
+  const said = text.match(/(?:\b(?:[Bb]usiness|[Cc]ompany|[Bb]rand|[Ss]hop|[Ss]tore|[Ss]alon|[Rr]estaurant|[Cc]hurch|[Mm]inistry|[Ee]vent|[Ss]chool|[Cc]hannel|[Aa]pp)(?:\s+[Nn]ame)?\s+(?:is|:|-)|\b[Cc]alled|\b[Nn]amed|\b[Nn]ame\s+is|\b[Tt]itled)\s*["'“‘]?([A-Z0-9][\p{L}\d&'’.-]*(?:\s+[\p{L}\d&'’.-]+){0,4}?)["'”’]?(?=\s*[,.;!?\n"”]|\s+(?:and|we|i|in|at|is|which|that|it|for|who|where|offering|selling|from|with|our)\b|\s*$)/u)?.[1];
+  const sw = String(said || '').trim().replace(/[.,;:!?]+$/, '');
+  if (sw && !NOT_PROPER.has(sw.split(/\s+/)[0].toLowerCase())) return sw;
+  const lead = text.match(/^\s*["“]?([A-Z0-9][^\n,.;:!?"”]{1,45}?)["”]?\s*(?:,|:|\s[-–—]\s)\s*(?:we|a|an|our|is|are|the|your|it|they)\b/u)?.[1];
+  const b = properPhrase(lead, true); if (b && b.split(/\s+/).length <= 4) return b;
+  const lead2 = text.match(/^\s*([A-Z][\p{L}\d&'’-]*(?:\s+[A-Z][\p{L}\d&'’-]*){0,3})\s+(?:is|are|sells|makes|offers|does|runs|bakes|cooks|provides)\b/u)?.[1];
+  const c = properPhrase(lead2, true); if (c) return c;
+  // a short quoted title written in Title Case ("Night of Glory") is a stated name; a quoted sentence is not
+  for (const m of text.matchAll(/["“‘]([A-Z0-9][^"”’\n]{2,40})["”’]/gu)) {
+    const q = m[1].trim(), words = q.split(/\s+/);
+    if (words.length <= 5 && words.every((w) => /^[A-Z0-9]/.test(w) || /^(?:of|and|&|the|by|for|in|at|to)$/.test(w)) && !/\d{7,}/.test(q)) { const d = properPhrase(q); if (d) return d; }
+  }
+  const forX = text.match(/\b(?:for|about|promote|advertise|announc\w*(?:\s+that)?|that|welcome)\s+((?:[A-Z0-9][\p{L}\d&'’.-]*)(?:\s+[A-Z0-9][\p{L}\d&'’.-]*){0,4})/u)?.[1];
+  return properPhrase(forX);
+}
+// What the thing IS ("cake shop", "phone repair business"): a hint for the director, never the name.
+export function descriptorOf(t) {
+  const m = String(t || '').match(/\b(?:for|about|promote|advertis(?:e|ing)|promoting)\s+(?:my|our|the|a|an)\s+(?:new\s+)?([a-z][a-z'&-]*(?:\s+[a-z][a-z'&-]*){0,3}?)(?=\s*(?:,|\.|!|\?|;|\n|$)|\s+(?:please|make|and|that|which|so|with|in|at|on|to|we|i|it|but|because|for)\b)/i)?.[1];
+  const d = String(m || '').trim().toLowerCase();
+  if (!d || /^(?:video|ad|advert|flyer|promo|business|brand|company|thing|stuff|products?|page|work|event)$/.test(d)) return '';
+  return d.replace(/^./, (c) => c.toUpperCase());
+}
+
 export function parseBriefRules(text) {
   const full = String(text || '');
   const t = /birthday|b-?day/i.test(full) ? full : stripAsk(full);   // what the video is ABOUT: the request wording ("make a video…", "use this prompt…") is not content
@@ -564,8 +610,7 @@ export function parseBriefRules(text) {
   if (/\b(slide ?show|slides? of (my )?(photos|pictures)|all (my |the )?(photos|pictures|images))\b/i.test(t)) out.slideshow = true;
   const sec = full.match(/(\d{1,3})\s*(?:s\b|secs?\b|seconds?\b)/i)?.[1] || (full.match(/(\d)\s*(?:min|minutes?)\b/i)?.[1] * 60);
   if (sec) out.duration = Number(sec);
-  const name = t.match(/(?:business(?:\s+name)?\s*(?:is|:|-)|(?:company|brand|shop|store)\s+(?:name\s+)?(?:is|:)|(?:called|named))\s*["'“‘]?([A-Z0-9][\w&'’. -]{1,40}?)["'”’]?(?=[,.\n”"]|\s+(?:and|we|i|in|at|is)\b|$)/i)?.[1];
-  if (name) out.name = name.trim();
+  { const n = explicitName(t) || explicitName(full); if (n) out.name = n; }
   const priced = t.split(/\n|;|\.\s+(?=[A-Z])/).map((l) => l.trim()).filter((l) => /(₦|N\s?\d|naira|\d+k\b)/i.test(l) && l.length < 70);
   if (priced.length) out.products = priced.slice(0, 8);
   // what is sold or offered, and where / when, straight from the sentence ("We sell cupcakes and wedding cakes in Lekki")
@@ -617,11 +662,8 @@ export function parseBriefRules(text) {
     const message = t.match(/\b(?:message(?:\s+for\s+(?:him|her|them))?|say|write|include(?:\s+the\s+words)?|tell\s+(?:him|her|them))\s*(?:is|:|-|,)?\s*["“]?([^"”\n]{8,1200})/i);
     if (message) out.personalMessage = message[1].trim().replace(/["”]+$/, '');
   }
-  if (!out.name && !birthday) { const subj = subjectFromPrompt(t); if (subj) out.name = str(subj, 60); }
-  if (!out.name && !birthday) {
-    const first = t.split(/[\n.,;!?]/)[0].replace(/^\s*(?:please\s+)?(?:i\s+(?:want|need|would like)\s+(?:to\s+make\s+)?)?(?:make\s+(?:me\s+)?)?(?:an?\s+)?(?:(?:birthday|wedding|promo|promotional|short|nice|cool|donation|donations|fundraising|fundraiser|charity|appeal)\s+)?(?:video|ad|advert|advertisement|flyer|clip)?\s*(?:for|about|of|on)?\s*(?:my\s+|our\s+|the\s+)?/i, '').trim();
-    if (first.length >= 3) out.name = first.charAt(0).toUpperCase() + str(first, 40).slice(1);
-  }
+  // no name was stated: leave it empty (the questions ask for it); what the thing is becomes its category
+  if (!out.name && !birthday && !out.category) { const d = descriptorOf(t); if (d) out.category = d; }
   // bullet or numbered lines are the things offered ("- Your own photos and logo"): they become the selling points, as written
   if (!out.features?.length) {
     const bullets = t.split('\n').map((l) => l.match(/^\s*(?:[-•*–]|\d{1,2}[.)])\s+(.{3,60}?)\s*[.;]?$/)?.[1]).filter(Boolean);
@@ -629,7 +671,6 @@ export function parseBriefRules(text) {
   }
   // a sentence about the business is not its name: "We sell cupcakes and wedding cakes" is named by what it sells
   if (out.name && /^(?:we|i|our|it|they|this|my|there)\s/i.test(out.name)) out.name = '';
-  if (!out.name && out.features?.length) out.name = out.features.slice(0, 2).join(' & ');
   // what the thing IS: "a music app called Music mart", "Techwave Repairs, a laptop repair business"
   {
     const isA = t.match(/\b(?:an?|the)\s+([a-z][\w' -]{2,40}?)\s+(?:called|named)\s+["'“‘]?[A-Z0-9]/i)?.[1]
@@ -691,7 +732,7 @@ You are a smart video director. A person describes ANY video they want: a busine
 Never invent facts (names, dates, places, ages, relationships, memories, prices, phone numbers, awards, or personal messages). For birthdays, set name only when the recipient's real name is clear; leave it empty when the prompt says only "my brother", "my friend" or similar so the form can ask. Extract personal wording only when the user explicitly wrote it. You MAY make sensible visual choices, but don't pretend generic filler is a personal message.
 Keys:
 { "kind": "business" | "event" | "personal" | "announcement" | "cause" | "other"  (cause = a donation, fundraiser, charity or community appeal),
-  "name": the real recipient's name for a personal birthday (empty if not stated); otherwise a title or subject in a few words,
+  "name": ONLY a proper name the person actually wrote: the business, brand, person, event or title ("Kemi Cakes", "Night of Glory"). A description of what it is ("cake shop", "laptop repair business") is the category, NEVER the name. Never a piece of their request ("make a cool video", "for my shop", "please make it premium"). Empty when they did not state a name,
   "category": what it is (2-4 words, e.g. "Birthday", "Wedding", "Church event", "Laptop repairs"),
   "relationship": the user's relationship to the birthday person, only if stated, "milestone": age or milestone, only if stated,
   "personalMessage": exact wording the user explicitly supplied for the birthday person, otherwise empty, "memories": ["..."], only details explicitly supplied,
@@ -702,7 +743,9 @@ Keys:
   "aspect": "9:16" | "16:9" | "1:1" (9:16 unless they say otherwise), "duration": seconds (about 20 unless they say otherwise),
   "voiceover": true/false, "sound": "all" | "sfx" | "none",
   "phrases": ["only if they gave specific wording for the screen: each line EXACTLY as they wrote it, in the order they gave it; never reword, never add"], "slideshow": true if they want their pictures shown one after another,
-  "extra": any instructions about look, mood, scenes or pictures, in their words }`,
+  "extra": any instructions about look, mood, scenes or pictures, in their words,
+  "instructions": everything they asked of the FILM itself rather than facts about the business: the request ("make a cool video"), mood, style, platform, length, what to emphasise. This is a note to the director and is NEVER shown on screen }
+RULES: a request to you ("make a cool video", "create an ad for me", "make it premium", "do anything") is never a name, headline, feature, product or call to action. If they gave no facts at all, leave name, headlines, features and products empty; the director will invent a concept.`,
       messages: [{ role: 'user', text: `Already known: ${JSON.stringify({ name: current.name, category: current.category })}\n\nTHEIR TEXT:\n${String(text).slice(0, 6000)}` }],
       json: true, temperature: 0.2, timeoutMs: 18000, maxOutputTokens: 4096, thinking: 'low',
     }), new Promise((_, rej) => setTimeout(() => rej(new Error('Gemini took too long to read the idea')), 20000))]);
@@ -711,6 +754,7 @@ Keys:
     const merged = { ...rules, ...Object.fromEntries(Object.entries(g).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length))) };
     if (!merged.aspect) merged.aspect = '9:16';
     if (!merged.duration) merged.duration = 20;
+    if (g.instructions) merged.intent = String(g.instructions).slice(0, 600);
     delete merged.extra;   // the last question asks for anything extra; the full text goes to the director as pasteText
     return cleanBrief({ ...merged, mode: 'paste' });
   } catch (e) {

@@ -11,23 +11,36 @@ const FAST = new Set(['whip', 'zoom', 'drop', 'rise']);
 const keyOf = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const textsOf = (b) => [].concat(b.lines || [], b.text || [], b.tagline || [], b.lead || [], b.title || [], b.reveal || [], (b.items || []).map((x) => (typeof x === 'string' ? x : x?.t || x?.body || ''))).map((x) => (Array.isArray(x) ? x.join(' ') : x)).map(keyOf).filter((x) => x.length > 3);
 import { isPlaceholder, isJunkText } from '../placeholder.js';
+const toks = (t) => String(t || '').toLowerCase().split(/[^\p{L}\p{N}₦]+/u).filter(Boolean);
 const TEXT_KEYS = ['lines', 'text', 'tagline', 'lead', 'title', 'reveal', 'body', 'label', 'eyebrow', 'cta', 'contact', 'brand', 'sub', 'line', 'caption', 'kicker'];
-const junk = (t) => typeof t === 'string' && t.trim() && (isJunkText(t) || isPlaceholder(t));
+/** True when a line is (almost) a sentence the owner typed as a request and is not also a fact they stated. */
+function echoes(t, forbid, keep) {
+  const L = toks(t); if (L.length < 3) return false;   // short fragments are pieces of a longer headline: judged only as a whole
+  const inside = (set) => L.filter((w) => set.has(w)).length / L.length >= 0.85;
+  if (keep.some((k) => inside(k))) return false;
+  return forbid.some((f) => inside(f));
+}
 /** Nothing the owner typed as a request ("make a cool video"), nothing like "Undefined", ever reaches the screen. */
-function scrub(b) {
+function scrub(b, ctx) {
+  const bare = (t) => typeof t === 'string' && t.trim() && (isJunkText(t) || isPlaceholder(t));
+  const junk = (t) => bare(t) || (typeof t === 'string' && echoes(t, ctx.forbid, ctx.keep));
   const o = { ...b };
   for (const k of TEXT_KEYS) {
-    if (Array.isArray(o[k])) o[k] = o[k].filter((x) => !(typeof x === 'string' ? junk(x) : false));
-    else if (junk(o[k])) delete o[k];
+    if (Array.isArray(o[k])) {
+      const strs = o[k].filter((x) => typeof x === 'string');
+      if (strs.length && echoes(strs.join(' '), ctx.forbid, ctx.keep)) { delete o[k]; continue; }   // a headline split over lines is judged whole
+      o[k] = o[k].filter((x) => !(typeof x === 'string' ? bare(x) : false));
+    } else if (junk(o[k])) delete o[k];
   }
   if (Array.isArray(o.items)) o.items = o.items.filter((x) => !(typeof x === 'string' ? junk(x) : junk(x?.t) || junk(x?.body)));
   return o;
 }
-export function qaBeats(beats, { energy = 'medium', min = 3, caps = null, motion = 'kinetic' } = {}) {
+export function qaBeats(beats, { energy = 'medium', min = 3, caps = null, motion = 'kinetic', forbid = [], keep = [] } = {}) {
+  const ctx = { forbid: forbid.filter(Boolean).map((x) => new Set(toks(x))).filter((x) => x.size >= 2), keep: keep.filter(Boolean).map((x) => new Set(toks(x))) };
   const fixes = [];
   const target = beats.reduce((a, b) => a + (Number(b.dur) || 0), 0);   // the length the owner asked for: removing a beat must not shorten the film
   let out = beats.map((b, i) => {
-    const had = textsOf(b).length > 0, c = scrub(b);
+    const had = textsOf(b).length > 0, c = scrub(b, ctx);
     if (had && !textsOf(c).length && i > 0 && b.type !== 'end') { fixes.push(`dropped a beat that only held a request or placeholder (${b.type})`); return null; }
     return c;
   }).filter(Boolean);
