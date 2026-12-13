@@ -31,7 +31,7 @@ const MIN = 6e4;
 
 await q('DELETE FROM users');
 const mk = async (email, createdAt) => (await q(`INSERT INTO users (name, email, password_hash, role, plan, created_at) VALUES ('t', $1, 'none', 'creator', 'pro', $2) RETURNING id`, [email, createdAt]))[0].id;
-const proj = (uid, createdAt) => q(`INSERT INTO projects (user_id, title, created_at) VALUES ($1, 'x', $2)`, [uid, createdAt]);
+const proj = (uid, createdAt) => q(`INSERT INTO projects (user_id, title, created_at, code_html) VALUES ($1, 'x', $2, '<html></html>')`, [uid, createdAt]);
 
 await mk('local@adflash.ng', at(10 * MIN));                       // the local tester: never counted
 const creator = await mk('a@x.test', at(-10 * DAY));              // made 3 projects: one today, one just before Lagos midnight, one 5 days ago

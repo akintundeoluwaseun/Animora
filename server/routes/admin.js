@@ -38,9 +38,9 @@ r.get('/admin/stats', adminOnly, async (req, res) => {
           count(*) FILTER (WHERE u.created_at >= ${lagosStart(0)})::int AS today,
           count(*) FILTER (WHERE u.created_at >= ${lagosStart(6)})::int AS week,
           count(*) FILTER (WHERE u.plan = 'pro')::int AS pro FROM users u WHERE ${real}`);
-      const c = await one(`SELECT count(*)::int AS total FROM users u WHERE ${real} AND EXISTS (SELECT 1 FROM projects p WHERE p.user_id = u.id)`);
-      const a = await one(`SELECT count(DISTINCT p.user_id) FILTER (WHERE p.created_at >= ${lagosStart(0)})::int AS today,
-          count(DISTINCT p.user_id) FILTER (WHERE p.created_at >= ${lagosStart(6)})::int AS week
+      const c = await one(`SELECT count(*)::int AS total FROM users u WHERE ${real} AND EXISTS (SELECT 1 FROM projects p WHERE p.user_id = u.id AND p.code_html IS NOT NULL)`);
+      const a = await one(`SELECT count(DISTINCT p.user_id) FILTER (WHERE p.code_html IS NOT NULL AND p.created_at >= ${lagosStart(0)})::int AS today,
+          count(DISTINCT p.user_id) FILTER (WHERE p.code_html IS NOT NULL AND p.created_at >= ${lagosStart(6)})::int AS week
           FROM projects p JOIN users u ON u.id = p.user_id WHERE ${real}`);
       return { creators: { total: num(c.total), today: num(a.today), week: num(a.week) }, visitors: { total: num(v.total), today: num(v.today), week: num(v.week) }, pro: num(v.pro) };
     }),
@@ -49,10 +49,11 @@ r.get('/admin/stats', adminOnly, async (req, res) => {
           count(*) FILTER (WHERE p.kind = 'video')::int AS videos,
           count(*) FILTER (WHERE p.kind = 'flyer')::int AS flyers,
           count(*) FILTER (WHERE p.code_html IS NOT NULL)::int AS designed,
-          count(*) FILTER (WHERE p.created_at >= ${lagosStart(0)})::int AS today,
-          count(*) FILTER (WHERE p.created_at >= ${lagosStart(6)})::int AS week
+          count(*) FILTER (WHERE p.code_html IS NOT NULL AND p.created_at >= ${lagosStart(0)})::int AS today,
+          count(*) FILTER (WHERE p.code_html IS NOT NULL AND p.created_at >= ${lagosStart(6)})::int AS week,
+          count(*) FILTER (WHERE p.code_html IS NULL AND p.created_at >= ${lagosStart(6)})::int AS started
           FROM projects p JOIN users u ON u.id = p.user_id WHERE ${real}`);
-      return { total: num(x.total), videos: num(x.videos), flyers: num(x.flyers), designed: num(x.designed), today: num(x.today), week: num(x.week) };
+      return { total: num(x.total), videos: num(x.videos), flyers: num(x.flyers), designed: num(x.designed), today: num(x.today), week: num(x.week), started: num(x.started) };
     }),
     section('renders', async () => {
       const x = await one(`SELECT count(*)::int AS total,

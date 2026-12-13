@@ -60,8 +60,8 @@ export default function Admin() {
           <StatRow label="Visitors" failed={bad('users') || !users} retry={retry} value={compact(users?.visitors.total)} sub={`${users?.visitors.today} new today · ${users?.visitors.week} this week`} />
           <StatRow label="MP4s made" failed={bad('renders') || !renders} retry={retry} value={compact(renders?.done)} sub={`${renders?.today} today · ${okRate}% worked`} tone={okRate < 80 ? 'text-alert' : ''} />
           <StatRow label="Money in" failed={bad('money') || !money} retry={retry} value={nairaCompact(money?.revenue)} sub={`${nairaCompact(money?.month)} in 30 days · ${money?.paid} payments`} tone="text-money" />
-          <StatRow label="Made today" failed={bad('projects') || !projects} retry={retry} value={compact(projects?.today)} sub="new videos and flyers" />
-          <StatRow label="Made this week" failed={bad('projects') || !projects} retry={retry} value={compact(projects?.week)} />
+          <StatRow label="Made today" failed={bad('projects') || !projects} retry={retry} value={compact(projects?.today)} sub="finished films, not drafts" />
+          <StatRow label="Made this week" failed={bad('projects') || !projects} retry={retry} value={compact(projects?.week)} sub={projects?.started ? `${projects.started} more started, not finished` : 'finished films only'} />
           <StatRow label="Rendering now" failed={bad('renders') || !renders} retry={retry} value={compact(renders?.busy)} sub="queued or in progress" />
           <StatRow label="Failed MP4s" failed={bad('renders') || !renders} retry={retry} value={compact(renders?.failed)} sub="all time" tone={renders?.failed ? 'text-alert' : ''} />
         </section>
