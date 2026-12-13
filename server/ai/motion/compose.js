@@ -36,7 +36,7 @@ const FASHION = /\b(fashion|cloth\w*|wears?|tailor\w*|boutique|jewel\w*|luxur\w*
 const SERVICE = /\b(dealers?|dealership|autos?|cars?|sales|store|shop|boutique|supermarket|mart|repairs?|clinic|school|gym|laundry|garage|pharmacy|hospital|dental|lawyers?|consult\w*|agency|cleaning|logistics?|delivery|printing|photograph\w*|studio|hotel|church|training|class(es)?|tutor\w*|mechanic|plumb\w*|salon)\b/i;
 const EVENT = /\b(events?|party|concert|show|launch\w*|grand opening|opening|wedding|conference|festival|summit|hangout|announce an event|launch something new)\b/i;
 // the form's generic category chips: a more specific description (from the plan) reads better on screen
-const GENERIC_CATS = /^(food & drinks|fashion & clothing|beauty & salon|tech & software|finance & payments|health & fitness|real estate|events & parties|school & training|shop|other)/i;
+const GENERIC_CATS = /^(food & drinks|fashion & clothing|beauty & salon|tech & software|finance & payments|health & fitness|real estate|events & parties|school & training|business|product|service|company|brand|shop|other)/i;
 
 // "N12.5m" -> "₦12,500,000", "5k" -> "₦5,000" (before the usual price clean-up, which knows k but not m or decimals)
 const money = (s) => String(s || '').replace(/(₦|\bNGN\s?|\bN(?=\s?\d))?\s?(\d+(?:\.\d+)?)\s?(m|mil|million|k)\b/gi, (all, cur, n, u) => {
@@ -151,7 +151,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const doneWord = /book|reserve/i.test(cta) ? 'Booked' : /call/i.test(cta) ? 'Calling…' : /download/i.test(cta) ? 'Installed' : /visit|website/i.test(cta) ? 'Opening…' : /whatsapp|message|dm|chat/i.test(cta) ? 'Sent' : 'Done';
   const H0 = heads[0] || sentence(f.goal, 40) || `Meet ${f.brand}`;
   const ownLine = heads.find((h) => h.length <= 34 && h !== H0);   // a line the owner wrote; otherwise the caption is only a description (category, city)
-  const tagline = sentence(ownLine || (f.cat ? `${f.cat}${city ? `, ${city}` : ''}` : ''), 40);
+  const tagline = sentence(ownLine || (catLabel ? `${catLabel}${city ? `, ${city}` : ''}` : ''), 40);
 
   // ---- the look: mostly light (Apple-clean) or mostly dark (premium night) ----
   const darkPref = tech || beauty ? 0.55 : fashion ? 0.5 : 0.3;

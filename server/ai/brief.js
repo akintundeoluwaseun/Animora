@@ -327,7 +327,7 @@ export function briefToPlanRules(brief, { assets = [], limits = { minSeconds: 15
   const pay = b.payment || '';
   const phone = pay || (b.contact || '').match(PHONE_RE)?.[0] || '';
   const site = pay ? '' : (b.contact || '').match(URL_RE)?.[0] || '';
-  const place = pay ? '' : str((b.contact || '').replace(phone, '').replace(site, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, ''), 60);
+  const place = pay ? '' : str((b.contact || '').replace(phone, '').replace(site, '').replace(/\b(whats\s?app|call|calls?\s+us|tel|telephone|phone|mobile|dm|text|sms|contact|email|e-mail|on|at|via)\b[:\s]*/gi, ' ').replace(/^[\s,·|:-]+|[\s,·|:-]+$/g, '').replace(/\s{2,}/g, ' '), 60);
   const action = b.cta || (pay || b.kind === 'cause' ? 'Donate today' : videoGroup(b) === 'social' ? closingLine(b) : phone ? 'Call or WhatsApp us' : site ? 'Visit our website' : 'Contact us today');
   const otherActions = (b.ctas || []).slice(1);
   const ctaLine = [[action, ...otherActions].join(' or '), phone || site].filter(Boolean).join(' ');
