@@ -13,6 +13,19 @@ const screen = async (b) => {
 };
 ok('placeholder phrases are recognised', ['just do anything random', 'you decide', 'surprise me', 'idk'].every(isPlaceholder));
 ok('real text is not a placeholder', !isPlaceholder('Free delivery in Ado'));
+// a request to the app is never words for the screen
+const ASKS = ['make a cool video', 'Make me a cool video for my shop', 'create an amazing ad', 'Can you make a nice flyer for me please', 'Please generate a video', 'I want a premium video ad'];
+ok('requests to the app are recognised as instructions', ASKS.every(isPlaceholder));
+ok('real copy is never mistaken for a request', ['Make it a birthday to remember', 'Create your dream kitchen', 'Fresh cakes made to order', 'Do more with less', 'Kemi Cakes'].every((x) => !isPlaceholder(x)));
+for (const a of ASKS.slice(0, 3)) {
+  const bb = mk(a);
+  ok(`"${a}" is a thin brief`, isThinBrief(bb) && !bb.name);
+  let m = ''; try { await screen(bb); } catch (e) { m = e.message; }
+  ok(`"${a}" says busy instead of putting the request in the video`, /busy/i.test(m));
+}
+const mixed = mk('I want a video for my cake shop Kemi Cakes in Lagos. Make a cool video. Free delivery this weekend.', { name: 'Kemi Cakes', headline: 'Free delivery this weekend' });
+const tm = await screen(mixed);
+ok('a real brief with a request inside never shows the request', !/make a cool video|I want a video|undefined/i.test(tm) && /Free delivery/.test(tm));
 const b1 = mk('Make a video for my brother birthday. You should just do anything. Just do anything random.');
 ok('placeholder is not a name', !b1.name);
 let t = await screen(b1);

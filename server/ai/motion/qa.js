@@ -10,10 +10,27 @@ export const QUIET_OUTS = { restrained: ['dissolve', 'fade', 'push'], documentar
 const FAST = new Set(['whip', 'zoom', 'drop', 'rise']);
 const keyOf = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const textsOf = (b) => [].concat(b.lines || [], b.text || [], b.tagline || [], b.lead || [], b.title || [], b.reveal || [], (b.items || []).map((x) => (typeof x === 'string' ? x : x?.t || x?.body || ''))).map((x) => (Array.isArray(x) ? x.join(' ') : x)).map(keyOf).filter((x) => x.length > 3);
+import { isPlaceholder, isJunkText } from '../placeholder.js';
+const TEXT_KEYS = ['lines', 'text', 'tagline', 'lead', 'title', 'reveal', 'body', 'label', 'eyebrow', 'cta', 'contact', 'brand', 'sub', 'line', 'caption', 'kicker'];
+const junk = (t) => typeof t === 'string' && t.trim() && (isJunkText(t) || isPlaceholder(t));
+/** Nothing the owner typed as a request ("make a cool video"), nothing like "Undefined", ever reaches the screen. */
+function scrub(b) {
+  const o = { ...b };
+  for (const k of TEXT_KEYS) {
+    if (Array.isArray(o[k])) o[k] = o[k].filter((x) => !(typeof x === 'string' ? junk(x) : false));
+    else if (junk(o[k])) delete o[k];
+  }
+  if (Array.isArray(o.items)) o.items = o.items.filter((x) => !(typeof x === 'string' ? junk(x) : junk(x?.t) || junk(x?.body)));
+  return o;
+}
 export function qaBeats(beats, { energy = 'medium', min = 3, caps = null, motion = 'kinetic' } = {}) {
   const fixes = [];
   const target = beats.reduce((a, b) => a + (Number(b.dur) || 0), 0);   // the length the owner asked for: removing a beat must not shorten the film
-  let out = beats.map((b) => ({ ...b }));
+  let out = beats.map((b, i) => {
+    const had = textsOf(b).length > 0, c = scrub(b);
+    if (had && !textsOf(c).length && i > 0 && b.type !== 'end') { fixes.push(`dropped a beat that only held a request or placeholder (${b.type})`); return null; }
+    return c;
+  }).filter(Boolean);
   // 1. never the same words twice (the end card and the hook may echo a name, so they are exempt)
   const seen = new Set(); const kept = [];
   out.forEach((b, i) => {
