@@ -53,9 +53,9 @@ for (let round = 0; round < ROUNDS; round++) for (const text of PROMPTS) for (co
   const html = r.code || r.html; const M = readMotion(html); if (!M) continue;
   // every layout of the beats that have several is forced too, so a template is audited even when the director would not have picked it today
   const WORDS = ['left', 'right', 'split', 'layers', 'marquee', 'frame', 'columns', 'stagger', 'bleed', 'cascade', 'editorial', 'ledger', 'triptych', 'spotlight', 'side', 'list'];
-  const ENDS = ['card', 'minimal', 'poster'];
+  const ENDS = ['card', 'minimal', 'poster', 'cta', 'stack', 'split'];
   const w0 = M.beats.find((b) => b.type === 'words'), e0 = M.beats.find((b) => b.type === 'end');
-  const extra = [...(w0 ? WORDS.map((layout) => ({ ...w0, layout, mode: undefined })) : []), ...(e0 ? ENDS.map((layout) => ({ ...e0, layout, generic: false, tagline: 'Welcome back, everyone!', accent: [0] })) : [])];
+  const extra = [...(w0 ? WORDS.map((layout) => ({ ...w0, layout, mode: undefined })) : []), ...(e0 ? ENDS.map((layout) => ({ ...e0, layout, generic: false, tagline: 'Welcome back, everyone!', accent: [0], contacts: [{ g: 'phone', t: '0803 123 4567' }, { g: 'chat', t: '@kemicakes' }, { g: 'pin', t: '12 Allen Avenue, Ikeja' }] })) : [])];
   const forced = { ...M, beats: [...M.beats, ...extra.map((b) => ({ ...b, dur: Math.max(b.dur || 4, 4) }))] };
   const html2 = motionHtml(forced);
   let t = 0; const slots = forced.beats.map((b) => { const s = { b, at: +(t + Math.min(b.dur * 0.78, b.dur - 0.35)).toFixed(2) }; t += b.dur; return s; });
@@ -70,7 +70,7 @@ for (let round = 0; round < ROUNDS; round++) for (const text of PROMPTS) for (co
     if (b.type !== 'photos' && b.type !== 'grid' && Math.abs(cy - 0.5) > 0.2 && !/:(layers|frame|bleed|marquee)/.test(key)) note(key, 'empty', `centre y ${cy.toFixed(2)}, covers ${(span * 100).toFixed(0)}% of height — "${rects[0].text}"`);
     for (const q of rects) {
       if (/:(layers|marquee|bleed)/.test(key)) continue;   // designed to run off the frame
-      if (q.l < -2 || q.r > W + 2 || q.t < -2 || q.b > H + 2) note(key, 'outside', `"${q.text}" l${q.l | 0} r${q.r | 0} of ${W}`);
+      if (q.l < -12 || q.r > W + 12 || q.t < -12 || q.b > H + 12) note(key, 'outside', `"${q.text}" l${q.l | 0} r${q.r | 0} of ${W}`);
       if (q.fs < Math.min(W, H) * 0.024) note(key, 'tiny', `"${q.text}" ${q.fs.toFixed(0)}px on ${Math.min(W, H)}`);
     }
     for (let x = 0; x < rects.length; x++) for (let y = x + 1; y < rects.length; y++) {

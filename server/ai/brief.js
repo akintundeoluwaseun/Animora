@@ -4,7 +4,7 @@
 // Each answer is stored once, so no question is ever asked twice. This file turns the finished brief
 // into the plan the rest of AdFlash uses: Gemini writes it when available, our own rules otherwise.
 
-import { realText, realList, realName as realNameOnly } from './placeholder.js';
+import { realText, realList, realName as realNameOnly, isGenericCategory } from './placeholder.js';
 import { config } from '../config.js';
 import { geminiGenerate } from '../engine/gemini.js';
 import { birthdayPhotoAssets, isPersonalBirthdayBrief } from './personal.js';
@@ -327,7 +327,7 @@ export function briefToPlanRules(brief, { assets = [], limits = { minSeconds: 15
   const pay = b.payment || '';
   const phone = pay || (b.contact || '').match(PHONE_RE)?.[0] || '';
   const site = pay ? '' : (b.contact || '').match(URL_RE)?.[0] || '';
-  const place = pay ? '' : str((b.contact || '').replace(phone, '').replace(site, '').replace(/\b(whats\s?app|call|calls?\s+us|tel|telephone|phone|mobile|dm|text|sms|contact|email|e-mail|on|at|via)\b[:\s]*/gi, ' ').replace(/^[\s,·|:-]+|[\s,·|:-]+$/g, '').replace(/\s{2,}/g, ' '), 60);
+  const place = pay ? '' : str((b.contact || '').replace(phone, '').replace(site, '').replace(/@[\w.]{2,30}/g, '').replace(/\b(whats\s?app|call|calls?\s+us|tel|telephone|phone|mobile|dm|text|sms|contact|email|e-mail|on|at|via)\b[:\s]*/gi, ' ').replace(/^[\s,·|:-]+|[\s,·|:-]+$/g, '').replace(/\s{2,}/g, ' '), 60);
   const action = b.cta || (pay || b.kind === 'cause' ? 'Donate today' : videoGroup(b) === 'social' ? closingLine(b) : phone ? 'Call or WhatsApp us' : site ? 'Visit our website' : 'Contact us today');
   const otherActions = (b.ctas || []).slice(1);
   const ctaLine = [[action, ...otherActions].join(' or '), phone || site].filter(Boolean).join(' ');
@@ -336,7 +336,7 @@ export function briefToPlanRules(brief, { assets = [], limits = { minSeconds: 15
   const add = (purpose, text, weight, imgs = []) => scenes.push({ purpose, on_screen_text: text.filter(Boolean), weight, images: imgs });
   add('hook', [b.headline || `${b.name}`, b.offer], 1);
   if (b.when) scenes.push({ purpose: 'detail', on_screen_text: [b.when].filter(Boolean), weight: 1, images: [], pri: 9 });   // when and where are never the first thing to go
-  add('brand', [b.name, b.category ? `${b.category}${place ? ` · ${place}` : ''}` : place], 1, logo ? [{ asset: logo.name, placement: 'center', fit: 'contain' }] : []);
+  add('brand', [b.name, b.category && !isGenericCategory(b.category) ? `${b.category}${place ? ` · ${place}` : ''}` : place], 1, logo ? [{ asset: logo.name, placement: 'center', fit: 'contain' }] : []);
   (b.headlines || []).slice(1).forEach((h) => add('detail', [h], 1));   // the other chosen messages
   if (photos[0]) add('product', [b.features[0] || b.headline || b.name, b.category].slice(0, 2), 1, [{ asset: photos[0].name, placement: 'center', fit: 'cover' }]);
   // every chosen strength gets shown: groups of up to 3 per scene
@@ -602,8 +602,10 @@ export function parseBriefRules(text) {
   const out = {};
   const phone = t.match(PHONE_RE)?.[0];
   const site = t.match(URL_RE)?.[0];
-  const addr = t.match(/(?:address|located at|we are at|find us at|location)\s*[:-]?\s*([^\n.]{4,80})/i)?.[1];
-  const contact = [phone, site, addr].filter(Boolean).join(', ');
+  const addr = t.match(/(?:address|located at|we are at|find us at|location)\s*[:-]?\s*([^\n.]{4,80})/i)?.[1]
+    || t.match(/\b\d{1,4}[A-Za-z]?,?\s+(?:[A-Z][\p{L}'.-]+\s+){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Crescent|Close|Way|Drive|Lane|Estate|Market|Plaza|Mall|Boulevard|Expressway)\b(?:,\s*[A-Z][\p{L}]+(?:\s[A-Z][\p{L}]+)?)?/u)?.[0];
+  const handle = t.match(/(?:^|[\s(])(@[\w.]{2,30})/)?.[1]?.replace(/\.+$/, '');
+  const contact = [phone, handle, site, addr].filter(Boolean).join(', ');
   if (contact) out.contact = contact;
   for (const [re, v] of ASPECT_WORDS) if (re.test(full)) { out.aspect = v; break; }
   { const q = [...t.matchAll(/["“]([^"”\n]{3,90})["”]/g)].map((m) => m[1].trim()).filter((x) => x && !PHONE_RE.test(x)); if (q.length) out.phrases = q.slice(0, 12); }
@@ -619,6 +621,8 @@ export function parseBriefRules(text) {
     if (offers) {
       const head = offers.split(/\s+(?:in|at|around|across|within|near)\s+(?=[A-Z])/)[0];
       const items = head.split(/\s*(?:,|&|\band\b)\s*/i).map((x) => x.trim().replace(/^(?:all|many|different|various|some|the)\s+/i, '')).filter((x) => x.length >= 3 && x.length <= 34 && !/^(?:more|others?|etc)$/i.test(x));
+      // "birthday and wedding cakes": the shared noun belongs to both ("Birthday cakes", "Wedding cakes"), a lone "Birthday" is not an offer
+      { const tail = (items[items.length - 1] || '').split(/\s+/); if (items.length >= 2 && tail.length >= 2) for (let i = 0; i < items.length - 1; i++) if (!/\s/.test(items[i]) && !/s$/i.test(items[i])) items[i] = `${items[i]} ${tail[tail.length - 1]}`; }
       if (items.length) out.features = items.slice(0, 5).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
       const place = offers.match(/\b(?:in|at|around|across|within|near)\s+([A-Z][\p{L}' -]{2,30})/u)?.[1];
       if (place && !/\d/.test(place)) out.contact = [out.contact, place.trim()].filter(Boolean).join(', ');
@@ -635,7 +639,7 @@ export function parseBriefRules(text) {
     [/graduat|convocation|school event|prize giving/i, 'Graduation', 'event'], [/announc|resum|notice|programme|program|invitation|invite|save the date/i, 'Announcement', 'announcement']];
   // A text that says what ITS subject is ("Animora is a video maker…", "your small business") is about that business, even if it lists
   // "birthday videos and tributes" among the things it does. Only a real bereavement signal can turn it into a memorial.
-  const aboutBusiness = /\b(?:is|are)\s+(?:an?|the)\s+[^.\n]{0,50}?\b(?:app|software|platform|tool|maker|generator|service|company|brand|shop|store|business|agency|startup|website|studio)\b|\byour (?:small )?business\b|\bour customers\b|\bwe (?:sell|offer|provide)\b/i.test(t)
+  const aboutBusiness = /\b(?:is|are)\s+(?:an?|the)\s+[^.\n]{0,50}?\b(?:app|software|platform|tool|maker|generator|service|company|brand|shop|store|business|agency|startup|website|studio)\b|\byour (?:small )?business\b|\bour customers\b|\bwe (?:sell|offer|provide|bake|cook|make|deliver|repair|braid|style|design|print|cater|rent|organi[sz]e|plan|decorate|supply)\b|\bbirthday\s+(?:and\s+\w+\s+)?(?:cakes?|cupcakes?|gifts?|decor\w*|balloons?|packages?|outfits?|hampers?|surprises?)\b|\border\s+(?:your\s+)?(?:birthday|cakes?)/i.test(t)
     && !/burial|funeral|obituar|passed away|in loving memory|rest in peace|\bthe late\b|homegoing|eulogy|wake keep/i.test(t);
   if (aboutBusiness) { out.category = out.category || 'Business'; out.kind = out.kind || 'business'; }
   else for (const [re, cat, kind] of KINDS) if (re.test(t)) { out.category = out.category || cat; out.kind = out.kind || kind; break; }

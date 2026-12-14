@@ -12,7 +12,7 @@ export const OPENINGS = ['typo', 'brandFirst', 'photoFirst', 'atmospheric', 'doc
 const NEEDS_PHOTO = new Set(['photoFirst', 'atmospheric', 'documentary', 'reveal']);
 // endings: card (icon + name + line + contact pill), minimal (hairline + name set large), poster (the closing line is the hero),
 // photo (over their last picture). All of them keep the name and the way to reach the owner on screen.
-export const ENDINGS = ['card', 'minimal', 'poster', 'photo'];
+export const ENDINGS = ['card', 'minimal', 'poster', 'photo', 'cta', 'stack', 'split'];
 export const LIST_DIRECTIONS = { memorial: 0.8, luxury: 0.9, corporate: 0.75, fashion: 0.8, beauty: 0.6, education: 0.7, wedding: 0.5, faith: 0.5, announcement: 0.85, realestate: 0.5, health: 0.5, general: 0.4, tech: 0.25, music: 0.2, restaurant: 0.2, bakery: 0.15, kids: 0, birthday: 0, sports: 0.15 };
 export const PHOTO_LAYOUTS = ['float', 'full', 'split', 'editorial', 'spotlight', 'cascade', 'triptych'];
 
@@ -104,7 +104,8 @@ export function pickStructure({ direction = 'general', angle = 'clean', photos =
     return [o, Math.max(0.05, fit) / (1 + used * 3)];
   });
   const opening = weighted(openers, rnd);
-  let endPool = ENDINGS.filter((e) => e !== 'photo' || photos > 0);
+  const quiet = solemn || ['memorial', 'faith', 'wedding'].includes(direction);   // solemn and sacred films never close on a bright colour panel
+  let endPool = ENDINGS.filter((e) => (e !== 'photo' || photos > 0) && !(quiet && ['cta', 'split'].includes(e)));
   if (prev?.ending && endPool.filter((e) => prev.ending !== `end:${e}`).length) endPool = endPool.filter((e) => prev.ending !== `end:${e}`);
   const endings = endPool.map((e) => {
     const fit = 1 + rank(d.end, e) * 1.3 + rank(a.end, e) * 1.0;
@@ -209,6 +210,9 @@ export const ENDING_TEXT = {
   card: 'ENDING: the standard end card (no layout field).',
   minimal: 'ENDING: "end" with "layout":"minimal" (a hairline and the name set large, quiet).',
   poster: 'ENDING: "end" with "layout":"poster" (the closing line is the hero; name and contact are small print).',
+  cta: 'ENDING: "end" with "layout":"cta" (brand lock-up, the closing line, then every contact as a large pill; give "contacts": [{"g":"phone"|"chat"|"globe"|"pin","t":"…"}] up to 3).',
+  stack: 'ENDING: "end" with "layout":"stack" (editorial, left: big name, the line, each contact on a ruled line; give "contacts" up to 3).',
+  split: 'ENDING: "end" with "layout":"split" (a colour panel with the lock-up, contacts on paper beneath; give "contacts" up to 3).',
   photo: 'ENDING: "end" with "layout":"photo" and "url" set to one of their photo urls (name, line and contact over the picture).',
 };
 const PRES_TEXT = {
@@ -296,5 +300,5 @@ export function composeMiddle(beats, st, { solemn = false } = {}) {
   return out;
 }
 
-export const LAYOUTS = { photos: ['full', 'split', 'editorial', 'spotlight', 'cascade', 'triptych'], words: ['left', 'right', 'stagger', 'bleed', 'split', 'layers', 'marquee', 'frame', 'columns'], end: ['minimal', 'poster', 'photo'], stack: ['list', 'ledger'], toggles: ['list', 'ledger'], stat: ['side'], price: ['side'] };
+export const LAYOUTS = { photos: ['full', 'split', 'editorial', 'spotlight', 'cascade', 'triptych'], words: ['left', 'right', 'stagger', 'bleed', 'split', 'layers', 'marquee', 'frame', 'columns'], end: ['minimal', 'poster', 'photo', 'cta', 'stack', 'split'], stack: ['list', 'ledger'], toggles: ['list', 'ledger'], stat: ['side'], price: ['side'] };
 export const MOTIONS = ['kinetic', 'restrained', 'editorial', 'cinematic', 'documentary'];

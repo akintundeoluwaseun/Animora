@@ -420,8 +420,8 @@
   // WORDS / bleed: one word is set so large it leaves the frame; the rest is small print beneath it
   function wordsBleed(s, o, t0, t1, bg) {
     const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3);
-    const big = el('div', '', s, esc(String(lines[0] || '')), { position: 'absolute', left: px(-N(18)), top: PORTRAIT ? '17%' : '12%', fontSize: px(PORTRAIT ? 330 : 300), fontWeight: 800, letterSpacing: '-0.06em', lineHeight: 0.9, whiteSpace: 'nowrap', color: accOf(bg), fontFamily: DISPLAY });
-    fitFont(big, W * 1.12, N(120));
+    const big = el('div', '', s, esc(String(lines[0] || '')), { position: 'absolute', left: px(26), top: PORTRAIT ? '17%' : '12%', fontSize: px(PORTRAIT ? 330 : 300), fontWeight: 800, letterSpacing: '-0.06em', lineHeight: 0.9, whiteSpace: 'nowrap', color: accOf(bg), fontFamily: DISPLAY });
+    fitFont(big, W * 0.88, N(120));
     tl.fromTo(big, { opacity: 0, x: -N(200), filter: blur(18) }, { opacity: 1, x: 0, filter: blur(0), duration: 1.1, ease: 'expo.out' }, t0 + 0.05);
     tl.to(big, { x: -N(60), duration: Math.max(1, t1 - t0), ease: 'none' }, t0 + 1.1);
     if (lines.length > 1) leftLines(s, lines.slice(1), PORTRAIT ? 92 : 70, { at: t0 + 0.8, bg, color: inkOf(bg), mute: muteOf(bg), accColor: accOf(bg), accent: o.accent, top: PORTRAIT ? '48%' : '58%', width: PORTRAIT ? W - 2 * padX() : W * 0.6 });
@@ -1113,6 +1113,73 @@
   };
 
   // END: icon + wordmark, tagline, and a contact pill (like a creator end card)
+  // CONTACTS: every way to reach the business as a large, tappable-looking row (phone, WhatsApp or handle, site, address): the closing card's real job
+  const contactRows = (o) => { const l = [].concat(o.contacts || []).filter((x) => x && x.t).map((x) => ({ g: x.g || 'phone', t: x.t })); if (!l.length && o.contact) l.push({ g: o.contactGlyph || 'phone', t: o.contact }); return l.slice(0, 3); };
+  const rowsIn = (parent, o, bg, at, t1, { pill = true, align = 'center', size = PORTRAIT ? 62 : 50, panel = null, maxW = maxTextW() } = {}) => {
+    const list = contactRows(o); if (!list.length) return null;
+    const onB = bg === 'brand', dark = bg !== 'light';
+    const wrap = el('div', '', parent, '', { display: 'flex', flexDirection: 'column', alignItems: align === 'left' ? 'stretch' : 'center', gap: px(pill ? 26 : 0), marginTop: px(pill ? 60 : 44), width: align === 'left' ? '100%' : 'auto', maxWidth: px(maxTextW() / N(1)) });
+    list.forEach((c, i) => {
+      const ink = panel || inkOf(bg);
+      const row = el('div', pill ? 'pill' : 'row', wrap, '', pill
+        ? { height: px(size * 2.1), padding: `0 ${N(size * 0.8)}px`, gap: px(size * 0.35), background: onB ? 'rgba(255,255,255,.96)' : dark ? '#1E1E23' : '#FFFFFF', boxShadow: onB ? '0 20px 50px rgba(0,0,0,.2)' : shadow(0.8), color: onB || !dark ? '#111' : '#F5F5F7', fontSize: px(size), fontWeight: 750, whiteSpace: 'nowrap' }
+        : { gap: px(size * 0.4), fontSize: px(size), fontWeight: 750, color: ink, whiteSpace: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', padding: `${N(size * 0.4)}px 0`, borderTop: `${N(2)}px solid ${rgba(ink, 0.16)}`, width: '100%' });
+      el('div', '', row, glyph(c.g, size * 0.9, pill ? (onB || !dark ? ACC : A_D) : accOf(bg), 2.4), { display: 'grid', flex: '0 0 auto' });
+      el('div', '', row, esc(c.t));
+      fitFont(row, maxW, N(24));
+      tl.fromTo(row, { opacity: 0, y: N(60), scale: 0.92, filter: blur(10) }, { opacity: 1, y: 0, scale: 1, filter: blur(0), duration: 0.8, ease: 'back.out(1.4)' }, Math.min(at + i * 0.22, t1 - 0.9));
+    });
+    return wrap;
+  };
+  // END / cta: the way to reach them is the hero. Brand lock-up, the line, then big contact pills inside slowly breathing rings
+  END.cta = (s, o, t0, t1, bg) => {
+    const onB = bg === 'brand', ink = inkOf(bg);
+    [0, 1, 2].forEach((i) => {
+      const d = 900 + i * 420, r = el('div', '', s, '', { position: 'absolute', left: '50%', top: '50%', width: px(d), height: px(d), marginLeft: px(-d / 2), marginTop: px(-d / 2), borderRadius: '50%', border: `${N(3)}px solid ${onB ? 'rgba(255,255,255,.22)' : rgba(ACC, 0.22)}`, pointerEvents: 'none' });
+      tl.fromTo(r, { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 1.4, ease: 'expo.out' }, t0 + 0.1 * i);
+      tl.to(r, { scale: 1.07, duration: Math.max(1, t1 - t0 - 1.5), ease: 'sine.inOut' }, t0 + 1.5);
+    });
+    const head = el('div', 'row', s, '', { alignItems: 'center', gap: px(30) });
+    const ic = brandIcon(head, N(PORTRAIT ? 130 : 110), { onBrand: onB });
+    nameBlock(head, D.brand, N(PORTRAIT ? 78 : 64), ink, maxTextW() - N(190));
+    tl.fromTo(head, { opacity: 0, y: N(40), filter: blur(10) }, { opacity: 1, y: 0, filter: blur(0), duration: 0.8, ease: 'expo.out' }, t0 + 0.1);
+    sfx(t0 + 0.1, 'whoosh', 0.3);
+    if (o.tagline && !o.generic) {
+      const tg = wordsRow(s, o.tagline, PORTRAIT ? 112 : 84, { weight: 800, accent: new Set([].concat(o.accent || [])), accColor: accOf(bg), bg });
+      tg.row.style.marginTop = px(PORTRAIT ? 64 : 40); tg.row.style.color = ink;
+      buildRow(tg.row, tg.items, t0 + 0.5, 0.12);
+    }
+    rowsIn(s, o, bg, t0 + 1.3, t1);
+  };
+  // END / stack: editorial, set left: big name, the line, then each contact on a ruled line
+  END.stack = (s, o, t0, t1, bg) => {
+    const ink = inkOf(bg), blk = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), top: '6%', bottom: '8%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' });
+    if (D.logo) { const ic = brandIcon(blk, N(PORTRAIT ? 130 : 100), { onBrand: bg === 'brand' }); ic.style.marginBottom = px(34); tl.fromTo(ic, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.8, ease: 'back.out(1.6)' }, t0 + 0.1); }
+    const name = nameBlock(blk, D.brand, N(PORTRAIT ? 128 : 100), ink, W - 2 * padX());
+    name.style.alignSelf = 'flex-start';
+    tl.fromTo(name, { opacity: 0, y: N(50), filter: blur(10) }, { opacity: 1, y: 0, filter: blur(0), duration: 0.9, ease: 'expo.out' }, t0 + 0.25);
+    if (o.tagline && !o.generic) { const tg = wordsRow(blk, o.tagline, PORTRAIT ? 64 : 52, { weight: 500, accent: new Set([].concat(o.accent || [])), accColor: accOf(bg), fit: false }); Object.assign(tg.row.style, { justifyContent: 'flex-start', flexWrap: 'wrap', marginTop: px(24), color: muteOf(bg), textAlign: 'left' }); buildRow(tg.row, tg.items, t0 + 0.7, 0.09); }
+    rowsIn(blk, o, bg, t0 + 1.1, t1, { pill: false, align: 'left', size: PORTRAIT ? 64 : 50 });
+    sfx(t0 + 0.2, 'whoosh', 0.25);
+  };
+  // END / split: a colour panel holds the lock-up, the contacts sit on paper beneath it (or beside it, on a wide frame)
+  END.split = (s, o, t0, t1, bg) => {
+    const light = bg === 'light', ink = BRAND_DARK ? '#FFFFFF' : '#111114';
+    const pStyle = PORTRAIT ? { left: 0, right: 0, top: 0, height: '52%' } : { left: 0, top: 0, bottom: 0, width: '50%' };
+    const panel = el('div', '', s, '', { position: 'absolute', ...pStyle, background: `linear-gradient(160deg, ${ACC}, ${mix(ACC, '#000000', 0.38)})`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: `0 ${N(80)}px`, textAlign: 'center' });
+    tl.fromTo(panel, PORTRAIT ? { yPercent: -100 } : { xPercent: -100 }, { yPercent: 0, xPercent: 0, duration: 0.9, ease: 'expo.out' }, t0);
+    const ic = brandIcon(panel, N(PORTRAIT ? 190 : 150), { onBrand: true });
+    tl.fromTo(ic, { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.8, ease: 'back.out(1.7)' }, t0 + 0.45);
+    const nm = nameBlock(panel, D.brand, N(PORTRAIT ? 92 : 70), ink, W * (PORTRAIT ? 0.84 : 0.42));
+    nm.style.marginTop = px(34); tl.fromTo(nm, { opacity: 0, y: N(30) }, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out' }, t0 + 0.7);
+    if (o.tagline && !o.generic) { const tg = wordsRow(panel, o.tagline, PORTRAIT ? 54 : 42, { weight: 600, accent: new Set(), accColor: ink, fit: false }); Object.assign(tg.row.style, { justifyContent: 'center', flexWrap: 'wrap', marginTop: px(22), color: ink, opacity: 0.9, textAlign: 'center' }); buildRow(tg.row, tg.items, t0 + 1.0, 0.09); }
+    const cStyle = PORTRAIT ? { left: 0, right: 0, top: '52%', bottom: 0 } : { right: 0, top: 0, bottom: 0, width: '50%' };
+    const paper = el('div', '', s, '', { position: 'absolute', ...cStyle, background: light ? '#FFFFFF' : '#101014', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: `0 ${N(PORTRAIT ? 84 : 90)}px` });
+    const lab = el('div', '', paper, 'Get in touch', { fontSize: px(34), fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: light ? A_L : A_D });
+    tl.fromTo(lab, { opacity: 0 }, { opacity: 1, duration: 0.6 }, t0 + 0.9);
+    rowsIn(paper, o, light ? 'light' : 'dark', t0 + 1.1, t1, { pill: false, align: 'left', size: PORTRAIT ? 58 : 46, maxW: PORTRAIT ? W - N(168) : W * 0.5 - N(180) });
+    sfx(t0 + 0.1, 'whoosh', 0.35);
+  };
   B.end = (s, o, t0, t1, bg) => {
     if (END[o.layout]) return END[o.layout](s, o, t0, t1, bg);
     const onBrand = bg === 'brand';
@@ -1132,13 +1199,7 @@
     sfx(t0 + 0.08, 'pop', 0.7); sfx(t0 + 0.5, 'whoosh', 0.3);
     let at = mark ? t0 + 1.2 : t0 + 0.8;
     if (o.tagline) { const tg = wordsRow(s, o.tagline, 60, { weight: 600, accent: new Set([].concat(o.accent || [])), accColor: onBrand ? (BRAND_DARK ? '#FFFFFF' : '#111') : accOf(bg) }); tg.row.style.marginTop = px(56); tg.row.style.color = onBrand ? inkOf(bg) : muteOf(bg); at = buildRow(tg.row, tg.items, at, 0.13, { blur: 6 }) - 0.3; }
-    if (o.contact) {
-      const pill = el('div', 'pill', s, '', { marginTop: px(70), height: px(140), padding: `0 ${N(60)}px`, gap: px(22), fontSize: px(60), fontWeight: 700, background: onBrand ? 'rgba(255,255,255,.95)' : bg === 'light' ? '#FFFFFF' : '#1E1E23', boxShadow: onBrand ? '0 20px 50px rgba(0,0,0,.2)' : shadow(0.8), color: onBrand || bg === 'light' ? '#111' : '#F5F5F7', whiteSpace: 'nowrap' });
-      el('div', '', pill, glyph(o.contactGlyph || 'search', 58, onBrand || bg === 'light' ? '#8A8A93' : '#9B9BA5', 2.4), { display: 'grid' });
-      el('div', '', pill, esc(o.contact));
-      fitFont(pill, maxTextW());
-      tl.fromTo(pill, { opacity: 0, y: N(60), scale: 0.9, filter: blur(10) }, { opacity: 1, y: 0, scale: 1, filter: blur(0), duration: 0.85, ease: 'back.out(1.5)' }, Math.min(at, t1 - 1.0));
-    }
+    rowsIn(s, o, bg, at, t1);
     tl.fromTo(s.firstChild ? s : grp, { scale: 1 }, { scale: 1.03, duration: Math.max(0.5, t1 - t0), ease: 'sine.inOut', immediateRender: false }, t0);
   };
 

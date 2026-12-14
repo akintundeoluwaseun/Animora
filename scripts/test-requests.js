@@ -52,5 +52,19 @@ ok(`the director's film came from the AI (${r.source})`, r.source === 'gemini');
 ok('the owner\'s request never reaches the screen', !/make a cool video|make it look premium|zooming into the logo/i.test(shown));
 ok('their real facts and the AI\'s own lines stay', /Free delivery/.test(shown) && /Baked fresh/.test(shown));
 
+// 5. a business that SELLS birthday cakes is a business, not a birthday greeting; every way to reach them is kept; no menu label or place becomes a headline
+{
+  const t = 'Kemi Cakes, we bake birthday and wedding cakes in Lekki, Lagos. Order on WhatsApp 0803 123 4567 or @kemicakes. 12 Allen Avenue, Ikeja. Fresh every day.';
+  const b = cleanBrief({ ...parseBriefRules(t) });
+  let bad2 = 0; const ok2 = (n, c) => { if (!c) { bad2++; console.log('FAIL', n); } };
+  ok2('a cake shop is a business, not a personal birthday', b.kind === 'business' && !/^birthday$/i.test(b.category || ''));
+  ok2('the offers keep their noun (Birthday cakes, Wedding cakes)', (b.features || []).includes('Birthday cakes') && (b.features || []).includes('Wedding cakes'));
+  ok2('phone, handle and address are all kept', /0803 123 4567/.test(b.contact) && /@kemicakes\b/.test(b.contact) && /12 Allen Avenue/.test(b.contact));
+  const { briefToPlanRules } = await import('../server/ai/brief.js');
+  const plan = briefToPlanRules(b);
+  const screen = plan.scenes.flatMap((s) => s.on_screen_text || []).join(' | ');
+  ok2('"Business" (a menu label) is not on screen', !/\bBusiness\b/.test(screen));
+  bad += bad2;
+}
 if (bad) { console.log(`${bad} request check(s) failed`); process.exit(1); }
 console.log('Request checks passed (names only when stated; requests never on screen)');

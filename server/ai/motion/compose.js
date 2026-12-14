@@ -140,7 +140,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const when = parseWhen(brief.when || '') || parseWhen(heads.join(' '));
   const photos = (f.photos || []).map((a) => a.url).filter(Boolean);
   const contact = cleanText(brief.contact || plan.business?.phone || f.phone || '', 160, { keepCase: true });
-  const handle = (contact.match(/@[\w.]{2,30}/) || [])[0] || '';
+  const handle = ((contact.match(/@[\w.]{2,30}/) || [])[0] || '').replace(/\.+$/, '');
   const site = (contact.match(/\b[\w-]+\.(?:com|ng|co|io|app|store|shop|net|org)(?:\/\S*)?/i) || [])[0] || '';
   const phone = (contact.match(/\+?\d[\d\s-]{7,}\d/) || [])[0] || '';
   const address = f.address || (contact.replace(phone, '').replace(handle, '').replace(site, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '').length > 8 ? cleanText(contact.replace(phone, '').replace(handle, '').replace(site, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, ''), 60) : '');
@@ -226,7 +226,8 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   B.chat = () => ({ type: 'chat', bg: base, messages: [{ from: 'me', text: prods[0] ? `Hi! Do you have ${prods[0].name.toLowerCase()} today?` : `Hi ${f.brand.split(' ')[0]}, are you open today?` }, { from: 'biz', text: prods[0]?.price ? `Yes! ${prods[0].name} is ${prods[0].price}. Want one?` : 'Yes, we are! How can we help you? 😊' }, { from: 'me', text: 'Perfect, I\'ll take it 🙌' }] });
   B.steps = () => ({ type: 'steps', bg: chance(0.5) ? 'dark' : base, title: 'How it works', items: [{ t: /book/i.test(cta) ? 'Book' : /whatsapp|message|chat/i.test(cta) ? 'Message us' : 'Reach out', s: phone || handle || 'It takes a minute', glyph: ctaGlyph }, { t: food ? 'We cook it fresh' : service ? 'We get to work' : 'We get it ready', s: '', glyph: food ? 'cup' : 'bolt' }, { t: food ? 'Enjoy' : 'You are sorted', s: '', glyph: 'smile' }] });
   B.cta = () => ({ type: 'button', bg: base, lead: pick([heads[3] || '', 'Ready?', 'Don\'t wait.', 'Your turn.']) || 'Ready?', accent: [0], label: cta, done: doneWord, glyph: ctaGlyph, sub: phone || handle || site || '' });
-  B.end = () => ({ type: 'end', generic: !ownLine || undefined, bg: pick(['brand', 'brand', base === 'light' ? 'dark' : 'light', base]), tagline: tagline || '', accent: tagline ? accentOf(tagline) : [], contact: handle || site || phone || '', contactGlyph: handle ? 'search' : site ? 'globe' : 'phone' });
+  const contactsOf = () => [phone && { g: 'phone', t: phone }, handle && { g: 'chat', t: handle }, site && { g: 'globe', t: site }, address && { g: 'pin', t: cleanText(address, 38) }].filter((x) => x && x.t).slice(0, 3);   // every way to reach them, shown big on the closing card
+  B.end = () => ({ type: 'end', contacts: contactsOf(), generic: !ownLine || undefined, bg: pick(['brand', 'brand', base === 'light' ? 'dark' : 'light', base]), tagline: tagline || '', accent: tagline ? accentOf(tagline) : [], contact: handle || site || phone || '', contactGlyph: handle ? 'search' : site ? 'globe' : 'phone' });
 
   // A personal birthday is a greeting, not an advert. Keep each supplied thought as its own animated beat.
   const personalBirthday = isPersonalBirthdayBrief(brief, plan);
@@ -291,8 +292,8 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
     const nameBeat = !solemn && (hasLogo || !key(opening).includes(key(f.brand))) ? [{ type: 'icon', bg: base, mode: 'wordmark', tagline: '' }] : [];
     // where the name lands depends on the angle: right after the opener, late (story), or only on the end card (type)
     const nm = op.brandDone || (angle === 'type' && !hasLogo) ? [] : nameBeat;
-    if (angle === 'story' && nm.length && parts.length >= 2) { parts.splice(Math.min(2, parts.length), 0, ...nm); return [opener, ...(op.head ? [op.head] : []), ...parts, { type: 'end', bg: pick(['brand', 'dark']), tagline: closing, accent: accentOf(closing), contact: handle || site || phone || '' }]; }
-    return [opener, ...(op.head ? [op.head] : []), ...nm, ...parts, { type: 'end', bg: pick(['brand', 'dark']), tagline: closing, accent: accentOf(closing), contact: handle || site || phone || '' }];
+    if (angle === 'story' && nm.length && parts.length >= 2) { parts.splice(Math.min(2, parts.length), 0, ...nm); return [opener, ...(op.head ? [op.head] : []), ...parts, { type: 'end', bg: pick(['brand', 'dark']), tagline: closing, accent: accentOf(closing), contact: handle || site || phone || '', contacts: contactsOf() }]; }
+    return [opener, ...(op.head ? [op.head] : []), ...nm, ...parts, { type: 'end', bg: pick(['brand', 'dark']), tagline: closing, accent: accentOf(closing), contact: handle || site || phone || '', contacts: contactsOf() }];
   };
   const slamP0 = (look?.energy || 'medium') === 'high' ? 0.45 : 0.15;
   if (personalBirthday || social) {

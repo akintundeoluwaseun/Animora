@@ -45,3 +45,6 @@ export function isThinBrief(b = {}) {
 export function requestSentences(text) {
   return String(text || '').split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter((x) => x && (isPlaceholder(x) || ASK_VERB.test(x.replace(ASK_LEAD, '').replace(ASK_LEAD, ''))));
 }
+
+/** A category that is only a menu label ("Business", "Business / product / service", "Announcement", "Food & drinks"): never words for the screen. */
+export const isGenericCategory = (t) => !!t && /^(?:business(?:\s*\/\s*product\s*\/\s*service)?|product|service|company|brand|shop|store|other|announcement|events?(?:\s+or\s+wedding)?|birthday|wedding|graduation|church(?:\s+or\s+ministry|\s+event)?|burial or memorial|fundraiser(?:\s+or\s+donation)?|food & drinks|fashion & clothing|beauty & salon|tech & software|finance & payments|health & fitness|real estate|events & parties|school & training)$/i.test(String(t).trim());

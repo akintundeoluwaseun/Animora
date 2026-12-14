@@ -84,7 +84,7 @@ export function factsFrom(plan, brief = {}, assets = []) {
   const images = (assets || []).filter((a) => (a.kind || 'image') === 'image');
   const logo = images.find((a) => a.role === 'logo' || /logo/i.test(a.name || ''));
   const photos = images.filter((a) => a !== logo);
-  const headlines = list(brief.headlines).length ? list(brief.headlines) : sceneTexts.filter((t) => !/^\+?\d[\d\s-]{6,}$/.test(t) && t.toLowerCase() !== brand.toLowerCase()).slice(0, 4);
+  const headlines = list(brief.headlines).length ? list(brief.headlines) : sceneTexts.filter((t) => !/^\+?\d[\d\s-]{6,}$/.test(t) && t.toLowerCase() !== brand.toLowerCase() && !(biz.location && String(t).toLowerCase().includes(String(biz.location).toLowerCase().slice(0, 14))) && !/^@\w/.test(t)).slice(0, 4);   // where to find them is for the map and the closing card, never the opening line
   const cat = clip(brief.category || biz.category || '', 50);
   return { brand, cat, headlines, products: list(brief.products), features: list(brief.features), ctas: list(brief.ctas), phone: clip(brief.contact || biz.phone || '', 40, { keepCase: true }), address: clip(biz.location || brief.address || '', 70), logo, photos,
     goal: clip(brief.goal || '', 80), cta: clip(brief.cta || plan.cta || list(brief.ctas)[0] || 'Order now', 30), text: `${cat} ${brand} ${plan.title || ''} ${brief.goal || ''} ${brief.extra || ''} ${(brief.products || []).join(' ')}` };
