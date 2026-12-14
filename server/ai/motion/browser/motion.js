@@ -590,8 +590,8 @@
   // END layouts: the same essentials (name, line, how to reach them), composed differently
   const contactText = (parent, o, color, at, t1) => {
     if (!o.contact) return;
-    const row = el('div', 'row', parent, '', { gap: px(18), marginTop: px(36), fontSize: px(44), fontWeight: 600, color, whiteSpace: 'nowrap', alignSelf: 'flex-start' });
-    el('div', '', row, glyph(o.contactGlyph || 'search', 44, color, 2.4), { display: 'grid' });
+    const row = el('div', 'row', parent, '', { gap: px(18), marginTop: px(48), fontSize: px(68), fontWeight: 700, color, whiteSpace: 'nowrap', alignSelf: 'flex-start' });
+    el('div', '', row, glyph(o.contactGlyph || 'search', 62, color, 2.4), { display: 'grid' });
     el('div', '', row, esc(o.contact));
     fitFont(row, W - 2 * padX(), N(26));
     tl.fromTo(row, { opacity: 0, y: N(30), filter: blur(8) }, { opacity: 1, y: 0, filter: blur(0), duration: 0.8, ease: 'expo.out' }, Math.min(at, t1 - 0.9));
@@ -614,12 +614,12 @@
     if (!o.tagline || o.generic) return B.end(s, Object.assign({}, o, { layout: 'card' }), t0, t1, bg);   // a description ("Laptop repair business, Ikeja") is never the hero; the business name is
     const onBrand = bg === 'brand', ink = onBrand ? inkOf(bg) : inkOf(bg), mute = onBrand ? inkOf(bg) : muteOf(bg);
     const r = leftLines(s, [o.tagline], PORTRAIT ? 150 : 116, { at: t0 + 0.2, bg, color: ink, accColor: onBrand ? (BRAND_DARK ? '#FFFFFF' : '#111') : accOf(bg), accent: o.accent, top: PORTRAIT ? '26%' : '20%', weight: 750, per: 0.14 });
+    if (o.contact) { const cw = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), top: PORTRAIT ? '57%' : '62%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }); contactText(cw, o, ink, Math.min(r.end, t1 - 1.2), t1); }
     const foot = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), bottom: PORTRAIT ? '10%' : '10%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' });
     const row = el('div', 'row', foot, '', { gap: px(24), alignItems: 'center' });
     if (D.logo) brandIcon(row, N(96), { onBrand });
     const nm = el('div', '', row, esc(D.brand), { fontFamily: DISPLAY, fontWeight: DW, fontSize: px(58), letterSpacing: '-0.03em', color: ink, whiteSpace: 'nowrap', textTransform: LOOK.upper ? 'uppercase' : 'none' }); fitFont(nm, W - 2 * padX() - (D.logo ? N(120) : 0), N(30));
     tl.fromTo(row, { opacity: 0, y: N(40) }, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out' }, Math.min(r.end, t1 - 1.4));
-    contactText(foot, o, mute, Math.min(r.end + 0.2, t1 - 1.0), t1);
     sfx(t0 + 0.2, 'whoosh', 0.3);
   };
   END.photo = (s, o, t0, t1, bg) => {   // over their last picture, with the name, line and contact on a dark scrim
@@ -1129,8 +1129,8 @@
     let at = mark ? t0 + 1.2 : t0 + 0.8;
     if (o.tagline) { const tg = wordsRow(s, o.tagline, 60, { weight: 600, accent: new Set([].concat(o.accent || [])), accColor: onBrand ? (BRAND_DARK ? '#FFFFFF' : '#111') : accOf(bg) }); tg.row.style.marginTop = px(56); tg.row.style.color = onBrand ? inkOf(bg) : muteOf(bg); at = buildRow(tg.row, tg.items, at, 0.13, { blur: 6 }) - 0.3; }
     if (o.contact) {
-      const pill = el('div', 'pill', s, '', { marginTop: px(70), height: px(104), padding: `0 ${N(46)}px`, gap: px(18), background: onBrand ? 'rgba(255,255,255,.95)' : bg === 'light' ? '#FFFFFF' : '#1E1E23', boxShadow: onBrand ? '0 20px 50px rgba(0,0,0,.2)' : shadow(0.8), fontSize: px(40), fontWeight: 600, color: onBrand || bg === 'light' ? '#111' : '#F5F5F7', whiteSpace: 'nowrap' });
-      el('div', '', pill, glyph(o.contactGlyph || 'search', 42, onBrand || bg === 'light' ? '#8A8A93' : '#9B9BA5', 2.4), { display: 'grid' });
+      const pill = el('div', 'pill', s, '', { marginTop: px(70), height: px(140), padding: `0 ${N(60)}px`, gap: px(22), fontSize: px(60), fontWeight: 700, background: onBrand ? 'rgba(255,255,255,.95)' : bg === 'light' ? '#FFFFFF' : '#1E1E23', boxShadow: onBrand ? '0 20px 50px rgba(0,0,0,.2)' : shadow(0.8), color: onBrand || bg === 'light' ? '#111' : '#F5F5F7', whiteSpace: 'nowrap' });
+      el('div', '', pill, glyph(o.contactGlyph || 'search', 58, onBrand || bg === 'light' ? '#8A8A93' : '#9B9BA5', 2.4), { display: 'grid' });
       el('div', '', pill, esc(o.contact));
       fitFont(pill, maxTextW());
       tl.fromTo(pill, { opacity: 0, y: N(60), scale: 0.9, filter: blur(10) }, { opacity: 1, y: 0, scale: 1, filter: blur(0), duration: 0.85, ease: 'back.out(1.5)' }, Math.min(at, t1 - 1.0));

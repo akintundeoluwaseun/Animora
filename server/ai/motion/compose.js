@@ -36,7 +36,7 @@ const FASHION = /\b(fashion|cloth\w*|wears?|tailor\w*|boutique|jewel\w*|luxur\w*
 const SERVICE = /\b(dealers?|dealership|autos?|cars?|sales|store|shop|boutique|supermarket|mart|repairs?|clinic|school|gym|laundry|garage|pharmacy|hospital|dental|lawyers?|consult\w*|agency|cleaning|logistics?|delivery|printing|photograph\w*|studio|hotel|church|training|class(es)?|tutor\w*|mechanic|plumb\w*|salon)\b/i;
 const EVENT = /\b(events?|party|concert|show|launch\w*|grand opening|opening|wedding|conference|festival|summit|hangout|announce an event|launch something new)\b/i;
 // the form's generic category chips: a more specific description (from the plan) reads better on screen
-const GENERIC_CATS = /^(food & drinks|fashion & clothing|beauty & salon|tech & software|finance & payments|health & fitness|real estate|events & parties|school & training|business|product|service|company|brand|shop|other)/i;
+const GENERIC_CATS = /^(food & drinks|fashion & clothing|beauty & salon|tech & software|finance & payments|health & fitness|real estate|events & parties|school & training|announcement|event or wedding|events?|birthday|church or ministry|burial or memorial|fundraiser or donation|business|product|service|company|brand|shop|other)/i;
 
 // "N12.5m" -> "₦12,500,000", "5k" -> "₦5,000" (before the usual price clean-up, which knows k but not m or decimals)
 const money = (s) => String(s || '').replace(/(₦|\bNGN\s?|\bN(?=\s?\d))?\s?(\d+(?:\.\d+)?)\s?(m|mil|million|k)\b/gi, (all, cur, n, u) => {
@@ -87,7 +87,7 @@ function parseWhen(s) {
   const day = /\d/.test(m[1]) ? m[1] : m[2], mon = /\d/.test(m[1]) ? m[2] : m[1];
   const time = (t.match(/\b(\d{1,2}(?::\d{2})?\s?(?:am|pm))\b/i) || [])[1] || '';
   const rest = t.replace(m[0], '').replace(time, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '').replace(/\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b,?/i, '').trim();
-  return { day, month: MONTHS[MONTHS.indexOf(mon.toLowerCase().slice(0, 3))], time: time.replace(/\s/g, '').toLowerCase(), place: cleanText(rest.replace(/^[,\s-]+/, ''), 40) };
+  return { day, month: MONTHS[MONTHS.indexOf(mon.toLowerCase().slice(0, 3))], time: time.replace(/\s/g, '').toLowerCase(), place: /[\p{L}\d]/u.test(rest) ? cleanText(rest.replace(/^[,\s.-]+|[,\s.-]+$/g, ''), 40) : '' };
 }
 
 /** Brand colour for the film: their primary if it is a real colour, otherwise a strong one that suits the trade. */
