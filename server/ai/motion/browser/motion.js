@@ -590,8 +590,8 @@
   // END layouts: the same essentials (name, line, how to reach them), composed differently
   const contactText = (parent, o, color, at, t1) => {
     if (!o.contact) return;
-    const row = el('div', 'row', parent, '', { gap: px(18), marginTop: px(48), fontSize: px(68), fontWeight: 700, color, whiteSpace: 'nowrap', alignSelf: 'flex-start' });
-    el('div', '', row, glyph(o.contactGlyph || 'search', 62, color, 2.4), { display: 'grid' });
+    const row = el('div', 'row', parent, '', { gap: px(18), marginTop: px(56), fontSize: px(84), fontWeight: 800, color, whiteSpace: 'nowrap', alignSelf: 'flex-start' });
+    el('div', '', row, glyph(o.contactGlyph || 'search', 76, color, 2.4), { display: 'grid' });
     el('div', '', row, esc(o.contact));
     fitFont(row, W - 2 * padX(), N(26));
     tl.fromTo(row, { opacity: 0, y: N(30), filter: blur(8) }, { opacity: 1, y: 0, filter: blur(0), duration: 0.8, ease: 'expo.out' }, Math.min(at, t1 - 0.9));
@@ -615,7 +615,7 @@
     const onBrand = bg === 'brand', ink = onBrand ? inkOf(bg) : inkOf(bg), mute = onBrand ? inkOf(bg) : muteOf(bg);
     const r = leftLines(s, [o.tagline], PORTRAIT ? 150 : 116, { at: t0 + 0.2, bg, color: ink, accColor: onBrand ? (BRAND_DARK ? '#FFFFFF' : '#111') : accOf(bg), accent: o.accent, top: PORTRAIT ? '26%' : '20%', weight: 750, per: 0.14 });
     if (o.contact) { const cw = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), top: PORTRAIT ? '57%' : '62%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }); contactText(cw, o, ink, Math.min(r.end, t1 - 1.2), t1); }
-    const foot = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), bottom: PORTRAIT ? '10%' : '10%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' });
+    const foot = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), bottom: PORTRAIT ? '17%' : '16%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' });
     const row = el('div', 'row', foot, '', { gap: px(24), alignItems: 'center' });
     if (D.logo) brandIcon(row, N(96), { onBrand });
     const nm = el('div', '', row, esc(D.brand), { fontFamily: DISPLAY, fontWeight: DW, fontSize: px(58), letterSpacing: '-0.03em', color: ink, whiteSpace: 'nowrap', textTransform: LOOK.upper ? 'uppercase' : 'none' }); fitFont(nm, W - 2 * padX() - (D.logo ? N(120) : 0), N(30));
