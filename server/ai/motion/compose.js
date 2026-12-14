@@ -435,7 +435,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const lateBrand = ANG === 'story' && duration >= 16 && !!brandBeat;
   if (brandBeat && duration >= 14 && !lateBrand && !(ANG === 'type' && !(assets || []).some((x) => x.role === 'logo' || /logo/i.test(x.name || '')))) take(brandBeat);
   wanted.forEach(take);
-  B.midPics(S.presentation?.pics || 0).forEach(take);
+  B.midPics(Math.max(S.presentation?.pics || 0, photos.length ? (photos.length > 3 ? 2 : 1) : 0)).forEach(take);   // the owner's own photos are always shown, whatever the style (a typographic film still carries them)
   // how much time the facts fill; with lots of time and few facts, every strength gets its own beat (one idea per beat)
   const need = pool.reduce((a, b) => a + est(b), 0);
   const spread = feats.length >= 2 && budget - need > 4;
@@ -472,6 +472,13 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
     const pics = body.filter((b) => b._pic), rest = body.filter((b) => !b._pic);
     pics.forEach((p, i) => rest.splice(Math.min(rest.length, Math.max(1, Math.round(rest.length * (pics.length === 1 ? 0.45 : i === 0 ? 0.3 : 0.72))) + i), 0, p));
     if (pics.length) body.splice(0, body.length, ...rest);
+  }
+  {   // the owner's own photos are never left out: whatever the style or the time left, a picture beat carries any photo the film does not already show
+    const shown = () => JSON.stringify([opener, ...body, ctaBeat, endBeat]);
+    for (let n = 0; n < 2 && photos.some((u) => !shown().includes(u)); n++) {
+      const [pic] = B.midPics(n + 1).slice(n);
+      if (pic) body.splice(Math.min(body.length, Math.max(1, Math.round(body.length * (n ? 0.75 : 0.45)))), 0, pic);
+    }
   }
   let beats = composeLayouts([opener, ...body, ctaBeat, endBeat].filter(Boolean));
 

@@ -396,22 +396,26 @@
   // WORDS / right: the statement sits high and right-aligned, a rule above it on the right
   function wordsRight(s, o, t0, t1, bg) {
     const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3), size = o.size || Math.round((PORTRAIT ? 118 : 96) * heroK(o));
-    const rule = el('div', '', s, '', { position: 'absolute', right: px(padX()), top: PORTRAIT ? '17%' : '18%', width: px(130), height: px(8), background: ACC, borderRadius: px(4), transformOrigin: '100% 50%' });
+    const rule = el('div', '', s, '', { position: 'absolute', right: px(padX()), top: PORTRAIT ? '31%' : '28%', width: px(130), height: px(8), background: ACC, borderRadius: px(4), transformOrigin: '100% 50%' });
     tl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: 'expo.out' }, t0 + 0.05);
-    const r = leftLines(s, lines, size, { at: t0 + 0.2, bg, color: inkOf(bg), mute: muteOf(bg), accColor: accOf(bg), accent: o.accent, top: PORTRAIT ? '20%' : '22%', align: 'right', weight: 700 });
+    const r = leftLines(s, lines, size, { at: t0 + 0.2, bg, color: inkOf(bg), mute: muteOf(bg), accColor: accOf(bg), accent: o.accent, top: PORTRAIT ? '34%' : '32%', align: 'right', weight: 700 });
     if (o.sub) { const sub = el('div', '', s, esc(o.sub), { position: 'absolute', right: px(padX()), bottom: '11%', fontSize: px(o.subSize || 40), fontWeight: 500, color: muteOf(bg) }); tl.fromTo(sub, { opacity: 0, y: N(16) }, { opacity: 1, y: 0, duration: 0.8, ease: 'expo.out' }, Math.min(r.end, t1 - 1.0)); }
   }
   // WORDS / stagger: lines step down and across the stage on a diagonal, shrinking as they go
   function wordsStagger(s, o, t0, t1, bg) {
     const lines = [].concat(o.lines || o.text || '').filter(Boolean).slice(0, 3), base = o.size || Math.round((PORTRAIT ? 128 : 104) * heroK(o));
     const acc = new Set([].concat(o.accent || [])); let off = 0;
-    lines.forEach((L, i) => {
-      const size = base * (1 - i * 0.2), box = el('div', '', s, '', { position: 'absolute', left: px(padX() + i * (PORTRAIT ? W * 0.07 : W * 0.1)), right: px(padX()), top: PORTRAIT ? `${24 + i * 15}%` : `${22 + i * 20}%`, display: 'flex' });
+    // the lines step across the stage on a diagonal; their heights are measured so they never touch, and the block is centred
+    const boxes = lines.map((L, i) => {
+      const size = base * (1 - i * 0.2), box = el('div', '', s, '', { position: 'absolute', left: px(padX() + i * (PORTRAIT ? W * 0.07 : W * 0.1)), right: px(padX()), top: 0, display: 'flex' });
       const r = wordsRow(box, L, size, { accent: acc, offset: off, accColor: accOf(bg), bg, weight: i ? 600 : 750, fit: false }); off += r.words.length;
       Object.assign(r.row.style, { justifyContent: 'flex-start', flexWrap: 'wrap', textAlign: 'left' });
       if (i) r.row.style.color = i === lines.length - 1 && lines.length > 1 ? inkOf(bg) : muteOf(bg);
-      buildRow(r.row, r.items, t0 + 0.15 + i * 0.5, 0.1);
+      return { box, r };
     });
+    const gap = N(34), total = boxes.reduce((a, b) => a + b.box.offsetHeight, 0) + gap * (boxes.length - 1);
+    let y = Math.max(N(60), (H - total) / 2);
+    boxes.forEach(({ box, r }, i) => { box.style.top = px(y); y += box.offsetHeight + gap; buildRow(r.row, r.items, t0 + 0.15 + i * 0.5, 0.1); });
   }
   // WORDS / bleed: one word is set so large it leaves the frame; the rest is small print beneath it
   function wordsBleed(s, o, t0, t1, bg) {
@@ -598,7 +602,7 @@
   };
   const END = {};
   END.minimal = (s, o, t0, t1, bg) => {   // quiet: a hairline, the name set large, the line and the contact below, all left
-    const ink = inkOf(bg), blk = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), bottom: PORTRAIT ? '13%' : '14%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' });
+    const ink = inkOf(bg), blk = el('div', '', s, '', { position: 'absolute', left: px(padX()), right: px(padX()), top: '6%', bottom: PORTRAIT ? '12%' : '8%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' });
     const rule = el('div', '', blk, '', { width: '100%', height: px(3), background: ink, opacity: 0.85, transformOrigin: '0 50%', marginBottom: px(46) });
     tl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: 'expo.out' }, t0 + 0.05);
     let at = D.logo ? t0 + 0.4 : t0 + 0.12;

@@ -49,6 +49,7 @@ export function qaBeats(beats, { energy = 'medium', min = 3, caps = null, motion
   out.forEach((b, i) => {
     if (i === 0 || b.type === 'end') { textsOf(b).forEach((t) => seen.add(t)); kept.push(b); return; }
     const t = textsOf(b);
+    if (t.length && t.every((x) => seen.has(x)) && (b.urls?.length || b.url)) { ['lines', 'text', 'title', 'lead', 'tagline'].forEach((k) => { if (k in b) b[k] = Array.isArray(b[k]) ? [] : ''; }); if ('accent' in b) b.accent = []; kept.push(b); return; }   // a picture beat is never dropped for repeating its caption: the owner's photos stay, the repeated words go
     if (t.length && t.every((x) => seen.has(x)) && out.length - (out.length - kept.length) >= 0) { fixes.push(`dropped a beat repeating "${t[0].slice(0, 24)}"`); return; }
     t.forEach((x) => seen.add(x)); kept.push(b);
   });

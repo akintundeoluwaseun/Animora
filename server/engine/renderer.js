@@ -502,3 +502,23 @@ export async function snapshotFrames(html, times, { aspectRatio = '9:16', scale 
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }
+
+/** Seeks a film to each time and runs `fn` in the page there (layout audits read real positions this way). Returns one result per time. */
+export async function probeFrames(html, times, fn, { aspectRatio = '9:16' } = {}) {
+  const canvas = CANVAS[aspectRatio];
+  if (!canvas) throw new Error(`Unknown aspect ratio ${aspectRatio}`);
+  const dir = await mkdtemp(path.join(tmpdir(), 'adflash-probe-'));
+  const htmlFile = path.join(dir, 'index.html');
+  await writeFile(htmlFile, html);
+  const browser = await launchBrowser('screenshot');
+  try {
+    const opts = { ...DEFAULTS, scale: 1, mode: 'screenshot', frameFormat: 'jpeg', jpegQuality: 40 };
+    const { ctx } = await openPage(browser, htmlFile, canvas, opts, () => {});
+    const out = [];
+    for (const t of times) { await captureFrame(ctx, t, opts); out.push(await ctx.page.evaluate(fn)); }
+    return out;
+  } finally {
+    await browser.close().catch(() => {});
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
