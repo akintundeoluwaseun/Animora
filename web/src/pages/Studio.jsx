@@ -1,5 +1,4 @@
 import { announceKind } from '../components/Shell.jsx';
-import { deviceEngineOn, generateOnDevice } from '../engine/device.js';
 import { publicMessage } from '../lib/errors.js';
 // Page 2: live preview + edit by prompt + code view.
 import { useEffect, useRef, useState } from 'react';
@@ -302,16 +301,6 @@ export default function Studio() {
 
   const generate = async (kind = project?.kind) => {
     setError(''); setNotice('');
-    if (deviceEngineOn() && kind !== 'flyer') {   // the app makes the film itself; only the AI's thinking goes online
-      setGenerating(true);
-      try {
-        const r = await generateOnDevice(id);
-        setProject(r.project); setParams({}, { replace: true });
-        if (r.project.gen?.message) setNotice(r.project.gen.message);
-      } catch (e) { if (e.data?.code === 'NEED_CREDITS') setNeedBuy(true); else setError(e.message || 'Something went wrong making the video. Press Make my video to try again.'); }
-      setGenerating(false);
-      return;
-    }
     enablePush().then(setPushOn);
     try {
       const r = await api(`/projects/${id}/generate`, { method: 'POST' });
