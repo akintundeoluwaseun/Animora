@@ -1,4 +1,4 @@
-import { masterTrack, musicBed } from '../../../server/engine/master.js';
+import { masterTrack, musicBed } from '../engine/master.js';
 // Make the MP4 in the browser, straight from the video's code: no video server and nothing stored online.
 // The animation plays frame by frame in a hidden frame; each frame is drawn to a canvas (fastCapture.js),
 // encoded to H.264 with the browser's WebCodecs encoder, and the music + sound effects are mixed and
