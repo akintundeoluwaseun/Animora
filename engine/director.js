@@ -6,6 +6,7 @@
 
 import { BY_CATEGORY } from './blocks/index.js';
 import { pickTheme } from './theme.js';
+import { seededPick } from './pick.js';
 
 /** Plain, honest copy for fields the user left blank — never the style note, never a
  *  placeholder that could be mistaken for real content. */
@@ -24,19 +25,24 @@ function fallbackCopy(brief) {
 export function direct(brief) {
   const theme = pickTheme(brief.style.colorSeed || brief.business.name);
   const copy = fallbackCopy(brief);
+  // every pick below is keyed off the brief's own data (business name, asset id) — never
+  // off style.vibe, and never off randomness — so the same brief always renders the same
+  // way, but a different business, or a different photo within the same video, lands on a
+  // different block. This is what stops every video looking like the same template.
+  const seedBase = brief.style.colorSeed || brief.business.name;
   const scenes = [];
 
-  const intro = BY_CATEGORY.intro[0];
-  scenes.push(intro.build({ headline: copy.headline }, theme));
+  const intro = seededPick(`${seedBase}:intro`, BY_CATEGORY.intro);
+  scenes.push(intro.build({ headline: copy.headline, tag: brief.business.category || 'Available now' }, theme));
 
-  const showcase = BY_CATEGORY.showcase[0];
-  for (const asset of brief.assets) {
+  brief.assets.forEach((asset, i) => {
+    const showcase = seededPick(`${seedBase}:showcase:${asset.id || i}`, BY_CATEGORY.showcase);
     // image and caption both come off the SAME asset object — this is the one place
     // that matters most, since it's exactly the bug that prompted this rebuild.
     scenes.push(showcase.build({ image: asset.image, caption: asset.caption, assetId: asset.id }, theme));
-  }
+  });
 
-  const outro = BY_CATEGORY.outro[0];
+  const outro = seededPick(`${seedBase}:outro`, BY_CATEGORY.outro);
   scenes.push(outro.build({ offer: copy.offer, cta: copy.cta }, theme));
 
   return { theme, scenes };

@@ -19,11 +19,18 @@ function layerHtml(layer, i, sceneIdx) {
   const posStyle = `left:${layer.position.x};top:${layer.position.y};`;
   if (layer.type === 'text') {
     const f = FONT_SIZE[layer.style.size] || FONT_SIZE.md;
-    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${layer.style.weight};color:${layer.style.color};text-align:${layer.style.align};">${esc(layer.text)}</div>`;
+    // optional chip/card look (used by some blocks for tags, CTAs, bordered offers) — a
+    // plain text layer (no bg/border) renders exactly as before.
+    const bg = layer.style.bg ? `background:${layer.style.bg};` : '';
+    const border = layer.style.border ? `border:${layer.style.border};` : '';
+    const radius = layer.style.radius != null ? `border-radius:${layer.style.radius}px;` : '';
+    const padding = layer.style.bg || layer.style.border ? 'padding:0.5em 1em;' : '';
+    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${layer.style.weight};color:${layer.style.color};text-align:${layer.style.align};${bg}${border}${radius}${padding}">${esc(layer.text)}</div>`;
   }
   if (layer.type === 'image') {
     const w = layer.size?.w || '70%', h = layer.size?.h || '40%', r = layer.radius || 0;
-    return `<div id="${id}" class="layer" style="${posStyle}width:${w};height:${h};border-radius:${r}px;overflow:hidden;">
+    const border = layer.border ? `border:${layer.border};` : '';
+    return `<div id="${id}" class="layer" style="${posStyle}width:${w};height:${h};border-radius:${r}px;overflow:hidden;${border}">
       <img src="${esc(layer.src)}" style="width:100%;height:100%;object-fit:${layer.fit || 'cover'};display:block;" />
     </div>`;
   }

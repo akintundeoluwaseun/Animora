@@ -26,7 +26,9 @@ const plan = direct(dealerBrief);
 const result = qaPlan(plan, dealerBrief);
 check('real brief passes QA with no issues', result.ok);
 
-const showcases = plan.scenes.filter((s) => s.blockId === 'product-showcase');
+// Several showcase layouts exist now (product-showcase, -frame, -split) and the director
+// picks between them per photo — so match by category, not by one specific blockId.
+const showcases = plan.scenes.filter((s) => s.layers.some((l) => l.role === 'photo'));
 check('one showcase scene per photo', showcases.length === 3);
 
 // the actual bug: does the aeroplane photo still carry ITS OWN caption, never car's or bicycle's?
@@ -37,7 +39,7 @@ check('aeroplane photo keeps its own caption (not car\'s or bicycle\'s)', aeropl
 const headline = plan.scenes[0].layers.find((l) => l.role === 'headline').text;
 check('style note "random video, make it look cool" did NOT leak into the headline', headline !== dealerBrief.style.vibe && headline === 'Lagos Multi Motors');
 
-const offer = plan.scenes.find((s) => s.blockId === 'outro-cta').layers.find((l) => l.role === 'offer').text;
+const offer = plan.scenes.find((s) => s.layers.some((l) => l.role === 'offer')).layers.find((l) => l.role === 'offer').text;
 check('blank offer field got real fallback copy, not the style note', offer !== dealerBrief.style.vibe && offer.length > 0);
 
 // --- Case 2: deliberately corrupt the plan the way the old bug did, and confirm QA catches it ---
@@ -63,6 +65,21 @@ try {
   });
 } catch (e) { threw = e instanceof BriefError; }
 check('schema rejects a content field that is just the style note repeated', threw);
+
+// --- Case 4: across a reasonable sample of different businesses, more than one intro
+// design actually gets used — not the same template every time with new words in it. (Any
+// two individual names can coincidentally hash to the same design — that's fine, it's the
+// spread across many that matters.) ---
+const sampleNames = ['Zenith Bakery', 'Coastal Fish Co', 'BlueWave Logistics', 'Ada Fashion House', 'Metro Phone Repairs', 'Sunrise Dairy', 'Prime Auto Parts', 'Lekki Furniture Co'];
+const introDesigns = new Set(sampleNames.map((name) => direct(normalizeBrief({
+  business: { name, category: 'general' }, message: {}, style: { colorSeed: name }, assets: [],
+})).scenes[0].blockId));
+check('intro design varies across different businesses (not one template for everyone)', introDesigns.size > 1);
+
+// the same brief, rendered twice, must look identical both times (no hidden randomness) —
+// variety comes from the brief's own data, never from chance.
+const replan = direct(dealerBrief);
+check('the same brief renders the exact same design every time', plan.scenes.every((s, i) => s.blockId === replan.scenes[i].blockId));
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
