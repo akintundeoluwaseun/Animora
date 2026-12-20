@@ -5,7 +5,10 @@
 // animate on its own clock (setTimeout/CSS transitions/CSS @keyframes), or it will be
 // out of sync with the frames being captured.
 
-const FONT_SIZE = { xl: '9vw', lg: '6.2vw', md: '4.6vw', sm: '3.6vw' };
+// vmin (% of whichever of width/height is smaller), not vw: a vw value tuned for a tall
+// 1080x1920 frame comes out roughly twice too large on a 1920x1080 landscape frame, since
+// vw tracks width alone. vmin keeps text proportionate across every aspect ratio.
+const FONT_SIZE = { xl: '9vmin', lg: '6.2vmin', md: '4.6vmin', sm: '3.6vmin' };
 
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -106,5 +106,20 @@ const featureQa = qaPlan(withFeatures, normalizeBrief({
 }));
 check('features scene passes QA', featureQa.ok);
 
+// --- Case 6: text sizing/positions must hold up across aspect ratios, not just the tall
+// 9:16 shape every block was first eyeballed in. A long business name wrapping to 2-3
+// lines must not be pushed into whatever sits below it (this exact overlap was found by
+// screenshotting intro-badge at 1:1 and 16:9). ---
+import { renderToHtml } from './render.js';
+const longNameBrief = normalizeBrief({
+  business: { name: 'Lagos Multi Motors', category: 'retail' }, message: {},
+  style: { colorSeed: 'lagos-multi-motors' }, assets: [],
+});
+const longPlan = direct(longNameBrief);
+const html1x1 = renderToHtml(longPlan, { width: 1080, height: 1080 });
+// font sizes must be in vmin (scales with the smaller dimension), not vw (scales with
+// width alone) — vw is what caused text to roughly double in size on wide/short frames.
+check('scene text sizing uses vmin, not vw (correct across aspect ratios)', /font-size:[\d.]+vmin/.test(html1x1) && !/font-size:[\d.]+vw/.test(html1x1));
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
