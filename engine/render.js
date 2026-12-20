@@ -178,7 +178,12 @@ export function renderToHtml(plan, {
     // wipe-x transitions keep every scene fully opaque (the clip-path reveal IS the
     // transition) — every other transition starts non-first scenes invisible/offscreen
     // and lets its own `enter` animation bring them in.
-    const initialOpacity = si === 0 || style.sceneTransition === 'wipe-x' ? 1 : 0;
+    // transitions that reveal via something other than opacity (a clip-path wipe/circle,
+    // or a translated position) keep the scene fully opaque throughout and hide it some
+    // other way instead — only autoAlpha-based transitions (crossfade, zoom-push) need
+    // the scene to actually start invisible.
+    const OPAQUE_THROUGHOUT = ['wipe-x', 'iris-circle', 'slide-push'];
+    const initialOpacity = si === 0 || OPAQUE_THROUGHOUT.includes(style.sceneTransition) ? 1 : 0;
     scenesCss.push(`#${sceneId}{position:absolute;inset:0;opacity:${initialOpacity};${sceneBackgroundCss(bg)}}`);
     // computed once per scene, then used by BOTH the HTML (word spans or not) and the
     // animation loop below — they must never disagree about which layers are kinetic.

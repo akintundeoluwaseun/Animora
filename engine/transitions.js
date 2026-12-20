@@ -40,10 +40,39 @@ function zoomPush() {
   };
 }
 
+function slidePush() {
+  return {
+    // a true "push": both scenes translate in lockstep (incoming W->0, outgoing 0->-W),
+    // so they stay edge-to-edge with no gap and no overlap at every instant — the frame
+    // visibly slides rather than one scene covering the other. Both must run over the
+    // exact same window for the adjacency to hold (same overlap requirement as every
+    // other transition here, see the crossfade midpoint bug this session already found).
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {xPercent:100}, {xPercent:0, duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+    exit: (id, at, dur) =>
+      `tl.to('#${id}', {xPercent:-100, duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+  };
+}
+
+function irisCircle() {
+  return {
+    // a circular reveal expanding from center — 150% so the circle's radius clears a
+    // frame's far corner regardless of aspect ratio (a 9:16 frame's corner is further
+    // from center than its edges, so 100% alone would leave the corners uncovered).
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {clipPath:'circle(0% at 50% 50%)'}, {clipPath:'circle(150% at 50% 50%)', duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+    // same reasoning as wipe-x: the incoming circle fully covers the outgoing scene by
+    // the end of the reveal, so the outgoing scene needs no exit animation of its own.
+    exit: () => '',
+  };
+}
+
 const TRANSITIONS = Object.freeze({
   crossfade: crossfade(),
   'wipe-x': wipeX(),
   'zoom-push': zoomPush(),
+  'slide-push': slidePush(),
+  'iris-circle': irisCircle(),
 });
 
 export function resolveTransition(kind) {

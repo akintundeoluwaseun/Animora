@@ -221,11 +221,27 @@ check('word-stagger reveal still fully covers the real text (same words, none dr
 const transCheckScene0 = { blockId: 'x', durationMs: 1000, background: { type: 'solid', color: demoTheme.bg }, layers: [] };
 const transCheckScene1 = { blockId: 'y', durationMs: 1000, background: { type: 'solid', color: demoTheme.bg }, layers: [] };
 const transCheckHtml = renderToHtml({ theme: demoTheme, scenes: [transCheckScene0, transCheckScene1] }, { style: 'commercial' });
-check('crossfade enter and exit run over the exact same window (true overlap, no dip to black)', (() => {
-  const enterMatch = transCheckHtml.match(/tl\.to\('#scene-1', \{autoAlpha:1, duration:[\d.]+\}, ([\d.]+)\);/);
-  const exitMatch = transCheckHtml.match(/tl\.to\('#scene-0', \{autoAlpha:0, duration:[\d.]+\}, ([\d.]+)\);/);
-  return !!enterMatch && !!exitMatch && enterMatch[1] === exitMatch[1];
-})());
+// checked generically across every style/transition that actually has a real exit
+// animation (wipe-x and iris-circle are no-ops by design — the incoming reveal already
+// fully covers the outgoing scene, see transitions.js) — not hardcoded to one transition,
+// so this can't quietly stop testing the fix just because a style's default transition
+// changes later.
+function firstTransitionLineTime(html, sceneId) {
+  // scene-transition lines only — excludes the (unrelated) backgroundPosition drift tween
+  // that can also target the same scene id, which matches the same loose shape otherwise.
+  const re = new RegExp(`tl\\.(?:to|fromTo)\\('#${sceneId}',[^;]*?, ([\\d.]+)\\);`, 'g');
+  for (const m of html.matchAll(re)) {
+    if (!m[0].includes('backgroundPosition')) return m[1];
+  }
+  return null;
+}
+for (const styleKey of STYLE_KEYS) {
+  const html = renderToHtml({ theme: demoTheme, scenes: [transCheckScene0, transCheckScene1] }, { style: styleKey });
+  const enterTime = firstTransitionLineTime(html, 'scene-1');
+  const exitTime = firstTransitionLineTime(html, 'scene-0');
+  if (!exitTime) continue; // this style's transition has no exit op (wipe/iris) — nothing to overlap-check
+  check(`${styleKey} style's transition: enter and exit run over the exact same window (true overlap, no dip to black)`, enterTime !== null && enterTime === exitTime);
+}
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

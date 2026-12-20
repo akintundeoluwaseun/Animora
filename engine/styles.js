@@ -26,7 +26,7 @@ export const STYLES = Object.freeze({
     weightBoost: -100, // lighter weight feels more editorial/expensive
     radius: 0.4, // sharper corners
     background: 'vignette',
-    sceneTransition: 'crossfade',
+    sceneTransition: 'iris-circle', // a slow, deliberate spotlight-like reveal
     paceMultiplier: 1.18, // slower holds — luxury ads don't rush
     introPop: false,
     kineticHeadline: false,
@@ -73,7 +73,7 @@ export const STYLES = Object.freeze({
     weightBoost: 0,
     radius: 1.0,
     background: 'gradient',
-    sceneTransition: 'crossfade',
+    sceneTransition: 'slide-push', // a brisk, upbeat retail cut — the whole frame slides
     paceMultiplier: 1.0,
     introPop: true,
     kineticHeadline: false,

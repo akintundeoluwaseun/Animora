@@ -24,11 +24,14 @@ cool" printed as on-screen text). This rebuild narrows the AI's job on purpose.
   transition and overall pacing. Orthogonal to `theme.js` — color and style are picked
   independently, so any of the 4 color palettes works with any of the 4 styles.
 - **`transitions.js`** — the scene-to-scene transition engine. Fixed, pre-built behaviors
-  (crossfade, directional wipe, zoom-push) — same reasoning as the block library: the AI
-  picks one via a style, it never improvises a transition at render time. Enter and exit
-  always run over the exact same time window (a real, found-and-fixed bug: scheduling
-  exit to finish just before enter starts made every crossfade dip almost to pure black at
-  its midpoint — exactly the defect the spec warns against by name).
+  (crossfade, directional wipe, zoom-push, slide-push, iris-circle) — same reasoning as the
+  block library: the AI picks one via a style, it never improvises a transition at render
+  time. Enter and exit always run over the exact same time window (a real, found-and-fixed
+  bug: scheduling exit to finish just before enter starts made every crossfade dip almost
+  to pure black at its midpoint — exactly the defect the spec warns against by name). Wipe,
+  iris and slide-push reveal via clip-path/position rather than opacity, so the incoming
+  scene renders fully opaque throughout (`render.js`'s `OPAQUE_THROUGHOUT` list) and has no
+  exit op of its own (the incoming reveal already fully covers the outgoing scene).
 - **`qa.js`** — runs on every assembled plan before it's rendered: checks every slot is
   filled, text isn't too long for its box, and every photo still carries its own (not
   someone else's) caption. Fails → regenerate, never ship a broken video.
@@ -73,10 +76,14 @@ A visual style system (spec section 2) is wired in too: `brief.style.visualStyle
 `luxury`, `minimalist`, `bold`, `commercial` — pickable in the `/engine-preview` form, and
 quietly defaulting to `commercial` if omitted or unrecognized) changes real render output,
 not just a label — easing curves, text weight/tracking, corner radius, background
-treatment (flat / gradient-drift / vignette), scene transition (crossfade / wipe / zoom-
-push), and overall pacing all move together per style. Verified with both automated tests
-(every style produces genuinely different HTML; the same style is always reproducible) and
-visual screenshots of the same business across all 4 styles.
+treatment (flat / gradient-drift / vignette), scene transition, and overall pacing all move
+together per style. Each of the 4 styles now has its own distinct transition: `luxury` →
+`iris-circle` (a slow spotlight reveal matching its slower pace), `minimalist` → `wipe-x`,
+`bold` → `zoom-push`, `commercial` → `slide-push` (a brisk retail cut). Verified with both
+automated tests (every style produces genuinely different HTML; the same style is always
+reproducible) and visual screenshots of the same business across all 4 styles, plus
+high-contrast control renders of iris-circle and slide-push confirming a true circle and a
+true edge-to-edge push with no gap or dip.
 
 ## What's not built yet
 
@@ -86,8 +93,10 @@ visual screenshots of the same business across all 4 styles.
 - The remaining 12 style families from the full spec (luxury/minimalist/bold/commercial
   ship first, per the spec's own rollout order) — `styles.js` is additive, one object per
   style, so this is straightforward whenever it's wanted.
-- More scene transitions beyond crossfade/wipe-x/zoom-push (the spec lists ~20; these 3
-  are real, distinct, tested implementations, not placeholders for the rest).
+- More scene transitions beyond crossfade/wipe-x/zoom-push/slide-push/iris-circle (the spec
+  lists ~20; these 5 are real, distinct, tested implementations, not placeholders for the
+  rest — `crossfade` is implemented and available via `resolveTransition` but no style
+  currently defaults to it, now that all 4 styles have a unique transition of their own).
 - A second music bed / more sfx variety (there's one of each right now, used in every
   video) — easy to add once there's a reason to (e.g. a "mood" selector).
 - Real AI copywriting for blank content fields (right now `director.js` uses a plain,
