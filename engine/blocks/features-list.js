@@ -1,4 +1,4 @@
-// Features block: up to 4 short lines the business typed themselves (never invented here —
+// Features block: up to 3 short lines the business typed themselves (never invented here —
 // the director only uses this block when the user actually gave feature/benefit text),
 // each with its own bullet, staggered in one after another.
 
@@ -6,9 +6,9 @@ export default {
   id: 'features-list',
   category: 'features',
   durationMs: 2600,
-  slots: ['items'], // values.items: string[] (1-4), already validated/trimmed by schema.js
+  slots: ['items'], // values.items: string[] (1-3), already validated/trimmed by schema.js
   build(values, theme) {
-    const items = values.items.slice(0, 4);
+    const items = values.items.slice(0, 3);
     const startY = 50 - (items.length - 1) * 7; // keep the stack vertically centered
     const layers = [];
     items.forEach((text, i) => {

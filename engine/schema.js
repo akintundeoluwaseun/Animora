@@ -31,7 +31,7 @@ export function normalizeBrief(raw = {}) {
 
   // message fields are optional on input — the director fills in real copy for
   // whatever is left blank. What they must NOT be is the style note in disguise.
-  const MAX_FEATURES = 4;
+  const MAX_FEATURES = 3;
   const rawFeatures = Array.isArray(raw?.message?.features) ? raw.message.features : [];
   const features = rawFeatures.map((f) => String(f || '').trim()).filter(Boolean).slice(0, MAX_FEATURES);
 

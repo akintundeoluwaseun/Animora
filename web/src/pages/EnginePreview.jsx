@@ -11,7 +11,7 @@ import { canExportVideo, exportVideo, saveBlob, VIDEO_SIZES } from '../lib/expor
 
 const ASPECTS = ['9:16', '1:1', '16:9', '4:5'];
 const MAX_ASSETS = 6;
-const MAX_FEATURES = 4;
+const MAX_FEATURES = 3;
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
