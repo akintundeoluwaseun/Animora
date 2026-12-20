@@ -67,7 +67,7 @@ work rendering correctly inside a real exported file, not just the dev-time HTML
 ## What's built so far
 
 End-to-end and wired into the site: four intro designs, three photo-showcase layouts, one
-features layout, one commercial (cta-only) beat, three outro designs — 12 blocks total
+features layout, two commercial beats, three outro designs — 13 blocks total
 (`engine/blocks/`), picked per-video and per-photo by `pick.js`, rendered by `render.js`,
 exported to a real downloadable MP4 at `/engine-preview` — no backend, no AI call, runs
 entirely in the browser. Visually verified (headless-browser screenshots): layout, text,
@@ -113,11 +113,21 @@ reproducible) and visual screenshots of the same business across all 4 styles, p
 high-contrast control renders of iris-circle and slide-push confirming a true circle and a
 true edge-to-edge push with no gap or dip.
 
+A second typography animation mode (spec section 4) is wired in: counters. When an offer
+actually has a number in it ("10% off", "35% off everything today"), `commercial-count-up`
+(the second design in the commercial category) animates that exact number counting up from
+0 to its real value — read straight out of the real offer text, never invented — with a
+quick fade-in alongside the count. When the offer has no number at all, it falls back to a
+plain static reveal of the whole offer, rather than a broken or fabricated counter. Verified
+visually at an early and a late point mid-count (showing a partial, genuinely-climbing
+value, not a jump) and that it settles on the exact real number at the end.
+
 ## What's not built yet
 
-- More typography animation modes beyond word-stagger (character-by-character,
-  animated counters/prices, masked text) — `applyKineticHeadline` in `render.js` is the
-  one seam to extend when there's a reason to.
+- More typography animation modes beyond word-stagger and count-up (character-by-character,
+  masked text) — `applyKineticHeadline` in `render.js` is the one seam to extend for a new
+  headline mode; count-up's pattern (a dedicated `anim.in.kind`, special-cased early in the
+  per-layer animation loop, same as word-stagger) is the template for a new non-headline one.
 - The remaining 12 visual-style families from the full spec (luxury/minimalist/bold/
   commercial ship first, per the spec's own rollout order) — `styles.js` is additive, one
   object per style, so this is straightforward whenever it's wanted. (Note: "commercial" is

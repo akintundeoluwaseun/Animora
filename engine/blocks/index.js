@@ -7,6 +7,7 @@ import productShowcaseFrame from './product-showcase-frame.js';
 import productShowcaseSplit from './product-showcase-split.js';
 import featuresList from './features-list.js';
 import commercialCtaStrong from './commercial-cta-strong.js';
+import commercialCountUp from './commercial-count-up.js';
 import outroCta from './outro-cta.js';
 import outroCard from './outro-card.js';
 import outroRibbon from './outro-ribbon.js';
@@ -23,6 +24,7 @@ export const BLOCKS = Object.freeze({
   [productShowcaseSplit.id]: productShowcaseSplit,
   [featuresList.id]: featuresList,
   [commercialCtaStrong.id]: commercialCtaStrong,
+  [commercialCountUp.id]: commercialCountUp,
   [outroCta.id]: outroCta,
   [outroCard.id]: outroCard,
   [outroRibbon.id]: outroRibbon,

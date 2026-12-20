@@ -67,8 +67,13 @@ function layerHtml(layer, i, sceneIdx, style) {
     // the layer animating in as one block of text. The outer div itself is never
     // animated in this mode — it's just a static positioning/sizing wrapper — so it's
     // rendered already visible; only the words inside carry the entrance.
+    // count-up (spec section 4: counters): starts rendered at its "0" frame — the real
+    // tween (built in the per-layer animation loop below) takes it from there up to the
+    // real value. Never starts showing the final number before the count has actually run.
     const body = layer.anim?.in?.kind === 'word-stagger'
       ? splitWords(layer.text).map((w, wi) => `<span id="${id}-w${wi}" class="word" style="display:inline-block;">${esc(w)}</span>`).join(' ')
+      : layer.anim?.in?.kind === 'count-up' && layer.countUp
+      ? esc(`${layer.countUp.prefix}0${layer.countUp.suffix}`)
       : esc(layer.text);
     return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};color:${layer.style.color};text-align:${layer.style.align};${bg}${border}${radius}${padding}">${body}</div>`;
   }
@@ -243,6 +248,35 @@ export function renderToHtml(plan, {
           timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
         }
         return; // word-stagger is fully handled — skip the single-element path below
+      }
+
+      if (layer.anim.in.kind === 'count-up' && layer.countUp) {
+        // counter (spec section 4): the container itself is never tweened for
+        // opacity/position (layerHtml already rendered it visible, at its "0" frame) —
+        // the whole entrance IS the number climbing to its real value. Driven by tweening
+        // a plain object's numeric property and writing the formatted text back into the
+        // DOM on every tick, since GSAP has no built-in "animate this text content" — an
+        // IIFE keeps the counter object scoped to just this one layer's tween.
+        const { prefix, value, suffix } = layer.countUp;
+        // the container has no fromTo of its own (unlike every other entrance kind), so
+        // without this it would sit visible at its "0" frame from the very start of the
+        // scene instead of only from its own entrance time — a quick fade-in alongside
+        // the count fixes that and reads as a nice bit of polish in its own right.
+        timelineOps.push(`tl.fromTo('#${id}', {autoAlpha:0}, {autoAlpha:1, duration:0.15}, ${inAt.toFixed(3)});`);
+        timelineOps.push(
+          `(function(){var c={v:0};tl.to(c,{v:${value},duration:${inDur.toFixed(3)},ease:'${style.ease}',` +
+          `onUpdate:function(){var el=document.getElementById('${id}');if(el)el.textContent=${JSON.stringify(prefix)}+Math.round(c.v)+${JSON.stringify(suffix)};}},` +
+          `${inAt.toFixed(3)});})();`
+        );
+        const sfx = sfxForKind('count-up');
+        if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
+        if (layer.anim.out) {
+          const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+          const outAt = t + holdUntil;
+          const outDur = (layer.anim.out.durationMs / 1000) * pace;
+          timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
+        }
+        return; // count-up is fully handled — skip the single-element path below
       }
 
       const from = fromVars(layer.anim.in.kind);

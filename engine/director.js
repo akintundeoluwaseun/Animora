@@ -58,10 +58,12 @@ export function direct(brief) {
   }
 
   // a short, dedicated commercial beat (spec's block taxonomy: opening/showcase/
-  // information/commercial/closing) — the call to action alone, isolated and emphasized,
-  // distinct from the outro's offer+cta recap right after it.
+  // information/commercial/closing) — distinct from the outro's offer+cta recap right
+  // after it. Two designs to pick between (cta-only, or a count-up on the offer's own
+  // number when it has one) need different slots, so both are passed — each block only
+  // reads the one(s) its own slots declare.
   const commercial = seededPick(`${seedBase}:commercial`, BY_CATEGORY.commercial);
-  scenes.push(commercial.build({ cta: copy.cta, tag: brief.business.category || '' }, theme));
+  scenes.push(commercial.build({ cta: copy.cta, tag: brief.business.category || '', offer: copy.offer }, theme));
 
   const outro = seededPick(`${seedBase}:outro`, BY_CATEGORY.outro);
   scenes.push(outro.build({ offer: copy.offer, cta: copy.cta, tag: brief.business.category || '' }, theme));

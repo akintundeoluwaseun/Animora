@@ -164,6 +164,7 @@ check('luxury vignette overlay is excluded from the per-layer centering transfor
 // renderer plumbing (the `rotate` property), not just new copy in an existing layout. ---
 import introOfferFirst from './blocks/intro-offer-first.js';
 import outroRibbon from './blocks/outro-ribbon.js';
+import commercialCountUp from './blocks/commercial-count-up.js';
 import { THEMES } from './theme.js';
 
 const demoTheme = THEMES.cobalt;
@@ -256,6 +257,24 @@ const outroSceneIdx = plan.scenes.findIndex((s) => /^outro-/.test(s.blockId));
 const commercialIdx = plan.scenes.indexOf(commercialScene);
 check('the commercial beat sits immediately before the outro', commercialIdx >= 0 && outroSceneIdx === commercialIdx + 1);
 check('the commercial beat never carries an offer layer (cta-only, not an outro repeat)', !commercialScene.layers.some((l) => l.role === 'offer'));
+
+// --- Case 12: commercial-count-up — the engine's second typography animation mode
+// (spec section 4: counters). Reads the real number straight out of the real offer text,
+// never invents one, and degrades gracefully (plain static reveal) when the offer has no
+// number in it at all. ---
+const numericScene = commercialCountUp.build({ offer: '10% off this week' }, demoTheme);
+const numericLayer = numericScene.layers[0];
+check('a numeric offer produces a count-up layer with the real value read out of the real text', !!numericLayer.countUp && numericLayer.countUp.value === 10);
+check('the count-up prefix+value+suffix reconstructs the exact original offer text', numericLayer.countUp &&
+  `${numericLayer.countUp.prefix}${numericLayer.countUp.value}${numericLayer.countUp.suffix}` === '10% off this week');
+
+const wordyScene = commercialCountUp.build({ offer: 'Quality you can trust' }, demoTheme);
+const wordyLayer = wordyScene.layers[0];
+check('an offer with no number falls back to a plain static reveal (never a broken counter)', !wordyLayer.countUp && wordyLayer.anim.in.kind === 'rise-fade');
+
+const countUpHtml = renderToHtml({ theme: demoTheme, scenes: [numericScene] }, { style: 'commercial' });
+check('count-up layer starts rendered at its "0" frame, not the final value', countUpHtml.includes('>0% off this week<'));
+check('the generated script drives the real target value via a GSAP tween, not a hardcoded jump to it', /v:10,duration:/.test(countUpHtml));
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
