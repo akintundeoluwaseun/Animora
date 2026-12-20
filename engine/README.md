@@ -21,23 +21,35 @@ cool" printed as on-screen text). This rebuild narrows the AI's job on purpose.
 - **`qa.js`** — runs on every assembled plan before it's rendered: checks every slot is
   filled, text isn't too long for its box, and every photo still carries its own (not
   someone else's) caption. Fails → regenerate, never ship a broken video.
+- **`render.js`** — turns a director plan into the single self-contained HTML document the
+  export pipeline (`web/src/lib/exportVideo.js`) expects: one `window.__timeline` GSAP
+  timeline driving every scene/layer, nothing animating on its own clock.
+- **`pick.js`** — a deterministic picker used by `director.js` to choose between several
+  block designs per category. Seeded from the brief's own data (business name, photo id),
+  never from chance — so the same brief always renders the same way, but different
+  businesses (or different photos in the same video) land on different designs.
 - **`test.mjs`** — reproduces the two bugs reported (style note leaking into text; photo/
-  caption cross-wiring) and proves the new pipeline can't produce them, and that QA
-  catches it even if something upstream tried to. Run with `node engine/test.mjs`.
+  caption cross-wiring) and proves the new pipeline can't produce them, that QA catches it
+  even if something upstream tried to, and that scene design actually varies across
+  businesses while staying reproducible for the same one. Run with `node engine/test.mjs`.
 
 ## What's built so far
 
-One full category end-to-end: `intro-reveal` → `product-showcase` (one per photo) →
-`outro-cta`. This is intentionally small — the plan is to prove this slice is solid
-before growing the block library.
+End-to-end and wired into the site: three intro designs, three photo-showcase layouts, two
+outro designs (`engine/blocks/`), picked per-video and per-photo by `pick.js`, rendered by
+`render.js`, exported to a real downloadable MP4 at `/engine-preview` — no backend, no
+AI call, runs entirely in the browser. Visually verified (headless-browser screenshots):
+layout, text, and photo/caption pairing all correct across every design.
 
 ## What's not built yet
 
-- The actual visual renderer (turning a scene's layers into real GSAP/HTML and capturing
-  it to MP4 — the capture/export side of this already exists and works in
-  `web/src/lib/exportVideo.js`; what's missing is the piece that turns a scene object
-  into the HTML/CSS/GSAP timeline the capturer films).
+- Any audio (music bed / sound effects). `exportVideo.js` supports mixing them in, but
+  there's currently no bundled, licensed music/sfx library to draw from — adding fake or
+  unlicensed audio would be worse than silence, so this is left for whenever real assets
+  are sourced.
 - Real AI copywriting for blank content fields (right now `director.js` uses a plain,
-  honest fallback — e.g. the business name — rather than calling an AI).
-- More blocks/categories beyond retail/product showcase.
-- Wiring this into the website (Studio.jsx) and a way to run it server-side or on-device.
+  honest fallback — e.g. the business name — rather than calling an AI). Any future AI
+  step still has to pass through the same `qa.js` gate before a video ships.
+- More categories beyond retail/product showcase (e.g. a feature-list or stat-style
+  block) — the block library is additive (one file + one registry line), so this is
+  straightforward whenever it's wanted.
