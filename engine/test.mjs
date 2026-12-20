@@ -1,0 +1,68 @@
+// Exercises the exact two bugs that prompted this rebuild:
+//   1. "make a random video" / "I want it to look cool" ending up as on-screen text
+//   2. an aeroplane photo ending up under a car caption (or any other cross-wiring)
+// A real video (correct) must pass QA. A deliberately broken one must be caught.
+
+import { normalizeBrief, BriefError } from './schema.js';
+import { direct } from './director.js';
+import { qaPlan } from './qa.js';
+
+let failures = 0;
+const check = (label, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'} - ${label}`); if (!cond) failures++; };
+
+// --- Case 1: a vehicle dealer selling cars, bicycles and an aeroplane, styled "random video" ---
+const dealerBrief = normalizeBrief({
+  business: { name: 'Lagos Multi Motors', category: 'retail' },
+  message: { headline: '', offer: '', cta: '' }, // left blank on purpose
+  style: { vibe: 'random video, make it look cool', colorSeed: 'lagos-multi-motors' },
+  assets: [
+    { id: 'a1', image: 'aeroplane.jpg', caption: 'Charter flights available' },
+    { id: 'a2', image: 'car.jpg', caption: 'Brand new Toyota Camry' },
+    { id: 'a3', image: 'bicycle.jpg', caption: 'Mountain bikes in stock' },
+  ],
+});
+
+const plan = direct(dealerBrief);
+const result = qaPlan(plan, dealerBrief);
+check('real brief passes QA with no issues', result.ok);
+
+const showcases = plan.scenes.filter((s) => s.blockId === 'product-showcase');
+check('one showcase scene per photo', showcases.length === 3);
+
+// the actual bug: does the aeroplane photo still carry ITS OWN caption, never car's or bicycle's?
+const aeroplaneScene = showcases.find((s) => s.layers.some((l) => l.src === 'aeroplane.jpg'));
+const aeroplaneCaption = aeroplaneScene.layers.find((l) => l.role === 'caption').text;
+check('aeroplane photo keeps its own caption (not car\'s or bicycle\'s)', aeroplaneCaption === 'Charter flights available');
+
+const headline = plan.scenes[0].layers.find((l) => l.role === 'headline').text;
+check('style note "random video, make it look cool" did NOT leak into the headline', headline !== dealerBrief.style.vibe && headline === 'Lagos Multi Motors');
+
+const offer = plan.scenes.find((s) => s.blockId === 'outro-cta').layers.find((l) => l.role === 'offer').text;
+check('blank offer field got real fallback copy, not the style note', offer !== dealerBrief.style.vibe && offer.length > 0);
+
+// --- Case 2: deliberately corrupt the plan the way the old bug did, and confirm QA catches it ---
+const corrupted = direct(dealerBrief);
+const carScene = corrupted.scenes.find((s) => s.layers.some((l) => l.src === 'car.jpg'));
+const aeroScene = corrupted.scenes.find((s) => s.layers.some((l) => l.src === 'aeroplane.jpg'));
+// swap captions between two scenes, same as the old array-index bug would
+const carCaption = carScene.layers.find((l) => l.role === 'caption');
+const aeroCaption = aeroScene.layers.find((l) => l.role === 'caption');
+[carCaption.text, aeroCaption.text] = [aeroCaption.text, carCaption.text];
+
+const badResult = qaPlan(corrupted, dealerBrief);
+check('QA catches a mismatched photo/caption instead of shipping it', !badResult.ok && badResult.issues.some((i) => i.includes("doesn't match that photo's own caption")));
+
+// --- Case 3: schema itself refuses a style note disguised as content ---
+let threw = false;
+try {
+  normalizeBrief({
+    business: { name: 'Test Biz', category: 'retail' },
+    message: { headline: 'make it look cool', offer: '', cta: '' },
+    style: { vibe: 'make it look cool', colorSeed: 'x' },
+    assets: [],
+  });
+} catch (e) { threw = e instanceof BriefError; }
+check('schema rejects a content field that is just the style note repeated', threw);
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
+process.exit(failures ? 1 : 0);
