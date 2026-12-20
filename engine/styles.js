@@ -29,6 +29,7 @@ export const STYLES = Object.freeze({
     sceneTransition: 'crossfade',
     paceMultiplier: 1.18, // slower holds — luxury ads don't rush
     introPop: false,
+    kineticHeadline: false,
   },
   minimalist: {
     key: 'minimalist',
@@ -42,6 +43,7 @@ export const STYLES = Object.freeze({
     sceneTransition: 'wipe-x',
     paceMultiplier: 1.0,
     introPop: false,
+    kineticHeadline: false,
   },
   bold: {
     key: 'bold',
@@ -55,6 +57,12 @@ export const STYLES = Object.freeze({
     sceneTransition: 'zoom-push',
     paceMultiplier: 0.82, // faster cuts
     introPop: true,
+    // "kinetic typography" (spec section 4) — word-by-word reveal for headline text —
+    // only on the one style that calls for that energy. Every other style keeps its
+    // block-authored entrance (rise-fade, pop, ...) untouched, per the spec's own rule:
+    // "Do not animate every word independently unless the selected style specifically
+    // requires kinetic typography."
+    kineticHeadline: true,
   },
   commercial: {
     key: 'commercial',
@@ -68,6 +76,7 @@ export const STYLES = Object.freeze({
     sceneTransition: 'crossfade',
     paceMultiplier: 1.0,
     introPop: true,
+    kineticHeadline: false,
   },
 });
 

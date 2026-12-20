@@ -17,6 +17,26 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+// shared between layerHtml (building the spans) and the per-layer animation loop
+// (tweening each one) — kept as one function so the two can never disagree on what
+// counts as a "word".
+function splitWords(text) {
+  return String(text).split(/\s+/).filter(Boolean);
+}
+
+// Applies a style's "kineticHeadline" preference (spec section 4) by swapping a headline
+// text layer's entrance to word-stagger — only for role:'headline' text layers, only when
+// the style asks for it, and only if the block didn't already pick something more
+// specific (so a block's own deliberate choice is never silently overridden). Returns a
+// new layer object; never mutates the block's own plan object, which may be reused
+// (e.g. by test.mjs rendering the same plan at multiple styles).
+function applyKineticHeadline(layer, style) {
+  if (!style.kineticHeadline) return layer;
+  if (layer.type !== 'text' || layer.role !== 'headline') return layer;
+  if (layer.anim?.in?.kind !== 'rise-fade' && layer.anim?.in?.kind !== 'pop') return layer;
+  return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'word-stagger' } } };
+}
+
 // clamp a block-authored font-weight by the active style's weightBoost (e.g. luxury
 // trims weight down for an editorial feel; bold pushes it up) without ever leaving the
 // 400-900 range CSS actually supports.
@@ -42,7 +62,15 @@ function layerHtml(layer, i, sceneIdx, style) {
     const radius = layer.style.radius != null ? `border-radius:${Math.round(layer.style.radius * style.radius)}px;` : '';
     const padding = layer.style.bg || layer.style.border ? 'padding:0.5em 1em;' : '';
     const weight = styledWeight(layer.style.weight, style);
-    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};color:${layer.style.color};text-align:${layer.style.align};${bg}${border}${radius}${padding}">${esc(layer.text)}</div>`;
+    // kinetic typography (spec section 4): "word-by-word reveals". Each word gets its own
+    // span (and its own GSAP tween, built in the main animation loop below) instead of
+    // the layer animating in as one block of text. The outer div itself is never
+    // animated in this mode — it's just a static positioning/sizing wrapper — so it's
+    // rendered already visible; only the words inside carry the entrance.
+    const body = layer.anim?.in?.kind === 'word-stagger'
+      ? splitWords(layer.text).map((w, wi) => `<span id="${id}-w${wi}" class="word" style="display:inline-block;">${esc(w)}</span>`).join(' ')
+      : esc(layer.text);
+    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};color:${layer.style.color};text-align:${layer.style.align};${bg}${border}${radius}${padding}">${body}</div>`;
   }
   if (layer.type === 'image') {
     const w = layer.size?.w || '70%', h = layer.size?.h || '40%';
@@ -152,7 +180,10 @@ export function renderToHtml(plan, {
     // and lets its own `enter` animation bring them in.
     const initialOpacity = si === 0 || style.sceneTransition === 'wipe-x' ? 1 : 0;
     scenesCss.push(`#${sceneId}{position:absolute;inset:0;opacity:${initialOpacity};${sceneBackgroundCss(bg)}}`);
-    const layersHtml = scene.layers.map((layer, li) => layerHtml(layer, li, si, style)).join('\n');
+    // computed once per scene, then used by BOTH the HTML (word spans or not) and the
+    // animation loop below — they must never disagree about which layers are kinetic.
+    const effectiveLayers = scene.layers.map((layer) => applyKineticHeadline(layer, style));
+    const layersHtml = effectiveLayers.map((layer, li) => layerHtml(layer, li, si, style)).join('\n');
     const vignette = style.background === 'vignette' ? vignetteHtml(sceneId) : '';
     scenesHtml.push(`<div id="${sceneId}" class="scene">${layersHtml}\n${vignette}</div>`);
 
@@ -174,10 +205,35 @@ export function renderToHtml(plan, {
     if (si === 0) sfxEvents.push({ k: 'chime', t: 0.04, v: 0.8 });
     if (si === plan.scenes.length - 1) sfxEvents.push({ k: 'chime', t: t + 0.1, v: 0.7 });
 
-    scene.layers.forEach((layer, li) => {
+    effectiveLayers.forEach((layer, li) => {
       const id = `l-${si}-${li}`;
       const inAt = t + (layer.anim.in.atMs / 1000) * pace;
       const inDur = (layer.anim.in.durationMs / 1000) * pace;
+
+      if (layer.anim.in.kind === 'word-stagger') {
+        // kinetic typography: each word is its own target, staggered — the outer
+        // container (#${id}) is intentionally never tweened here (layerHtml rendered it
+        // already visible; only the words inside carry the entrance). A fixed, short
+        // per-word stagger — not proportional to word count — so a long headline doesn't
+        // take disproportionately longer to finish revealing than a short one.
+        const words = splitWords(layer.text);
+        const staggerMs = 90 * pace;
+        const wordDur = Math.max(0.18, Math.min(0.32, inDur));
+        words.forEach((_, wi) => {
+          const wAt = inAt + (wi * staggerMs) / 1000;
+          timelineOps.push(`tl.fromTo('#${id}-w${wi}', {autoAlpha:0, y:18}, {autoAlpha:1, y:0, duration:${wordDur.toFixed(3)}, ease:'${style.ease}'}, ${wAt.toFixed(3)});`);
+        });
+        const sfx = sfxForKind('word-stagger');
+        if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
+        if (layer.anim.out) {
+          const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+          const outAt = t + holdUntil;
+          const outDur = (layer.anim.out.durationMs / 1000) * pace;
+          timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
+        }
+        return; // word-stagger is fully handled — skip the single-element path below
+      }
+
       const from = fromVars(layer.anim.in.kind);
       if (layer.anim.in.kind === 'slide-fade' && layer.anim.in.from === 'right') from.x = 140;
       // "animation personality" (spec section 2/7): every style has its own default ease,

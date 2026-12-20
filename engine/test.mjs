@@ -192,5 +192,25 @@ check('outro-ribbon badge layer actually rotates via a GSAP-composable property,
   return /"rotation":-14/.test(html) && /class="layer text"/.test(html);
 })());
 
+// --- Case 9: kinetic typography (spec section 4) — word-by-word headline reveals, but
+// ONLY for the one style that calls for it, and only on headline text, per the spec's own
+// restriction ("do not animate every word independently unless the selected style
+// specifically requires kinetic typography"). ---
+check('bold style splits the headline into per-word spans', /class="word"/.test(htmlByStyle.bold));
+check('every other style keeps the headline as one plain block (no word-stagger)', STYLE_KEYS.filter((k) => k !== 'bold').every((k) => !/class="word"/.test(htmlByStyle[k])));
+check('bold style does NOT split non-headline text (e.g. the outro offer) into words', (() => {
+  const outroScene = outroRibbon.build({ offer: 'Quality you can trust', cta: 'Message us', tag: '' }, demoTheme);
+  const html = renderToHtml({ theme: demoTheme, scenes: [outroScene] }, { style: 'bold' });
+  return !/class="word"/.test(html);
+})());
+check('word-stagger reveal still fully covers the real text (same words, none dropped)', (() => {
+  const scene = { ...stylePlan.scenes[0] };
+  const headline = scene.layers.find((l) => l.role === 'headline');
+  if (!headline) return true; // this scene's intro design has no headline layer — not this test's concern
+  const words = headline.text.split(/\s+/).filter(Boolean);
+  const html = htmlByStyle.bold;
+  return words.every((w) => html.includes(`>${w}</span>`) || html.includes(`>${w}<`));
+})());
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
