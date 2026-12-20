@@ -243,5 +243,19 @@ for (const styleKey of STYLE_KEYS) {
   check(`${styleKey} style's transition: enter and exit run over the exact same window (true overlap, no dip to black)`, enterTime !== null && enterTime === exitTime);
 }
 
+// --- Case 11: the new "commercial" category block (spec's block taxonomy lists opening/
+// showcase/information/commercial/closing — this was the one category with no block at
+// all until now). It should always appear (cta always has real content via fallbackCopy,
+// same convention every other block already follows), sit right before the outro, and
+// never just repeat the outro's own offer text (it's cta-only, on purpose, so the two
+// scenes aren't saying the same thing back to back). ---
+const commercialScene = plan.scenes.find((s) => s.blockId === 'commercial-cta-strong');
+check('a commercial beat is always included (real cta content, via fallback when blank)', !!commercialScene &&
+  commercialScene.layers.some((l) => l.role === 'cta' && l.text.length > 0));
+const outroSceneIdx = plan.scenes.findIndex((s) => /^outro-/.test(s.blockId));
+const commercialIdx = plan.scenes.indexOf(commercialScene);
+check('the commercial beat sits immediately before the outro', commercialIdx >= 0 && outroSceneIdx === commercialIdx + 1);
+check('the commercial beat never carries an offer layer (cta-only, not an outro repeat)', !commercialScene.layers.some((l) => l.role === 'offer'));
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

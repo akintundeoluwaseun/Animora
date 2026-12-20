@@ -50,11 +50,22 @@ cool" printed as on-screen text). This rebuild narrows the AI's job on purpose.
 ## What's built so far
 
 End-to-end and wired into the site: four intro designs, three photo-showcase layouts, one
-features layout, three outro designs — 11 blocks total (`engine/blocks/`), picked
-per-video and per-photo by `pick.js`, rendered by
-`render.js`, exported to a real downloadable MP4 at `/engine-preview` — no backend, no
-AI call, runs entirely in the browser. Visually verified (headless-browser screenshots):
-layout, text, and photo/caption pairing all correct across every design.
+features layout, one commercial (cta-only) beat, three outro designs — 12 blocks total
+(`engine/blocks/`), picked per-video and per-photo by `pick.js`, rendered by `render.js`,
+exported to a real downloadable MP4 at `/engine-preview` — no backend, no AI call, runs
+entirely in the browser. Visually verified (headless-browser screenshots): layout, text,
+and photo/caption pairing all correct across every design.
+
+The block-taxonomy categories the spec lists (opening / showcase / information /
+commercial / closing) are now all represented, not just four of the five: the commercial
+beat (`commercial-cta-strong`) is a short, isolated call-to-action scene inserted right
+before the outro — deliberately cta-only (no offer text) so it doesn't just repeat what the
+outro says right after it. One real bug found and fixed while building it: the cta's first
+draft used the same 'xl' size reserved elsewhere for short 1-3 word intro hooks, paired
+with a pill background — on a real multi-word cta ("Message us on WhatsApp") that wrapped
+into an ugly multi-line blob with a mid-word break. Dropped to 'lg' (still prominent,
+matches the scale other pill-background ctas use) and re-verified visually across styles
+and both a long and a short (fallback) cta — clean pill, no broken words, in every case.
 
 Sound is wired in too: `render.js` emits a small set of sfx events (`web/public/sfx/`:
 pop, whoosh, chime) tied to specific animation moments, plus a background music bed
@@ -90,9 +101,12 @@ true edge-to-edge push with no gap or dip.
 - More typography animation modes beyond word-stagger (character-by-character,
   animated counters/prices, masked text) — `applyKineticHeadline` in `render.js` is the
   one seam to extend when there's a reason to.
-- The remaining 12 style families from the full spec (luxury/minimalist/bold/commercial
-  ship first, per the spec's own rollout order) — `styles.js` is additive, one object per
-  style, so this is straightforward whenever it's wanted.
+- The remaining 12 visual-style families from the full spec (luxury/minimalist/bold/
+  commercial ship first, per the spec's own rollout order) — `styles.js` is additive, one
+  object per style, so this is straightforward whenever it's wanted. (Note: "commercial" is
+  both a visual-style name in `styles.js` and a block-category name in `blocks/index.js` —
+  same word, two different, unrelated axes: one is creative direction, the other is what
+  kind of scene a block is. Worth double-checking which one a future change means.)
 - More scene transitions beyond crossfade/wipe-x/zoom-push/slide-push/iris-circle (the spec
   lists ~20; these 5 are real, distinct, tested implementations, not placeholders for the
   rest — `crossfade` is implemented and available via `resolveTransition` but no style
