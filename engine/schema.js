@@ -12,7 +12,7 @@
 /**
  * @typedef {object} Brief
  * @property {{ name: string, category: string }} business
- * @property {{ headline: string, offer: string, cta: string }} message
+ * @property {{ headline: string, offer: string, cta: string, features: string[] }} message
  * @property {{ vibe: string, colorSeed: string }} style
  * @property {AssetPair[]} assets
  */
@@ -31,10 +31,15 @@ export function normalizeBrief(raw = {}) {
 
   // message fields are optional on input — the director fills in real copy for
   // whatever is left blank. What they must NOT be is the style note in disguise.
+  const MAX_FEATURES = 4;
+  const rawFeatures = Array.isArray(raw?.message?.features) ? raw.message.features : [];
+  const features = rawFeatures.map((f) => String(f || '').trim()).filter(Boolean).slice(0, MAX_FEATURES);
+
   const message = {
     headline: String(raw?.message?.headline || '').trim(),
     offer: String(raw?.message?.offer || '').trim(),
     cta: String(raw?.message?.cta || '').trim(),
+    features,
   };
 
   const style = {
@@ -45,6 +50,14 @@ export function normalizeBrief(raw = {}) {
   // Guard against the exact bug that prompted this: a style note like "make it look
   // cool" or "random video" ending up verbatim in a content field.
   for (const [field, value] of Object.entries(message)) {
+    if (Array.isArray(value)) {
+      value.forEach((v, i) => {
+        if (style.vibe && v && v.toLowerCase() === style.vibe.toLowerCase()) {
+          throw new BriefError(`message.${field}[${i}] is just the style note repeated back — that's not content`);
+        }
+      });
+      continue;
+    }
     if (style.vibe && value && value.toLowerCase() === style.vibe.toLowerCase()) {
       throw new BriefError(`message.${field} is just the style note repeated back — that's not content`);
     }

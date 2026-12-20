@@ -11,6 +11,7 @@ import { canExportVideo, exportVideo, saveBlob, VIDEO_SIZES } from '../lib/expor
 
 const ASPECTS = ['9:16', '1:1', '16:9', '4:5'];
 const MAX_ASSETS = 6;
+const MAX_FEATURES = 4;
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -38,6 +39,7 @@ export default function EnginePreview() {
   const [headline, setHeadline] = useState('');
   const [offer, setOffer] = useState('');
   const [cta, setCta] = useState('');
+  const [features, setFeatures] = useState(['']);
   const [vibe, setVibe] = useState('');
   const [aspect, setAspect] = useState('9:16');
   const [assets, setAssets] = useState([]); // { id, dataUrl, caption }
@@ -73,7 +75,7 @@ export default function EnginePreview() {
     try {
       const brief = normalizeBrief({
         business: { name: business, category },
-        message: { headline, offer, cta },
+        message: { headline, offer, cta, features: features.map((f) => f.trim()).filter(Boolean) },
         style: { vibe, colorSeed: business },
         assets: assets.map((a) => ({ id: a.id, image: a.dataUrl, caption: a.caption })),
       });
@@ -126,6 +128,38 @@ export default function EnginePreview() {
         </Field>
         <Field label="Call to action (optional)">
           <input className={inputCls} value={cta} onChange={(e) => setCta(e.target.value)} placeholder="e.g. Visit our showroom" />
+        </Field>
+        <Field label="Features / reasons to buy (optional — your own words, shown as a bulleted scene)">
+          <div className="space-y-2">
+            {features.map((f, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  className={inputCls}
+                  value={f}
+                  onChange={(e) => setFeatures((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
+                  placeholder={`Feature ${i + 1}`}
+                />
+                {features.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setFeatures((prev) => prev.filter((_, j) => j !== i))}
+                    className="px-2 text-sm font-semibold text-ink-soft hover:text-ink"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+            {features.length < MAX_FEATURES && (
+              <button
+                type="button"
+                onClick={() => setFeatures((prev) => [...prev, ''])}
+                className="rounded-[8px] border border-dashed border-ink/25 px-3 py-1.5 text-sm font-semibold text-ink-soft"
+              >
+                Add feature
+              </button>
+            )}
+          </div>
         </Field>
         <Field label="Style / vibe (a mood note — never shown as text in the video)">
           <input className={inputCls} value={vibe} onChange={(e) => setVibe(e.target.value)} placeholder="e.g. random video, make it look cool" />

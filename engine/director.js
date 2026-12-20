@@ -42,6 +42,12 @@ export function direct(brief) {
     scenes.push(showcase.build({ image: asset.image, caption: asset.caption, assetId: asset.id }, theme));
   });
 
+  // only inserted when the user actually typed feature/benefit lines — never invented.
+  if (brief.message.features.length) {
+    const features = seededPick(`${seedBase}:features`, BY_CATEGORY.features);
+    scenes.push(features.build({ items: brief.message.features }, theme));
+  }
+
   const outro = seededPick(`${seedBase}:outro`, BY_CATEGORY.outro);
   scenes.push(outro.build({ offer: copy.offer, cta: copy.cta }, theme));
 

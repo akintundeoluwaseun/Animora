@@ -81,5 +81,30 @@ check('intro design varies across different businesses (not one template for eve
 const replan = direct(dealerBrief);
 check('the same brief renders the exact same design every time', plan.scenes.every((s, i) => s.blockId === replan.scenes[i].blockId));
 
+// --- Case 5: a features scene only appears when the user actually typed feature lines,
+// never invented, and still can't be leaked-into by the style note. ---
+const noFeatures = direct(normalizeBrief({
+  business: { name: 'Test Biz', category: 'retail' }, message: {}, style: {}, assets: [],
+}));
+check('no features scene when the user gave none', !noFeatures.scenes.some((s) => s.blockId === 'features-list'));
+
+const withFeatures = direct(normalizeBrief({
+  business: { name: 'Test Biz', category: 'retail' },
+  message: { features: ['Free delivery in Lagos', 'Warranty included', 'Same-day pickup'] },
+  style: { vibe: 'make it pop' },
+  assets: [],
+}));
+const featureScene = withFeatures.scenes.find((s) => s.blockId === 'features-list');
+check('features scene appears with the user\'s own lines, in order', !!featureScene &&
+  featureScene.layers.filter((l) => l.type === 'text').map((l) => l.text).join('|') ===
+  'Free delivery in Lagos|Warranty included|Same-day pickup');
+const featureQa = qaPlan(withFeatures, normalizeBrief({
+  business: { name: 'Test Biz', category: 'retail' },
+  message: { features: ['Free delivery in Lagos', 'Warranty included', 'Same-day pickup'] },
+  style: { vibe: 'make it pop' },
+  assets: [],
+}));
+check('features scene passes QA', featureQa.ok);
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
