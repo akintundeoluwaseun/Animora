@@ -65,10 +65,27 @@ function fromVars(kind) {
   }
 }
 
-export function renderToHtml(plan, { gsapSrc = '/vendor/gsap/gsap.min.js', width = 1080, height = 1920 } = {}) {
+// Which (if any) sound effect plays when a layer's "in" animation kind fires. Kept as a
+// tiny fixed table, same spirit as `fromVars` — the renderer never interprets free-form
+// input, it only ever reaches for one of these three (synthesized, unlicensed-free)
+// sounds in web/public/sfx/.
+function sfxForKind(kind) {
+  switch (kind) {
+    case 'pop': return { k: 'pop', v: 1 };
+    case 'wipe-x': return { k: 'whoosh', v: 0.75 };
+    case 'slide-fade': return { k: 'whoosh', v: 0.45 };
+    default: return null;
+  }
+}
+
+export function renderToHtml(plan, {
+  gsapSrc = '/vendor/gsap/gsap.min.js', width = 1080, height = 1920,
+  music = true, musicUrl = '/music/ambient-bed.wav',
+} = {}) {
   const scenesCss = [];
   const scenesHtml = [];
   const timelineOps = [];
+  const sfxEvents = [];
   let t = 0; // seconds, cumulative
 
   plan.scenes.forEach((scene, si) => {
@@ -87,6 +104,11 @@ export function renderToHtml(plan, { gsapSrc = '/vendor/gsap/gsap.min.js', width
       timelineOps.push(`tl.to('#${sceneId}', {backgroundPosition:'100% 50%', duration:${dur.toFixed(3)}, ease:'none'}, ${t.toFixed(3)});`);
     }
 
+    // a soft open cue, and a closing cue over the last scene — on top of (not instead of)
+    // whatever that scene's own layers already trigger below.
+    if (si === 0) sfxEvents.push({ k: 'chime', t: 0.04, v: 0.8 });
+    if (si === plan.scenes.length - 1) sfxEvents.push({ k: 'chime', t: t + 0.1, v: 0.7 });
+
     scene.layers.forEach((layer, li) => {
       const id = `l-${si}-${li}`;
       const inAt = t + layer.anim.in.atMs / 1000;
@@ -103,6 +125,8 @@ export function renderToHtml(plan, { gsapSrc = '/vendor/gsap/gsap.min.js', width
         const outDur = layer.anim.out.durationMs / 1000;
         timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
       }
+      const sfx = sfxForKind(layer.anim.in.kind);
+      if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
     });
 
     t += dur;
@@ -125,8 +149,11 @@ export function renderToHtml(plan, { gsapSrc = '/vendor/gsap/gsap.min.js', width
 ${scenesHtml.join('\n')}
 </div>
 <script>
-  window.__sfx = [];
-  window.ADFLASH_DATA = {};
+  // sound effects are precomputed here (not pushed live during playback) because the
+  // export pipeline reads window.__sfx once, right after this document loads, before any
+  // frame is captured — see web/src/lib/exportVideo.js.
+  window.__sfx = ${JSON.stringify(sfxEvents)};
+  window.ADFLASH_DATA = { ${music ? `music: { url: ${JSON.stringify(musicUrl)} }` : ''} };
   // every layer is centered on its x/y position via xPercent/yPercent, set ONCE here and
   // never touched again — all later tweens animate x/y/scale, which GSAP composes with
   // this, instead of replacing it.
