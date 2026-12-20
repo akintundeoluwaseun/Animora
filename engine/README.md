@@ -47,6 +47,23 @@ cool" printed as on-screen text). This rebuild narrows the AI's job on purpose.
   even if something upstream tried to, and that scene design actually varies across
   businesses while staying reproducible for the same one. Run with `node engine/test.mjs`.
 
+## Real rendered MP4 evidence (spec section 16)
+
+The spec is explicit: "Provide actual rendered MP4 samples for review. Do not provide
+static mockups as evidence of successful video generation." Verified this works, not just
+in screenshots of static frames but as an actual produced file: scripted a real headless
+Chrome to open the live `/engine-preview` page, fill in a brief (business name, category,
+offer, cta, an uploaded photo + its own caption), pick a visual style, click Generate, wait
+for the real in-browser WebCodecs export to finish, then pull the resulting MP4 blob back
+out and write it to disk. Two samples produced this way (different businesses, different
+visual styles, different content) — both real, valid H.264 + Opus `.mp4` files (confirmed
+with `ffprobe`: correct resolution, correct duration, audio track present), with frames
+pulled from the actual encoded video at scene boundaries and midpoints (not the source
+HTML) confirming: no instruction leakage (the style/vibe note never appears as on-screen
+text), no image/caption mismatch (the uploaded photo and its own typed caption stayed
+paired through the full pipeline), and the new commercial-cta-strong beat and transition
+work rendering correctly inside a real exported file, not just the dev-time HTML preview.
+
 ## What's built so far
 
 End-to-end and wired into the site: four intro designs, three photo-showcase layouts, one
