@@ -7,6 +7,7 @@
 import { BY_CATEGORY } from './blocks/index.js';
 import { pickTheme } from './theme.js';
 import { seededPick } from './pick.js';
+import { resolveStyle } from './styles.js';
 
 /** Plain, honest copy for fields the user left blank — never the style note, never a
  *  placeholder that could be mistaken for real content. */
@@ -19,11 +20,15 @@ function fallbackCopy(brief) {
   };
 }
 
-/** @returns {{ theme: object, scenes: object[] }} an ordered, fully-slotted plan. Every
- *  scene is self-contained (it already has its real text/image values baked in), so
- *  nothing downstream needs to re-look-up "which asset was that again". */
+/** @returns {{ theme: object, style: string, scenes: object[] }} an ordered, fully-slotted
+ *  plan. Every scene is self-contained (it already has its real text/image values baked
+ *  in), so nothing downstream needs to re-look-up "which asset was that again". */
 export function direct(brief) {
   const theme = pickTheme(brief.style.colorSeed || brief.business.name);
+  // visualStyle is a creative-direction choice, not content — resolved here (not left to
+  // the renderer) so the plan itself fully records what was decided and why, same as the
+  // theme and block choices below.
+  const style = resolveStyle(brief.style.visualStyle).key;
   const copy = fallbackCopy(brief);
   // every pick below is keyed off the brief's own data (business name, asset id) — never
   // off style.vibe, and never off randomness — so the same brief always renders the same
@@ -51,5 +56,5 @@ export function direct(brief) {
   const outro = seededPick(`${seedBase}:outro`, BY_CATEGORY.outro);
   scenes.push(outro.build({ offer: copy.offer, cta: copy.cta }, theme));
 
-  return { theme, scenes };
+  return { theme, style, scenes };
 }

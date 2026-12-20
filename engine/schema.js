@@ -7,13 +7,15 @@
 //    never tracked as two separate lists matched by position, so they can never drift
 //    out of sync with each other.
 
+import { STYLE_KEYS, DEFAULT_STYLE } from './styles.js';
+
 /** @typedef {{ id: string, image: string, caption: string }} AssetPair */
 
 /**
  * @typedef {object} Brief
  * @property {{ name: string, category: string }} business
  * @property {{ headline: string, offer: string, cta: string, features: string[] }} message
- * @property {{ vibe: string, colorSeed: string }} style
+ * @property {{ vibe: string, colorSeed: string, visualStyle: string }} style
  * @property {AssetPair[]} assets
  */
 
@@ -42,9 +44,13 @@ export function normalizeBrief(raw = {}) {
     features,
   };
 
+  const requestedStyle = String(raw?.style?.visualStyle || '').trim();
   const style = {
     vibe: String(raw?.style?.vibe || '').trim(),
     colorSeed: String(raw?.style?.colorSeed || '').trim(),
+    // an unrecognized or missing value falls back quietly to the default rather than
+    // throwing — visualStyle is a creative choice, not required content.
+    visualStyle: STYLE_KEYS.includes(requestedStyle) ? requestedStyle : DEFAULT_STYLE,
   };
 
   // Guard against the exact bug that prompted this: a style note like "make it look

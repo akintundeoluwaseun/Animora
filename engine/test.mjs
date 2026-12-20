@@ -121,5 +121,42 @@ const html1x1 = renderToHtml(longPlan, { width: 1080, height: 1080 });
 // width alone) — vw is what caused text to roughly double in size on wide/short frames.
 check('scene text sizing uses vmin, not vw (correct across aspect ratios)', /font-size:[\d.]+vmin/.test(html1x1) && !/font-size:[\d.]+vw/.test(html1x1));
 
+// --- Case 7: the visual style system (spec section 2) actually changes the render, not
+// just a label — each style must produce a genuinely different timeline/markup, the same
+// style must always produce the same result, and an unknown/missing style must fall back
+// quietly rather than throwing. ---
+import { STYLE_KEYS, DEFAULT_STYLE } from './styles.js';
+
+const styleBrief = normalizeBrief({
+  business: { name: 'Zenith Bakery', category: 'retail' }, message: {},
+  style: { colorSeed: 'zenith-bakery' }, assets: [],
+});
+const stylePlan = direct(styleBrief);
+const htmlByStyle = Object.fromEntries(STYLE_KEYS.map((k) => [k, renderToHtml(stylePlan, { width: 1080, height: 1920, style: k })]));
+const distinctHtml = new Set(Object.values(htmlByStyle)).size;
+check('every visual style renders genuinely different output (not just a color swap)', distinctHtml === STYLE_KEYS.length);
+
+check('the same style renders identically every time', renderToHtml(stylePlan, { style: 'luxury' }) === renderToHtml(stylePlan, { style: 'luxury' }));
+
+check('missing visualStyle in the brief falls back to the default, not an error', (() => {
+  const brief = normalizeBrief({ business: { name: 'No Style Biz' }, message: {}, style: {}, assets: [] });
+  return brief.style.visualStyle === DEFAULT_STYLE;
+})());
+
+check('an unrecognized visualStyle value falls back to the default, not an error', (() => {
+  const brief = normalizeBrief({ business: { name: 'Bad Style Biz' }, message: {}, style: { visualStyle: 'cyberpunk-xyz' }, assets: [] });
+  return brief.style.visualStyle === DEFAULT_STYLE;
+})());
+
+check('luxury style never uses bouncy "back" easing (restraint reads as premium)', !/back\.out/.test(htmlByStyle.luxury));
+check('bold style uses pronounced overshoot easing', /back\.out\(2\.2\)|back\.out\(1\.6\)/.test(htmlByStyle.bold));
+check('minimalist style flattens backgrounds (no gradient-drift)', !/linear-gradient/.test(htmlByStyle.minimalist));
+// luxury's vignette overlay must NOT carry class="layer" — every .layer gets a one-time
+// GSAP xPercent:-50/yPercent:-50 transform for per-layer centering, and a full-bleed
+// inset:0 div that inherits it renders as an offset rectangular band instead of a
+// centered radial vignette (found by screenshotting the luxury style and seeing exactly
+// that artifact).
+check('luxury vignette overlay is excluded from the per-layer centering transform', /class="vignette-overlay"/.test(htmlByStyle.luxury) && !/class="layer"[^>]*radial-gradient/.test(htmlByStyle.luxury));
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

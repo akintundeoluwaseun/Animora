@@ -5,6 +5,9 @@
 // animate on its own clock (setTimeout/CSS transitions/CSS @keyframes), or it will be
 // out of sync with the frames being captured.
 
+import { resolveStyle } from './styles.js';
+import { resolveTransition } from './transitions.js';
+
 // vmin (% of whichever of width/height is smaller), not vw: a vw value tuned for a tall
 // 1080x1920 frame comes out roughly twice too large on a 1920x1080 landscape frame, since
 // vw tracks width alone. vmin keeps text proportionate across every aspect ratio.
@@ -14,7 +17,14 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function layerHtml(layer, i, sceneIdx) {
+// clamp a block-authored font-weight by the active style's weightBoost (e.g. luxury
+// trims weight down for an editorial feel; bold pushes it up) without ever leaving the
+// 400-900 range CSS actually supports.
+function styledWeight(weight, style) {
+  return Math.max(400, Math.min(900, Math.round((weight || 700) + (style.weightBoost || 0))));
+}
+
+function layerHtml(layer, i, sceneIdx, style) {
   const id = `l-${sceneIdx}-${i}`;
   // Centering is done by GSAP (xPercent/yPercent, set once below), not by a CSS
   // `transform`, because any GSAP tween on this element (x, y, scale...) replaces the
@@ -26,12 +36,17 @@ function layerHtml(layer, i, sceneIdx) {
     // plain text layer (no bg/border) renders exactly as before.
     const bg = layer.style.bg ? `background:${layer.style.bg};` : '';
     const border = layer.style.border ? `border:${layer.style.border};` : '';
-    const radius = layer.style.radius != null ? `border-radius:${layer.style.radius}px;` : '';
+    // the active style scales every block-authored corner radius by the same factor, so
+    // "shape language" (sharp vs. heavily rounded) is consistent across every block
+    // without each block having to know which style is active.
+    const radius = layer.style.radius != null ? `border-radius:${Math.round(layer.style.radius * style.radius)}px;` : '';
     const padding = layer.style.bg || layer.style.border ? 'padding:0.5em 1em;' : '';
-    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${layer.style.weight};color:${layer.style.color};text-align:${layer.style.align};${bg}${border}${radius}${padding}">${esc(layer.text)}</div>`;
+    const weight = styledWeight(layer.style.weight, style);
+    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};color:${layer.style.color};text-align:${layer.style.align};${bg}${border}${radius}${padding}">${esc(layer.text)}</div>`;
   }
   if (layer.type === 'image') {
-    const w = layer.size?.w || '70%', h = layer.size?.h || '40%', r = layer.radius || 0;
+    const w = layer.size?.w || '70%', h = layer.size?.h || '40%';
+    const r = Math.round((layer.radius || 0) * style.radius);
     const border = layer.border ? `border:${layer.border};` : '';
     return `<div id="${id}" class="layer" style="${posStyle}width:${w};height:${h};border-radius:${r}px;overflow:hidden;${border}">
       <img src="${esc(layer.src)}" style="width:100%;height:100%;object-fit:${layer.fit || 'cover'};display:block;" />
@@ -45,11 +60,39 @@ function layerHtml(layer, i, sceneIdx) {
   return '';
 }
 
+// A style's "background treatment" (spec section 2) overrides what a block authored:
+// minimalist flattens everything to a single solid; bold/commercial keep or promote a
+// slow gradient drift; luxury keeps the block's own background but adds a vignette
+// overlay (handled separately, see vignetteHtml below) rather than changing the base.
+function resolveBackground(bg, style, theme) {
+  if (style.background === 'flat') {
+    return bg.type === 'solid' ? bg : { type: 'solid', color: bg.from };
+  }
+  if (style.background === 'gradient' && bg.type === 'solid' && bg.color === theme.bg) {
+    // only promote a block's plain "default background" scene — a deliberate solid
+    // accent background (e.g. product-showcase-split's full-bleed accent color) is a
+    // real design choice and is left alone.
+    return { type: 'gradient-drift', from: theme.bg, to: theme.bg2 };
+  }
+  return bg;
+}
+
 function sceneBackgroundCss(bg) {
   if (bg.type === 'solid') return `background:${bg.color};`;
   // gradient-drift: a slow-panning diagonal gradient; the pan itself is driven by the
   // timeline below (backgroundPosition tween), not a CSS animation, so it stays in sync.
   return `background-image:linear-gradient(135deg, ${bg.from}, ${bg.to}); background-size:220% 220%; background-position:0% 50%;`;
+}
+
+// Luxury's signature "depth" treatment: a soft radial vignette sitting above the scene's
+// layers (last in DOM order = painted on top), darkening the edges without touching the
+// content underneath. Never animated — depth should feel built-in, not like an effect.
+function vignetteHtml(sceneId) {
+  // deliberately NOT class="layer" — every .layer gets a one-time GSAP
+  // xPercent:-50/yPercent:-50 transform for per-layer centering (see gsap.set below),
+  // which this full-bleed inset:0 div must never receive, or it renders as an offset
+  // rectangular band instead of a centered radial vignette.
+  return `<div class="vignette-overlay" style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%);"></div>`;
 }
 
 /** Animation "kind" -> a GSAP `.fromTo` call description. Kept as a tiny fixed table —
@@ -84,7 +127,16 @@ function sfxForKind(kind) {
 export function renderToHtml(plan, {
   gsapSrc = '/vendor/gsap/gsap.min.js', width = 1080, height = 1920,
   music = true, musicUrl = '/music/ambient-bed.wav',
+  style: styleKey,
 } = {}) {
+  const style = resolveStyle(styleKey);
+  const theme = plan.theme;
+  const transition = resolveTransition(style.sceneTransition);
+  const pace = style.paceMultiplier;
+  // the base scene-to-scene transition length also scales with pace, so a "faster" style
+  // (bold) gets snappier cuts, not just shorter holds.
+  const transDur = 0.3 * pace;
+
   const scenesCss = [];
   const scenesHtml = [];
   const timelineOps = [];
@@ -92,18 +144,28 @@ export function renderToHtml(plan, {
   let t = 0; // seconds, cumulative
 
   plan.scenes.forEach((scene, si) => {
-    const dur = scene.durationMs / 1000;
+    const dur = (scene.durationMs / 1000) * pace;
     const sceneId = `scene-${si}`;
-    scenesCss.push(`#${sceneId}{position:absolute;inset:0;opacity:${si === 0 ? 1 : 0};${sceneBackgroundCss(scene.background)}}`);
-    const layersHtml = scene.layers.map((layer, li) => layerHtml(layer, li, si)).join('\n');
-    scenesHtml.push(`<div id="${sceneId}" class="scene">${layersHtml}</div>`);
+    const bg = resolveBackground(scene.background, style, theme || {});
+    // wipe-x transitions keep every scene fully opaque (the clip-path reveal IS the
+    // transition) — every other transition starts non-first scenes invisible/offscreen
+    // and lets its own `enter` animation bring them in.
+    const initialOpacity = si === 0 || style.sceneTransition === 'wipe-x' ? 1 : 0;
+    scenesCss.push(`#${sceneId}{position:absolute;inset:0;opacity:${initialOpacity};${sceneBackgroundCss(bg)}}`);
+    const layersHtml = scene.layers.map((layer, li) => layerHtml(layer, li, si, style)).join('\n');
+    const vignette = style.background === 'vignette' ? vignetteHtml(sceneId) : '';
+    scenesHtml.push(`<div id="${sceneId}" class="scene">${layersHtml}\n${vignette}</div>`);
 
-    // scene-level crossfade (skip fading in scene 0, it's visible from the start)
-    if (si > 0) timelineOps.push(`tl.to('#${sceneId}', {autoAlpha:1, duration:0.3}, ${t.toFixed(3)});`);
-    const fadeOutAt = t + dur - 0.3;
-    timelineOps.push(`tl.to('#${sceneId}', {autoAlpha:0, duration:0.3}, ${fadeOutAt.toFixed(3)});`);
+    // scene-to-scene transition (skip entering scene 0, it's visible from the start)
+    if (si > 0) timelineOps.push(transition.enter(sceneId, t, transDur));
+    const prevExitAt = t - transDur; // overlap the previous scene's exit with this scene's enter
+    if (si > 0) {
+      const prevId = `scene-${si - 1}`;
+      const exitOp = transition.exit(prevId, prevExitAt, transDur);
+      if (exitOp) timelineOps.push(exitOp);
+    }
     // background drift over the scene's hold
-    if (scene.background.type === 'gradient-drift') {
+    if (bg.type === 'gradient-drift') {
       timelineOps.push(`tl.to('#${sceneId}', {backgroundPosition:'100% 50%', duration:${dur.toFixed(3)}, ease:'none'}, ${t.toFixed(3)});`);
     }
 
@@ -114,18 +176,22 @@ export function renderToHtml(plan, {
 
     scene.layers.forEach((layer, li) => {
       const id = `l-${si}-${li}`;
-      const inAt = t + layer.anim.in.atMs / 1000;
-      const inDur = layer.anim.in.durationMs / 1000;
+      const inAt = t + (layer.anim.in.atMs / 1000) * pace;
+      const inDur = (layer.anim.in.durationMs / 1000) * pace;
       const from = fromVars(layer.anim.in.kind);
       if (layer.anim.in.kind === 'slide-fade' && layer.anim.in.from === 'right') from.x = 140;
-      const ease = layer.anim.in.kind === 'pop' ? 'back.out(1.8)' : 'power2.out';
+      // "animation personality" (spec section 2/7): every style has its own default ease,
+      // plus a distinct one for "pop" entrances — luxury/minimalist deliberately reuse
+      // their plain ease for pop too, since bouncy overshoot reads as playful, not premium.
+      const ease = layer.anim.in.kind === 'pop' ? style.popEase : style.ease;
       // "to" always restates every animatable prop at its rest value — xPercent/yPercent
       // are deliberately absent here (and from every `from` above): they're owned by the
       // one-time gsap.set() below and must stay untouched by every later tween.
       timelineOps.push(`tl.fromTo('#${id}', ${JSON.stringify(from)}, {autoAlpha:1, y:0, x:0, scale:1, scaleX:1, duration:${inDur.toFixed(3)}, ease:'${ease}'}, ${inAt.toFixed(3)});`);
       if (layer.anim.out) {
-        const outAt = t + (layer.anim.hold?.untilMs ? layer.anim.hold.untilMs / 1000 : (dur - 0.3));
-        const outDur = layer.anim.out.durationMs / 1000;
+        const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+        const outAt = t + holdUntil;
+        const outDur = (layer.anim.out.durationMs / 1000) * pace;
         timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
       }
       const sfx = sfxForKind(layer.anim.in.kind);

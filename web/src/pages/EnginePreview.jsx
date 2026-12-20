@@ -8,6 +8,7 @@ import { direct } from '../../../engine/director.js';
 import { qaPlan } from '../../../engine/qa.js';
 import { renderToHtml } from '../../../engine/render.js';
 import { canExportVideo, exportVideo, saveBlob, VIDEO_SIZES } from '../lib/exportVideo.js';
+import { STYLES, STYLE_KEYS, DEFAULT_STYLE } from '../../../engine/styles.js';
 
 const ASPECTS = ['9:16', '1:1', '16:9', '4:5'];
 const MAX_ASSETS = 6;
@@ -41,6 +42,7 @@ export default function EnginePreview() {
   const [cta, setCta] = useState('');
   const [features, setFeatures] = useState(['']);
   const [vibe, setVibe] = useState('');
+  const [visualStyle, setVisualStyle] = useState(DEFAULT_STYLE);
   const [aspect, setAspect] = useState('9:16');
   const [assets, setAssets] = useState([]); // { id, dataUrl, caption }
   const [status, setStatus] = useState('idle'); // idle | building | recording | done | error
@@ -76,7 +78,7 @@ export default function EnginePreview() {
       const brief = normalizeBrief({
         business: { name: business, category },
         message: { headline, offer, cta, features: features.map((f) => f.trim()).filter(Boolean) },
-        style: { vibe, colorSeed: business },
+        style: { vibe, colorSeed: business, visualStyle },
         assets: assets.map((a) => ({ id: a.id, image: a.dataUrl, caption: a.caption })),
       });
       const plan = direct(brief);
@@ -91,7 +93,7 @@ export default function EnginePreview() {
         throw new Error("This browser can't make videos. Open this page in Chrome (Android or computer) or Edge.");
       }
       const [width, height] = VIDEO_SIZES[aspect] || VIDEO_SIZES['9:16'];
-      const html = renderToHtml(plan, { gsapSrc: '/vendor/gsap/gsap.min.js', width, height });
+      const html = renderToHtml(plan, { gsapSrc: '/vendor/gsap/gsap.min.js', width, height, style: plan.style });
       setStatus('recording');
       const blob = await exportVideo({ html, aspect, onProgress: (p) => setProgress(p) });
       blobRef.current = blob;
@@ -163,6 +165,13 @@ export default function EnginePreview() {
         </Field>
         <Field label="Style / vibe (a mood note — never shown as text in the video)">
           <input className={inputCls} value={vibe} onChange={(e) => setVibe(e.target.value)} placeholder="e.g. random video, make it look cool" />
+        </Field>
+        <Field label="Visual style (creative direction)">
+          <select className={inputCls} value={visualStyle} onChange={(e) => setVisualStyle(e.target.value)}>
+            {STYLE_KEYS.map((k) => (
+              <option key={k} value={k}>{STYLES[k].label}</option>
+            ))}
+          </select>
         </Field>
         <Field label="Aspect ratio">
           <div className="flex gap-2">
