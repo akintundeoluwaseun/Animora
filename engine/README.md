@@ -43,8 +43,9 @@ cool" printed as on-screen text). This rebuild narrows the AI's job on purpose.
 
 ## What's built so far
 
-End-to-end and wired into the site: three intro designs, three photo-showcase layouts, two
-outro designs (`engine/blocks/`), picked per-video and per-photo by `pick.js`, rendered by
+End-to-end and wired into the site: four intro designs, three photo-showcase layouts, one
+features layout, three outro designs — 11 blocks total (`engine/blocks/`), picked
+per-video and per-photo by `pick.js`, rendered by
 `render.js`, exported to a real downloadable MP4 at `/engine-preview` — no backend, no
 AI call, runs entirely in the browser. Visually verified (headless-browser screenshots):
 layout, text, and photo/caption pairing all correct across every design.

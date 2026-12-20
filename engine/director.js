@@ -37,8 +37,12 @@ export function direct(brief) {
   const seedBase = brief.style.colorSeed || brief.business.name;
   const scenes = [];
 
+  const tag = brief.business.category || 'Available now';
   const intro = seededPick(`${seedBase}:intro`, BY_CATEGORY.intro);
-  scenes.push(intro.build({ headline: copy.headline, tag: brief.business.category || 'Available now' }, theme));
+  // intro-offer-first needs to tell "a real offer was given" apart from "nothing was
+  // given, so copy.offer is just the honest fallback" — so it gets the RAW (possibly
+  // empty) message.offer, never the already-backfilled copy.offer.
+  scenes.push(intro.build({ headline: copy.headline, tag, offer: brief.message.offer }, theme));
 
   brief.assets.forEach((asset, i) => {
     const showcase = seededPick(`${seedBase}:showcase:${asset.id || i}`, BY_CATEGORY.showcase);
@@ -54,7 +58,7 @@ export function direct(brief) {
   }
 
   const outro = seededPick(`${seedBase}:outro`, BY_CATEGORY.outro);
-  scenes.push(outro.build({ offer: copy.offer, cta: copy.cta }, theme));
+  scenes.push(outro.build({ offer: copy.offer, cta: copy.cta, tag: brief.business.category || '' }, theme));
 
   return { theme, style, scenes };
 }

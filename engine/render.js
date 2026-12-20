@@ -184,10 +184,19 @@ export function renderToHtml(plan, {
       // plus a distinct one for "pop" entrances — luxury/minimalist deliberately reuse
       // their plain ease for pop too, since bouncy overshoot reads as playful, not premium.
       const ease = layer.anim.in.kind === 'pop' ? style.popEase : style.ease;
+      // optional static rotation (e.g. a corner "ribbon" badge) — set via GSAP's own
+      // `rotation` prop on both from/to, so it composes correctly with the one-time
+      // xPercent/yPercent centering below instead of being wiped out like a plain CSS
+      // transform would be (see the vignette bug this exact pattern caused and fixed).
+      if (layer.rotate) { from.rotation = layer.rotate; }
+      // rounded to avoid long floating-point tails once `pace` has been multiplied in
+      // (e.g. 0.42 * 1.18 === 0.49559999999999993) ending up in the generated script.
+      const toVars = { autoAlpha: 1, y: 0, x: 0, scale: 1, scaleX: 1, duration: Math.round(inDur * 1000) / 1000, ease };
+      if (layer.rotate) toVars.rotation = layer.rotate;
       // "to" always restates every animatable prop at its rest value — xPercent/yPercent
       // are deliberately absent here (and from every `from` above): they're owned by the
       // one-time gsap.set() below and must stay untouched by every later tween.
-      timelineOps.push(`tl.fromTo('#${id}', ${JSON.stringify(from)}, {autoAlpha:1, y:0, x:0, scale:1, scaleX:1, duration:${inDur.toFixed(3)}, ease:'${ease}'}, ${inAt.toFixed(3)});`);
+      timelineOps.push(`tl.fromTo('#${id}', ${JSON.stringify(from)}, ${JSON.stringify(toVars)}, ${inAt.toFixed(3)});`);
       if (layer.anim.out) {
         const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
         const outAt = t + holdUntil;

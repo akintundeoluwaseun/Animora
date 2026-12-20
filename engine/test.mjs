@@ -158,5 +158,39 @@ check('minimalist style flattens backgrounds (no gradient-drift)', !/linear-grad
 // that artifact).
 check('luxury vignette overlay is excluded from the per-layer centering transform', /class="vignette-overlay"/.test(htmlByStyle.luxury) && !/class="layer"[^>]*radial-gradient/.test(htmlByStyle.luxury));
 
+// --- Case 8: two new blocks (intro-offer-first, outro-ribbon) extend the library toward
+// the spec's 10-12 target. The one genuinely new behavior they introduce — a rotated
+// layer (outro-ribbon's corner badge) — gets its own direct check, since this is new
+// renderer plumbing (the `rotate` property), not just new copy in an existing layout. ---
+import introOfferFirst from './blocks/intro-offer-first.js';
+import outroRibbon from './blocks/outro-ribbon.js';
+import { THEMES } from './theme.js';
+
+const demoTheme = THEMES.cobalt;
+
+check('intro-offer-first leads with the real offer when one was given, not the business name', (() => {
+  const scene = introOfferFirst.build({ headline: 'Zenith Bakery', tag: 'retail', offer: '20% off this weekend' }, demoTheme);
+  return scene.layers[0].text === '20% off this weekend' && scene.layers[1].text === 'Zenith Bakery';
+})());
+check('intro-offer-first falls back to the headline (never invents an offer) when none was given', (() => {
+  const scene = introOfferFirst.build({ headline: 'Zenith Bakery', tag: 'retail', offer: '' }, demoTheme);
+  return scene.layers[0].text === 'Zenith Bakery' && scene.layers.every((l) => l.text !== 'undefined');
+})());
+
+check('outro-ribbon omits its badge layer entirely when no category tag is given (no empty container)', (() => {
+  const scene = outroRibbon.build({ offer: 'Quality you can trust', cta: 'Message us', tag: '' }, demoTheme);
+  return !scene.layers.some((l) => l.role === 'badge');
+})());
+check('outro-ribbon badge layer actually rotates via a GSAP-composable property, not a raw CSS transform', (() => {
+  const scene = outroRibbon.build({ offer: 'Quality you can trust', cta: 'Message us', tag: 'retail' }, demoTheme);
+  const badge = scene.layers.find((l) => l.role === 'badge');
+  if (!badge || badge.rotate !== -14) return false;
+  const html = renderToHtml({ theme: demoTheme, style: 'commercial', scenes: [scene] });
+  // the rotation must appear as a GSAP `rotation` tween value, and the badge element
+  // itself must still be class="layer" (so it still gets the shared xPercent/yPercent
+  // centering) — proving the two compose rather than one clobbering the other.
+  return /"rotation":-14/.test(html) && /class="layer text"/.test(html);
+})());
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
