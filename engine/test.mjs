@@ -212,5 +212,20 @@ check('word-stagger reveal still fully covers the real text (same words, none dr
   return words.every((w) => html.includes(`>${w}</span>`) || html.includes(`>${w}<`));
 })());
 
+// --- Case 10: crossfade/zoom-push transitions must actually overlap (incoming fading in
+// WHILE outgoing fades out), not run one after the other. Found by doing exactly what the
+// spec requires (section 14: "inspect rendered frames at... transition midpoints") — a
+// screenshot at the true midpoint of a crossfade showed the frame dip almost to pure
+// black, because the outgoing scene's exit was scheduled to finish fading out before the
+// incoming scene's enter even started. ---
+const transCheckScene0 = { blockId: 'x', durationMs: 1000, background: { type: 'solid', color: demoTheme.bg }, layers: [] };
+const transCheckScene1 = { blockId: 'y', durationMs: 1000, background: { type: 'solid', color: demoTheme.bg }, layers: [] };
+const transCheckHtml = renderToHtml({ theme: demoTheme, scenes: [transCheckScene0, transCheckScene1] }, { style: 'commercial' });
+check('crossfade enter and exit run over the exact same window (true overlap, no dip to black)', (() => {
+  const enterMatch = transCheckHtml.match(/tl\.to\('#scene-1', \{autoAlpha:1, duration:[\d.]+\}, ([\d.]+)\);/);
+  const exitMatch = transCheckHtml.match(/tl\.to\('#scene-0', \{autoAlpha:0, duration:[\d.]+\}, ([\d.]+)\);/);
+  return !!enterMatch && !!exitMatch && enterMatch[1] === exitMatch[1];
+})());
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

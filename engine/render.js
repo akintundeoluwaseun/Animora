@@ -187,12 +187,18 @@ export function renderToHtml(plan, {
     const vignette = style.background === 'vignette' ? vignetteHtml(sceneId) : '';
     scenesHtml.push(`<div id="${sceneId}" class="scene">${layersHtml}\n${vignette}</div>`);
 
-    // scene-to-scene transition (skip entering scene 0, it's visible from the start)
-    if (si > 0) timelineOps.push(transition.enter(sceneId, t, transDur));
-    const prevExitAt = t - transDur; // overlap the previous scene's exit with this scene's enter
+    // scene-to-scene transition (skip entering scene 0, it's visible from the start).
+    // enter and exit run over the exact SAME window [t, t+transDur] — not one after the
+    // other — so the outgoing scene is fading out WHILE the incoming one fades in. Found
+    // via the spec's own required check (inspecting an actual rendered frame at a
+    // transition midpoint, not just the scene holds): running them sequentially instead
+    // made every crossfade visibly dip almost to pure black at the midpoint, which is
+    // exactly the defect the spec calls out by name ("do not simply animate every scene
+    // out, display an empty background, and animate the next scene in").
     if (si > 0) {
+      timelineOps.push(transition.enter(sceneId, t, transDur));
       const prevId = `scene-${si - 1}`;
-      const exitOp = transition.exit(prevId, prevExitAt, transDur);
+      const exitOp = transition.exit(prevId, t, transDur);
       if (exitOp) timelineOps.push(exitOp);
     }
     // background drift over the scene's hold

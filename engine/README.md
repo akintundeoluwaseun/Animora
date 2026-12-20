@@ -25,7 +25,10 @@ cool" printed as on-screen text). This rebuild narrows the AI's job on purpose.
   independently, so any of the 4 color palettes works with any of the 4 styles.
 - **`transitions.js`** — the scene-to-scene transition engine. Fixed, pre-built behaviors
   (crossfade, directional wipe, zoom-push) — same reasoning as the block library: the AI
-  picks one via a style, it never improvises a transition at render time.
+  picks one via a style, it never improvises a transition at render time. Enter and exit
+  always run over the exact same time window (a real, found-and-fixed bug: scheduling
+  exit to finish just before enter starts made every crossfade dip almost to pure black at
+  its midpoint — exactly the defect the spec warns against by name).
 - **`qa.js`** — runs on every assembled plan before it's rendered: checks every slot is
   filled, text isn't too long for its box, and every photo still carries its own (not
   someone else's) caption. Fails → regenerate, never ship a broken video.
