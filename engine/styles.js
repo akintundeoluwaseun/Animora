@@ -93,6 +93,54 @@ export const STYLES = Object.freeze({
     introPop: true,
     kineticHeadline: false,
   },
+  cinematic: {
+    key: 'cinematic',
+    label: 'Cinematic',
+    ease: 'power2.inOut',
+    popEase: 'power2.out', // restraint again — cinematic drama comes from pacing/vignette/
+                            // grain, not bounce
+    tracking: '0.02em',
+    weightBoost: -50,
+    radius: 0.2, // near-sharp, but not as severe as luxury's full 0.4 — widescreen-drama
+                 // corners read slightly softer than jewelry-ad corners
+    background: 'vignette',
+    sceneTransition: 'crossfade', // the classic "cinematic dissolve" the spec names by name
+    paceMultiplier: 1.3, // the slowest-paced style on purpose — holds breathe, no rush
+    introPop: false,
+    kineticHeadline: false,
+    glass: false,          // cinematic reads through contrast and grain, not frosted glass
+    metallicText: false,   // stark, desaturated text — a gradient sheen would read as
+                            // "jewelry ad", not "film"
+    lightSweep: false,     // a sweeping highlight fights a moody, underlit frame
+    kenBurns: true,        // the one move every film trailer makes on a still product shot
+    filmGrain: true,       // doing real work here, not just decoration: a visible 35mm-ish
+                            // grain is cinematic's whole visual signature
+    charReveal: false,
+  },
+  editorial: {
+    key: 'editorial',
+    label: 'Editorial fashion',
+    ease: 'power1.out',
+    popEase: 'power1.out',
+    tracking: '0.12em', // the widest tracking of any style — the spec names "editorial
+                         // fashion" and the single most recognizable cue of fashion-
+                         // magazine typography is very wide letter-spacing on short words
+    weightBoost: -150,   // the lightest weight of any style — thin, confident, not loud
+    radius: 0,           // flat corners — sharp, like a printed page, not a rounded app UI
+    background: 'flat',  // a flat, confident color block, not a gradient or a vignette —
+                          // editorial design trusts negative space, it doesn't fill it
+    sceneTransition: 'wipe-x', // a crisp page-turn-like cut
+    paceMultiplier: 0.95,
+    introPop: false,
+    kineticHeadline: false,
+    glass: false,
+    metallicText: false,
+    lightSweep: false,
+    kenBurns: false,     // editorial photography holds still — the shot itself is the
+                          // statement, not a camera move
+    filmGrain: false,
+    charReveal: false,
+  },
 });
 
 const ORDER = Object.keys(STYLES);

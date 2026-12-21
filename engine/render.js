@@ -337,8 +337,23 @@ export function renderToHtml(plan, {
         // SplitText needs the element to already be in the real DOM to measure it.
         usesSplitText = true;
         const staggerS = 0.018 * pace;
+        // Root cause of the garbled first attempt: metallic text (background-clip:text on
+        // the PARENT div, see layerHtml) clips the parent's own background against its own
+        // text content. SplitText replaces that text content with child <span>s, so the
+        // parent has nothing left to clip, and the spans inherit `color:transparent` with
+        // no gradient of their own — net result, corrupted/invisible glyphs. The fix:
+        // whenever this layer also gets the metallic treatment, re-apply the exact same
+        // gradient-clip styling directly to each char span once SplitText creates them,
+        // instead of leaving it only on the now-text-less parent.
+        const useMetallicHere = style.metallicText && !layer.style.bg && (layer.role === 'headline' || layer.role === 'hook');
+        const metallicCharCss = useMetallicHere
+          ? `c.style.background='linear-gradient(135deg, #fff 0%, ${layer.style.color} 55%, #fff 100%)';` +
+            `c.style.webkitBackgroundClip='text';c.style.backgroundClip='text';` +
+            `c.style.color='transparent';c.style.webkitTextFillColor='transparent';`
+          : '';
+        const charStyleFix = metallicCharCss ? `sp.chars.forEach(function(c){${metallicCharCss}});` : '';
         timelineOps.push(
-          `(function(){var sp=SplitText.create('#${id}',{type:'chars'});` +
+          `(function(){var sp=SplitText.create('#${id}',{type:'chars'});${charStyleFix}` +
           `gsap.set(sp.chars,{autoAlpha:0,y:10,filter:'blur(6px)'});` +
           `tl.to(sp.chars,{autoAlpha:1,y:0,filter:'blur(0px)',duration:${(inDur * 0.6).toFixed(3)},` +
           `stagger:${staggerS.toFixed(4)},ease:'${style.ease}'},${inAt.toFixed(3)});})();`
