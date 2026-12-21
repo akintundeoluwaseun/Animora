@@ -45,6 +45,10 @@ export const STYLES = Object.freeze({
     // already verified correct) until root-caused; see render.js's char-reveal branch,
     // which stays in place, just unreachable while this flag is false.
     charReveal: false,
+    // ambient background decoration (see decor.js) — moody, slow-drifting accent dots.
+    // Sparse on purpose: luxury already carries glass/metallic/lightSweep/grain, so decor
+    // here should be felt, not competed with.
+    decor: 'orbit-dots',
   },
   minimalist: {
     key: 'minimalist',
@@ -59,6 +63,9 @@ export const STYLES = Object.freeze({
     paceMultiplier: 1.0,
     introPop: false,
     kineticHeadline: false,
+    decor: 'floating-grid', // a sparse, quiet scatter — minimalist still means minimal
+    // no kenBurns here, deliberately: minimalist's whole point is restraint, and photos
+    // get the same small idle bob as every other layer instead of a camera move.
   },
   bold: {
     key: 'bold',
@@ -78,6 +85,19 @@ export const STYLES = Object.freeze({
     // "Do not animate every word independently unless the selected style specifically
     // requires kinetic typography."
     kineticHeadline: true,
+    decor: 'glow-blob', // big, bold, blurred color glows — the bokeh-style backgrounds in
+                         // the reference motion-graphics ads; upgraded from drift-lines,
+                         // which read as too faint/thin for how loud this style wants to be
+    kenBurns: true, // continuous push-in on product shots reads as energy, not just luxury
+    // Found by watching the reference motion-graphics ads supplied this session: a flat
+    // solid CTA button and a plain text headline both read noticeably flatter than what
+    // those references do. glossyCta gives buttons a real lit-from-above gradient instead
+    // of flat color; glowHalo puts a soft colored glow behind the headline/cta. Bold is
+    // exactly the style where that extra vividness is wanted, not restraint.
+    glossyCta: true,
+    glowHalo: true,
+    wordEmphasis: true, // last word of the word-stagger headline lands in the accent color
+                         // — the kinetic-typography color-pop seen across the reference ads
   },
   commercial: {
     key: 'commercial',
@@ -92,6 +112,13 @@ export const STYLES = Object.freeze({
     paceMultiplier: 1.0,
     introPop: true,
     kineticHeadline: false,
+    decor: 'drift-lines', // brisk retail energy, same reasoning as bold
+    kenBurns: true, // same reasoning as bold — a static product shot in a "clean commercial"
+                     // ad still benefits from a slow, continuous push-in
+    glossyCta: true, // a "clean commercial" CTA button should look like a real, tappable
+                      // button — glossy, not flat
+    glowHalo: false, // kept restrained here — glow is for the louder styles (bold/playful/
+                      // tech); commercial stays "clean"
   },
   cinematic: {
     key: 'cinematic',
@@ -104,7 +131,10 @@ export const STYLES = Object.freeze({
     radius: 0.2, // near-sharp, but not as severe as luxury's full 0.4 — widescreen-drama
                  // corners read slightly softer than jewelry-ad corners
     background: 'vignette',
-    sceneTransition: 'crossfade', // the classic "cinematic dissolve" the spec names by name
+    sceneTransition: 'blur-dissolve', // a real film dissolve (blur resolving into focus
+                                       // while it fades), not just a plain opacity
+                                       // crossfade — the spec names "dissolve" by name,
+                                       // and this is the version that actually looks like one
     paceMultiplier: 1.3, // the slowest-paced style on purpose — holds breathe, no rush
     introPop: false,
     kineticHeadline: false,
@@ -116,6 +146,7 @@ export const STYLES = Object.freeze({
     filmGrain: true,       // doing real work here, not just decoration: a visible 35mm-ish
                             // grain is cinematic's whole visual signature
     charReveal: false,
+    decor: 'orbit-dots', // same moody ambient drift as luxury, quieter theme palette
   },
   editorial: {
     key: 'editorial',
@@ -129,7 +160,9 @@ export const STYLES = Object.freeze({
     radius: 0,           // flat corners — sharp, like a printed page, not a rounded app UI
     background: 'flat',  // a flat, confident color block, not a gradient or a vignette —
                           // editorial design trusts negative space, it doesn't fill it
-    sceneTransition: 'wipe-x', // a crisp page-turn-like cut
+    sceneTransition: 'diagonal-wipe', // a sharper, more fashion-magazine-like cut than a
+                                       // plain horizontal wipe — the angle itself reads as
+                                       // more editorial/designed, not just "a transition"
     paceMultiplier: 0.95,
     introPop: false,
     kineticHeadline: false,
@@ -140,6 +173,70 @@ export const STYLES = Object.freeze({
                           // statement, not a camera move
     filmGrain: false,
     charReveal: false,
+    // no `decor` key at all, deliberately: this style's entire identity is trusting
+    // negative space (see the `background:'flat'` comment above) — scattering ambient
+    // decoration behind that would undercut the one thing editorial is going for.
+  },
+  playful: {
+    key: 'playful',
+    label: 'Playful & colourful',
+    ease: 'back.out(2.4)', // a real bounce-overshoot, bigger than bold's — the spec names
+                            // "playful/colourful" as its own style, not just a louder bold
+    popEase: 'back.out(2.8)',
+    tracking: '0em',
+    weightBoost: 100,
+    radius: 2.2, // the roundest corners of any style — bubbly, app-icon-like
+    background: 'gradient',
+    sceneTransition: 'zoom-push', // a bouncy push suits the energy; bold shares it too —
+                                   // the two styles differ in ease/pace/decor, not the cut
+    paceMultiplier: 0.88,
+    introPop: true,
+    kineticHeadline: true, // word-by-word landing reads as fun/energetic, same as bold
+    decor: 'confetti', // small rotating colored squares — the one decor kind that's
+                        // explicitly playful rather than ambient/moody
+    glass: false,
+    metallicText: false,
+    lightSweep: false,
+    kenBurns: false, // the bounce and confetti already carry the energy; a camera move on
+                      // top would be one motion cue too many
+    filmGrain: false,
+    charReveal: false,
+    glossyCta: true, // a bubbly playful button should look poppy/glossy, not flat
+    glowHalo: true,  // a soft colorful glow is exactly the "fun" look this style wants
+    wordEmphasis: true, // same color-pop reasoning as bold
+  },
+  tech: {
+    key: 'tech',
+    label: 'Futuristic technology',
+    ease: 'power4.out', // the snappiest, most precise ease of any style — reads as
+                         // digital/mechanical rather than organic
+    popEase: 'power4.out',
+    tracking: '0.06em', // a technical, slightly spaced-out label feel (think HUD readouts)
+    weightBoost: 50,
+    radius: 0, // sharp — a rounded corner reads as "soft app", not "device/interface"
+    background: 'gradient', // a screen-glow gradient rather than a flat panel
+    sceneTransition: 'crossfade', // the one transition every other shipped style had
+                                   // moved off of — paired with the fastest pace below,
+                                   // a plain crossfade reads as a quick digital cut, not
+                                   // a slow cinematic dissolve
+    paceMultiplier: 0.78, // the fastest pace of any style — nothing lingers
+    introPop: true,
+    kineticHeadline: false,
+    decor: 'glow-blob', // soft neon-glow color blobs read as a HUD/screen glow backdrop —
+                         // stronger and more "futuristic interface" than the thin drift-
+                         // lines streaks this used before
+    glass: true,       // frosted panels read as HUD/interface glass, exactly the association
+                        // this style wants
+    metallicText: false, // flat, sharp text — a soft gradient fill would read as jewelry,
+                          // not a device
+    lightSweep: true,  // a sweeping highlight reads as a glossy screen/holographic surface
+    kenBurns: true,    // a continuous slow push on a product shot is the standard tech-ad move
+    filmGrain: false,  // film grain fights a clean digital look
+    charReveal: false,
+    glossyCta: true,   // a glossy button reads as a real interface element, reinforcing
+                        // the HUD/glass association
+    glowHalo: true,    // a neon-ish glow around the headline/cta is a strong, recognizable
+                        // "tech/futuristic" cue
   },
 });
 

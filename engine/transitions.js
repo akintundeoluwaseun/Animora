@@ -67,13 +67,52 @@ function irisCircle() {
   };
 }
 
+function diagonalWipe() {
+  return {
+    // a hard-edged diagonal sweep via clip-path polygon — distinct from wipe-x's straight
+    // vertical edge: the diagonal reads as more dynamic/modern (the cut itself has
+    // direction and angle, not just a left-to-right reveal). Opaque throughout, same
+    // reasoning as wipe-x/iris-circle: the incoming polygon fully covers the scene behind
+    // it by the end of the sweep, so the outgoing scene needs no exit animation.
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {clipPath:'polygon(-30% 100%, 0% 100%, 30% -30%, 0% -30%)'}, ` +
+      `{clipPath:'polygon(0% 100%, 130% 100%, 160% -30%, 30% -30%)', duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+    exit: () => '',
+  };
+}
+
+function blurDissolve() {
+  return {
+    // a softer, more "cinematic film dissolve" than a plain crossfade: the incoming scene
+    // resolves from a soft blur into focus WHILE fading in, rather than just fading in at
+    // a constant sharpness — the extra blur->sharp axis is what makes this read as a
+    // distinct transition, not a recolored crossfade. `filter` composes fine alongside the
+    // autoAlpha/opacity fade since they're different CSS properties, no conflict with the
+    // one-time xPercent/yPercent centering set elsewhere (filter isn't a transform).
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {autoAlpha:0, filter:'blur(18px)'}, {autoAlpha:1, filter:'blur(0px)', duration:${dur.toFixed(3)}, ease:'power1.out'}, ${at.toFixed(3)});`,
+    exit: (id, at, dur) =>
+      `tl.to('#${id}', {autoAlpha:0, filter:'blur(14px)', duration:${dur.toFixed(3)}, ease:'power1.in'}, ${at.toFixed(3)});`,
+  };
+}
+
 const TRANSITIONS = Object.freeze({
   crossfade: crossfade(),
   'wipe-x': wipeX(),
   'zoom-push': zoomPush(),
   'slide-push': slidePush(),
   'iris-circle': irisCircle(),
+  'diagonal-wipe': diagonalWipe(),
+  'blur-dissolve': blurDissolve(),
 });
+
+// Transitions where the incoming scene is opaque for its WHOLE reveal (a clip-path sweep
+// or a translated slide) rather than fading in via autoAlpha — render.js needs this list
+// too (to decide whether a scene should start at opacity 0, and whether a layer's own
+// entrance may safely keep its own autoAlpha component instead of deferring to the scene
+// transition), so it's exported here as the one place that actually knows which
+// transitions work which way, instead of being hand-duplicated in render.js.
+export const OPAQUE_THROUGHOUT_TRANSITIONS = ['wipe-x', 'iris-circle', 'slide-push', 'diagonal-wipe'];
 
 export function resolveTransition(kind) {
   return TRANSITIONS[kind] || TRANSITIONS.crossfade;

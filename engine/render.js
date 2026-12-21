@@ -6,7 +6,8 @@
 // out of sync with the frames being captured.
 
 import { resolveStyle } from './styles.js';
-import { resolveTransition } from './transitions.js';
+import { resolveTransition, OPAQUE_THROUGHOUT_TRANSITIONS } from './transitions.js';
+import { decorHtml } from './decor.js';
 
 // vmin (% of whichever of width/height is smaller), not vw: a vw value tuned for a tall
 // 1080x1920 frame comes out roughly twice too large on a 1920x1080 landscape frame, since
@@ -49,7 +50,24 @@ function styledWeight(weight, style) {
   return Math.max(400, Math.min(900, Math.round((weight || 700) + (style.weightBoost || 0))));
 }
 
-function layerHtml(layer, i, sceneIdx, style) {
+// Lightens (positive percent) or darkens (negative) a '#rrggbb' hex color. Used for the
+// glossy-button gradient and glow treatments below — these need a lighter/darker variant
+// of whatever accent color the plan's theme already picked, never a hardcoded color of
+// their own (same "never invent a color outside theme.js" discipline as decor.js).
+function shadeColor(hex, percent) {
+  const h = String(hex).replace('#', '');
+  if (h.length !== 6) return hex;
+  const num = parseInt(h, 16);
+  let r = (num >> 16) + Math.round(255 * (percent / 100));
+  let g = ((num >> 8) & 0x00ff) + Math.round(255 * (percent / 100));
+  let b = (num & 0x0000ff) + Math.round(255 * (percent / 100));
+  r = Math.max(0, Math.min(255, r));
+  g = Math.max(0, Math.min(255, g));
+  b = Math.max(0, Math.min(255, b));
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+function layerHtml(layer, i, sceneIdx, style, theme) {
   const id = `l-${sceneIdx}-${i}`;
   // Centering is done by GSAP (xPercent/yPercent, set once below), not by a CSS
   // `transform`, because any GSAP tween on this element (x, y, scale...) replaces the
@@ -63,9 +81,41 @@ function layerHtml(layer, i, sceneIdx, style) {
     // except a cta pill, which stays a bold, legible, unambiguously-tappable-looking solid
     // color on purpose (a frosted "buy now" button reads as hesitant, not premium).
     const useGlass = style.glass && layer.style.bg && layer.role !== 'cta';
-    const bg = useGlass
-      ? 'background:rgba(255,255,255,0.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.25), 0 8px 30px rgba(0,0,0,0.25);'
-      : layer.style.bg ? `background:${layer.style.bg};` : '';
+    // Glossy CTA (found by watching the reference motion-graphics ads supplied this
+    // session): a flat solid button color reads noticeably flatter than the glossy,
+    // lit-from-above gradient fills real ad/app buttons use. A light-to-base vertical
+    // gradient plus a soft inner top highlight simulates a glossy, slightly-3D surface
+    // without an actual 3D renderer — it's just a `background`/`box-shadow` value, nothing
+    // GSAP ever touches directly, so it composes with every existing transform/animation.
+    const useGlossyCta = style.glossyCta && layer.role === 'cta' && layer.style.bg;
+    // Glow halo: a soft, colored, blurred halo behind a headline/hook/cta — another
+    // pattern several reference ads leaned on heavily. A box-shadow (not a filter:blur on
+    // the element, which would blur the TEXT too) keeps text crisp while the glow sits
+    // behind it. box-shadow accepts a comma-separated list, so this composes with the
+    // glossy-CTA shadow below instead of fighting it.
+    const wantsGlow = style.glowHalo && (layer.role === 'headline' || layer.role === 'hook' || layer.role === 'cta');
+    const glowColor = theme?.accent || '#9aa0ff';
+    const glowShadow = wantsGlow ? `0 0 ${layer.role === 'cta' ? '28px' : '46px'} ${glowColor}55` : '';
+
+    let bg = '';
+    if (useGlossyCta) {
+      const shadows = [
+        'inset 0 1px 0 rgba(255,255,255,0.45)',
+        'inset 0 -2px 4px rgba(0,0,0,0.18)',
+        `0 6px 18px ${layer.style.bg}66`,
+        glowShadow,
+      ].filter(Boolean).join(', ');
+      bg = `background:linear-gradient(180deg, ${shadeColor(layer.style.bg, 22)} 0%, ${layer.style.bg} 55%, ${shadeColor(layer.style.bg, -12)} 100%);box-shadow:${shadows};`;
+    } else if (useGlass) {
+      const shadows = ['inset 0 1px 0 rgba(255,255,255,0.25)', '0 8px 30px rgba(0,0,0,0.25)', glowShadow].filter(Boolean).join(', ');
+      bg = `background:rgba(255,255,255,0.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:${shadows};`;
+    } else if (layer.style.bg) {
+      bg = `background:${layer.style.bg};${glowShadow ? `box-shadow:${glowShadow};` : ''}`;
+    } else if (glowShadow) {
+      // a glow with no background of its own (e.g. a plain headline, no chip) — still
+      // valid: the halo then sits directly behind the bare text.
+      bg = `box-shadow:${glowShadow};`;
+    }
     const border = useGlass ? 'border:1px solid rgba(255,255,255,0.18);' : layer.style.border ? `border:${layer.style.border};` : '';
     // the active style scales every block-authored corner radius by the same factor, so
     // "shape language" (sharp vs. heavily rounded) is consistent across every block
@@ -89,8 +139,19 @@ function layerHtml(layer, i, sceneIdx, style) {
     // count-up (spec section 4: counters): starts rendered at its "0" frame — the real
     // tween (built in the per-layer animation loop below) takes it from there up to the
     // real value. Never starts showing the final number before the count has actually run.
+    // Word-level color emphasis (found in the reference kinetic-typography ads: one word
+    // — usually the last, often the product/benefit word — lands in the accent color
+    // while the rest of the headline stays the base text color). Gated by a style flag so
+    // it only applies where the brief wants that louder, punchier feel; purely a static
+    // color on the span (not an animated property), so it costs nothing in the timeline
+    // and can't fight the word's own GSAP entrance tween.
+    const emphasizeWords = style.wordEmphasis && layer.role === 'headline';
     const body = layer.anim?.in?.kind === 'word-stagger'
-      ? splitWords(layer.text).map((w, wi) => `<span id="${id}-w${wi}" class="word" style="display:inline-block;">${esc(w)}</span>`).join(' ')
+      ? splitWords(layer.text).map((w, wi, arr) => {
+          const emphasize = emphasizeWords && wi === arr.length - 1;
+          const wordStyle = emphasize ? `display:inline-block;color:${theme?.accent || layer.style.color};` : 'display:inline-block;';
+          return `<span id="${id}-w${wi}" class="word" style="${wordStyle}">${esc(w)}</span>`;
+        }).join(' ')
       : layer.anim?.in?.kind === 'count-up' && layer.countUp
       ? esc(`${layer.countUp.prefix}0${layer.countUp.suffix}`)
       : esc(layer.text);
@@ -211,12 +272,16 @@ function grainHtml() {
 function idleMotionOp(id, startAt, endAt, variant) {
   const span = Math.max(0, endAt - startAt);
   if (span < 0.9) return null; // too short to read as intentional motion rather than a twitch
-  const half = variant === 'shape' ? 0.9 : 1.3; // one-way (there OR back) duration, seconds
+  // 'cta' is deliberately its own variant, not a reuse of 'shape': a call-to-action button
+  // is the one element in the whole frame someone is meant to act on, so it gets a faster,
+  // slightly bigger breathing pulse — the same "this is tappable" cue real app/ad buttons
+  // use — rather than the slower, barely-there drift everything else gets.
+  const half = variant === 'cta' ? 0.55 : variant === 'shape' ? 0.9 : 1.3; // one-way duration, seconds
   const cycles = Math.max(1, Math.floor(span / (half * 2)));
   const repeat = cycles - 1; // GSAP: total plays across the tween's life = repeat + 1
-  const prop = variant === 'shape' ? 'scale' : 'y';
-  const toVal = variant === 'shape' ? 1.05 : -6;
-  const fromObj = { [prop]: variant === 'shape' ? 1 : 0 };
+  const prop = variant === 'text' ? 'y' : 'scale';
+  const toVal = variant === 'cta' ? 1.055 : variant === 'shape' ? 1.05 : -6;
+  const fromObj = { [prop]: variant === 'text' ? 0 : 1 };
   const toObj = { [prop]: toVal, duration: half, ease: 'sine.inOut', yoyo: true, repeat };
   return `tl.fromTo('#${id}', ${JSON.stringify(fromObj)}, ${JSON.stringify(toObj)}, ${startAt.toFixed(3)});`;
 }
@@ -292,13 +357,12 @@ export function renderToHtml(plan, {
     // or a translated position) keep the scene fully opaque throughout and hide it some
     // other way instead — only autoAlpha-based transitions (crossfade, zoom-push) need
     // the scene to actually start invisible.
-    const OPAQUE_THROUGHOUT = ['wipe-x', 'iris-circle', 'slide-push'];
-    const initialOpacity = si === 0 || OPAQUE_THROUGHOUT.includes(style.sceneTransition) ? 1 : 0;
+    const initialOpacity = si === 0 || OPAQUE_THROUGHOUT_TRANSITIONS.includes(style.sceneTransition) ? 1 : 0;
     scenesCss.push(`#${sceneId}{position:absolute;inset:0;opacity:${initialOpacity};${sceneBackgroundCss(bg)}}`);
     // computed once per scene, then used by BOTH the HTML (word spans or not) and the
     // animation loop below — they must never disagree about which layers are kinetic.
     const effectiveLayers = scene.layers.map((layer) => applyKineticHeadline(layer, style));
-    const layersHtml = effectiveLayers.map((layer, li) => layerHtml(layer, li, si, style)).join('\n');
+    const layersHtml = effectiveLayers.map((layer, li) => layerHtml(layer, li, si, style, theme)).join('\n');
     const vignette = style.background === 'vignette' ? vignetteHtml(sceneId) : '';
     // light sweep (luxury): a soft diagonal highlight painted above the scene's own layers,
     // same non-'layer' reasoning as the vignette overlay — it must never receive the
@@ -312,7 +376,15 @@ export function renderToHtml(plan, {
         `background-size:300% 300%;background-position:160% -60%;"></div>`
       : '';
     const grain = style.filmGrain ? grainHtml() : '';
-    scenesHtml.push(`<div id="${sceneId}" class="scene">${layersHtml}\n${vignette}${lightSweep}${grain}</div>`);
+    // Background decoration (see decor.js): small, slow-moving accent shapes that belong
+    // to the scene as a whole, independent of any one layer's own choreography. Built
+    // BEFORE layersHtml is placed in the markup (so it paints behind the real content,
+    // not on top of it) and its ops are appended to the SAME shared timelineOps array the
+    // rest of this function uses — same reasoning as every other scene-level animation
+    // here (background drift, light sweep): one timeline, frame-seekable, no exceptions.
+    const decor = decorHtml(sceneId, style, theme || {}, t, dur);
+    timelineOps.push(...decor.ops);
+    scenesHtml.push(`<div id="${sceneId}" class="scene">${decor.html}\n${layersHtml}\n${vignette}${lightSweep}${grain}</div>`);
 
     // scene-to-scene transition (skip entering scene 0, it's visible from the start).
     // enter and exit run over the exact SAME window [t, t+transDur] — not one after the
@@ -460,7 +532,7 @@ export function renderToHtml(plan, {
       // rather than copied into every block file. Transform (scale/position) still
       // animates; only the redundant opacity ramp is dropped, leaving the scene's own
       // transition as the sole fade.
-      if (si > 0 && !OPAQUE_THROUGHOUT.includes(style.sceneTransition) && inAt < t + transDur) {
+      if (si > 0 && !OPAQUE_THROUGHOUT_TRANSITIONS.includes(style.sceneTransition) && inAt < t + transDur) {
         delete from.autoAlpha;
       }
       if (layer.anim.in.kind === 'slide-fade' && layer.anim.in.from === 'right') from.x = 140;
@@ -501,7 +573,7 @@ export function renderToHtml(plan, {
         // This is the direct fix for "it's a text slideshow, not motion graphics": entrance
         // + frozen hold + exit is exactly a slideshow; something moving throughout the
         // hold is what reads as motion design instead.
-        const variant = layer.type === 'shape' ? 'shape' : 'text';
+        const variant = layer.role === 'cta' ? 'cta' : layer.type === 'shape' ? 'shape' : 'text';
         const idleOp = idleMotionOp(id, inAt + inDur, outAt, variant);
         if (idleOp) timelineOps.push(idleOp);
       }

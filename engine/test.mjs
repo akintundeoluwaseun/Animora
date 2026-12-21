@@ -125,7 +125,7 @@ check('scene text sizing uses vmin, not vw (correct across aspect ratios)', /fon
 // just a label — each style must produce a genuinely different timeline/markup, the same
 // style must always produce the same result, and an unknown/missing style must fall back
 // quietly rather than throwing. ---
-import { STYLE_KEYS, DEFAULT_STYLE } from './styles.js';
+import { STYLE_KEYS, DEFAULT_STYLE, resolveStyle } from './styles.js';
 
 const styleBrief = normalizeBrief({
   business: { name: 'Zenith Bakery', category: 'retail' }, message: {},
@@ -198,7 +198,12 @@ check('outro-ribbon badge layer actually rotates via a GSAP-composable property,
 // restriction ("do not animate every word independently unless the selected style
 // specifically requires kinetic typography"). ---
 check('bold style splits the headline into per-word spans', /class="word"/.test(htmlByStyle.bold));
-check('every other style keeps the headline as one plain block (no word-stagger)', STYLE_KEYS.filter((k) => k !== 'bold').every((k) => !/class="word"/.test(htmlByStyle[k])));
+// kineticHeadline (word-stagger) is now a deliberate choice for more than one style
+// (bold, and playful for the same "fun/energetic" reasoning) — checked generically
+// against each style's own config instead of a hardcoded single exception, so this
+// doesn't need hand-editing every time a style's kineticHeadline flag changes.
+check('word-stagger appears only for styles that actually opt into kineticHeadline',
+  STYLE_KEYS.every((k) => resolveStyle(k).kineticHeadline === /class="word"/.test(htmlByStyle[k])));
 check('bold style does NOT split non-headline text (e.g. the outro offer) into words', (() => {
   const outroScene = outroRibbon.build({ offer: 'Quality you can trust', cta: 'Message us', tag: '' }, demoTheme);
   const html = renderToHtml({ theme: demoTheme, scenes: [outroScene] }, { style: 'bold' });
@@ -304,6 +309,69 @@ for (const key of STYLE_KEYS) {
   // seek/record-to-duration logic. Idle motion must always use a bounded repeat count.
   check(`${key} style's idle motion never uses an infinite GSAP repeat (repeat:-1)`, !/repeat":-1/.test(html) && !/repeat:-1/.test(html));
 }
+
+// --- Case 15: background decoration (decor.js) — a scene's backdrop should keep moving
+// independently of its content, not just sit as a flat/gradient/vignette behind
+// text that itself only bobs. ---
+for (const key of STYLE_KEYS) {
+  const style = resolveStyle(key);
+  const html = renderToHtml(stylePlan, { width: 1080, height: 1920, style: key });
+  if (style.decor) {
+    check(`${key} style (decor:${style.decor}) renders its decoration elements`, /class="decor"/.test(html));
+    check(`${key} style's decoration never uses an infinite GSAP repeat`, !/repeat:-1\b/.test(html));
+  } else {
+    check(`${key} style deliberately has no decor key and renders none`, !/class="decor"/.test(html));
+  }
+}
+// determinism must hold for decor too (it's seeded, not Math.random) — re-check on a
+// style that actually has decor, not just the pre-existing luxury-only check above.
+check('decor layout is deterministic for the same plan+style (seeded, not random)',
+  renderToHtml(stylePlan, { style: 'bold' }) === renderToHtml(stylePlan, { style: 'bold' }));
+
+// --- Case 16: the two new transitions (diagonal-wipe, blur-dissolve) are real, distinct
+// implementations — not just aliases of the transitions they're modeled on. ---
+import { TRANSITION_KEYS } from './transitions.js';
+check('transition registry now includes diagonal-wipe and blur-dissolve', TRANSITION_KEYS.includes('diagonal-wipe') && TRANSITION_KEYS.includes('blur-dissolve'));
+const diagWipeHtml = renderToHtml({ theme: demoTheme, scenes: [transCheckScene0, transCheckScene1] }, { style: 'editorial' });
+check('editorial now uses diagonal-wipe, not plain wipe-x', /polygon\(/.test(diagWipeHtml) && !/clipPath:'inset\(/.test(diagWipeHtml));
+const blurDissolveHtml = renderToHtml({ theme: demoTheme, scenes: [transCheckScene0, transCheckScene1] }, { style: 'cinematic' });
+check('cinematic now uses blur-dissolve (a real blur->focus axis), not a plain crossfade', /filter:'blur\(/.test(blurDissolveHtml));
+
+// --- Case 17: glossy CTA buttons and glow halos — found by actually watching reference
+// motion-graphics ads (user-supplied) and comparing against our own flat-color output. ---
+for (const key of STYLE_KEYS) {
+  const style = resolveStyle(key);
+  const html = renderToHtml(stylePlan, { width: 1080, height: 1920, style: key });
+  if (style.glossyCta) {
+    check(`${key} style's CTA uses a real gradient fill, not a flat color`, /class="layer text"[^>]*background:linear-gradient\(180deg/.test(html));
+  }
+  if (style.glowHalo) {
+    check(`${key} style applies a glow halo behind headline/cta`, /box-shadow:[^;"]*#[0-9a-fA-F]{6}55/.test(html));
+  }
+}
+
+// --- Case 18: word-level color emphasis — the last word of a kinetic-typography headline
+// should land in the theme's accent color, and ONLY for styles that opt in. ---
+for (const key of STYLE_KEYS) {
+  const style = resolveStyle(key);
+  const html = renderToHtml(stylePlan, { width: 1080, height: 1920, style: key });
+  const hasEmphasis = /class="word" style="display:inline-block;color:/.test(html);
+  check(`${key} style's word emphasis matches its wordEmphasis config flag`, !!style.wordEmphasis === hasEmphasis);
+}
+
+// --- Case 19: glow-blob decor — big, bold, blurred bokeh-style glows for the louder
+// styles (bold, tech); same discipline as every other decor kind (deterministic, never
+// infinite). ---
+for (const key of ['bold', 'tech']) {
+  const style = resolveStyle(key);
+  const html = renderToHtml(stylePlan, { width: 1080, height: 1920, style: key });
+  check(`${key} style (decor:glow-blob) renders large blurred glow shapes`, style.decor === 'glow-blob' && /filter:blur\(/.test(html) && /class="decor"/.test(html));
+  check(`${key} style's glow-blob decor never uses an infinite GSAP repeat`, !/repeat":-1/.test(html) && !/repeat:-1/.test(html));
+}
+check(
+  'glow-blob decor is deterministic for the same plan+style',
+  renderToHtml(stylePlan, { style: 'bold' }) === renderToHtml(stylePlan, { style: 'bold' })
+);
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
