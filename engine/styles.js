@@ -66,6 +66,9 @@ export const STYLES = Object.freeze({
     decor: 'floating-grid', // a sparse, quiet scatter — minimalist still means minimal
     // no kenBurns here, deliberately: minimalist's whole point is restraint, and photos
     // get the same small idle bob as every other layer instead of a camera move.
+    drawOnUnderline: true, // a hand-drawn stroke reads as a single, deliberate mark —
+                            // exactly minimalist's "one considered gesture" aesthetic,
+                            // where a bar sliding open would read as a generic UI wipe
   },
   bold: {
     key: 'bold',
@@ -176,6 +179,9 @@ export const STYLES = Object.freeze({
     // no `decor` key at all, deliberately: this style's entire identity is trusting
     // negative space (see the `background:'flat'` comment above) — scattering ambient
     // decoration behind that would undercut the one thing editorial is going for.
+    drawOnUnderline: true, // a single drawn stroke fits editorial's "one considered mark"
+                            // restraint far better than a bar sliding open — same reasoning
+                            // as minimalist, below
   },
   playful: {
     key: 'playful',

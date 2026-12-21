@@ -43,6 +43,21 @@ function applyKineticHeadline(layer, style) {
   return layer;
 }
 
+// Swaps an underline bar's plain "wipe-x" (scaleX 0->1 on a solid div) for a real animated
+// stroke "draw-on" reveal, using the vendored-but-previously-unused DrawSVGPlugin — found
+// in the reference motion-graphics ads as a recurring technique (a logo or divider line
+// drawing itself in), and genuinely different from a scaled rectangle: a drawn line can
+// read as a deliberate pen-stroke, which fits a restrained/editorial brief far better than
+// a bar sliding open. Only for styles that opt in, and only for the specific bar+underline
+// shape layerHtml knows how to render as an SVG line (see layerHtml above) — every other
+// shape keeps its existing wipe-x rectangle untouched.
+function applyDrawOnUnderline(layer, style) {
+  if (layer.type !== 'shape' || layer.role !== 'underline' || layer.shape !== 'bar') return layer;
+  if (layer.anim?.in?.kind !== 'wipe-x') return layer;
+  if (!style.drawOnUnderline) return layer;
+  return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'draw-line' } } };
+}
+
 // clamp a block-authored font-weight by the active style's weightBoost (e.g. luxury
 // trims weight down for an editorial feel; bold pushes it up) without ever leaving the
 // 400-900 range CSS actually supports.
@@ -178,6 +193,17 @@ function layerHtml(layer, i, sceneIdx, style, theme) {
   if (layer.type === 'shape') {
     const w = layer.size?.w || '10px', h = layer.size?.h || '10px';
     const radius = layer.shape === 'dot' ? '50%' : '2px';
+    // draw-line (see applyDrawOnUnderline above): a real SVG line instead of a solid div,
+    // so DrawSVGPlugin's `drawSVG` property has an actual stroke to animate. viewBox units
+    // (0-100 x, 0-10 y) rather than real pixels — drawSVG works in percentages of the
+    // path's own length ('0%' -> '100%'), so the exact pixel size doesn't matter; the
+    // outer div (posStyle/w/h) still controls the real on-screen size, same as every other
+    // shape layer, so this slots into the existing layout system unchanged.
+    if (layer.anim?.in?.kind === 'draw-line') {
+      return `<div id="${id}" class="layer" style="${posStyle}width:${w};height:${h};">` +
+        `<svg viewBox="0 0 100 10" style="width:100%;height:100%;overflow:visible;display:block;" preserveAspectRatio="none">` +
+        `<line id="${id}-line" x1="0" y1="5" x2="100" y2="5" stroke="${layer.color}" stroke-width="10" stroke-linecap="round" /></svg></div>`;
+    }
     return `<div id="${id}" class="layer" style="${posStyle}width:${w};height:${h};border-radius:${radius};background:${layer.color};"></div>`;
   }
   return '';
@@ -345,6 +371,9 @@ export function renderToHtml(plan, {
   // (and its registerPlugin call) is only emitted when something in THIS plan needs it,
   // so a plain/bold/commercial render never pays for a plugin it doesn't use.
   let usesSplitText = false;
+  // same reasoning as usesSplitText above: DrawSVGPlugin's script tag is only emitted
+  // when a draw-line underline is actually present in this plan.
+  let usesDrawSVG = false;
 
   plan.scenes.forEach((scene, si) => {
     const dur = (scene.durationMs / 1000) * pace;
@@ -361,7 +390,7 @@ export function renderToHtml(plan, {
     scenesCss.push(`#${sceneId}{position:absolute;inset:0;opacity:${initialOpacity};${sceneBackgroundCss(bg)}}`);
     // computed once per scene, then used by BOTH the HTML (word spans or not) and the
     // animation loop below — they must never disagree about which layers are kinetic.
-    const effectiveLayers = scene.layers.map((layer) => applyKineticHeadline(layer, style));
+    const effectiveLayers = scene.layers.map((layer) => applyDrawOnUnderline(applyKineticHeadline(layer, style), style));
     const layersHtml = effectiveLayers.map((layer, li) => layerHtml(layer, li, si, style, theme)).join('\n');
     const vignette = style.background === 'vignette' ? vignetteHtml(sceneId) : '';
     // light sweep (luxury): a soft diagonal highlight painted above the scene's own layers,
@@ -519,6 +548,34 @@ export function renderToHtml(plan, {
         return; // count-up is fully handled — skip the single-element path below
       }
 
+      if (layer.anim.in.kind === 'draw-line') {
+        // draw-on underline (see applyDrawOnUnderline + layerHtml above): the outer div
+        // (#id) is rendered already visible/full-size by layerHtml — same "container is
+        // just a positioning wrapper" pattern as word-stagger/char-reveal — and the whole
+        // entrance is DrawSVGPlugin stroking the inner <line> from 0% to 100% of its own
+        // length. A plain autoAlpha fade-in on the outer div keeps it invisible until the
+        // stroke actually starts animating (otherwise the full straight line would be
+        // visible from frame 1 while nothing is "drawing" yet).
+        usesDrawSVG = true;
+        // Same fix as count-up's own fromTo above, and for the same reason: GSAP's
+        // immediateRender applies a fromTo's "from" state the instant it's created, and
+        // that value then persists for every seek() before this tween's own start time —
+        // so a `fromTo({autoAlpha:0}->{autoAlpha:1})` starting at inAt correctly keeps the
+        // container invisible for every earlier frame, where `tl.set` (an instant set with
+        // no "from") would instead flash the fully-drawn line from frame 0.
+        timelineOps.push(`tl.fromTo('#${id}', {autoAlpha:0}, {autoAlpha:1, duration:0.1}, ${inAt.toFixed(3)});`);
+        timelineOps.push(`tl.fromTo('#${id}-line', {drawSVG:'0%'}, {drawSVG:'100%', duration:${inDur.toFixed(3)}, ease:'${style.ease}'}, ${inAt.toFixed(3)});`);
+        const sfx = sfxForKind('wipe-x');
+        if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
+        const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+        const outAt = t + holdUntil;
+        if (layer.anim.out) {
+          const outDur = (layer.anim.out.durationMs / 1000) * pace;
+          timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
+        }
+        return; // draw-line is fully handled — skip the single-element path below
+      }
+
       const from = fromVars(layer.anim.in.kind);
       // General guard, not a per-block patch: if this layer's own entrance starts while
       // the SCENE containing it is still being faded in by an autoAlpha-based transition
@@ -594,8 +651,16 @@ export function renderToHtml(plan, {
   // only the one SplitText tag is ever conditionally included — the other vendored
   // plugins (DrawSVG/MorphSVG/Flip/CustomEase) aren't used by any block yet.
   const splitTextSrc = gsapSrc.replace(/gsap\.min\.js$/, 'SplitText.min.js');
-  const pluginScripts = usesSplitText ? `<script src="${splitTextSrc}"></script>` : '';
-  const pluginRegister = usesSplitText ? `gsap.registerPlugin(SplitText);` : '';
+  const drawSvgSrc = gsapSrc.replace(/gsap\.min\.js$/, 'DrawSVGPlugin.min.js');
+  const pluginScripts = [
+    usesSplitText ? `<script src="${splitTextSrc}"></script>` : '',
+    usesDrawSVG ? `<script src="${drawSvgSrc}"></script>` : '',
+  ].filter(Boolean).join('\n');
+  const pluginRegister = [
+    usesSplitText ? 'SplitText' : '',
+    usesDrawSVG ? 'DrawSVGPlugin' : '',
+  ].filter(Boolean);
+  const pluginRegisterJs = pluginRegister.length ? `gsap.registerPlugin(${pluginRegister.join(', ')});` : '';
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />
 <script src="${gsapSrc}"></script>
@@ -622,7 +687,7 @@ ${scenesHtml.join('\n')}
   // never touched again — all later tweens animate x/y/scale, which GSAP composes with
   // this, instead of replacing it.
   gsap.set('.layer', { xPercent: -50, yPercent: -50 });
-  ${pluginRegister}
+  ${pluginRegisterJs}
   var tl = gsap.timeline({ paused: true });
   ${timelineOps.join('\n  ')}
   tl.duration(${totalDuration.toFixed(3)});

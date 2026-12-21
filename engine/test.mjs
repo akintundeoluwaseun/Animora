@@ -373,5 +373,27 @@ check(
   renderToHtml(stylePlan, { style: 'bold' }) === renderToHtml(stylePlan, { style: 'bold' })
 );
 
+// --- Case 20: draw-on underline (DrawSVGPlugin) — the vendored-but-previously-unused
+// plugin now has a real use: a stroke-draw reveal for a restrained style's underline.
+// Uses intro-reveal directly (not the shared stylePlan fixture above) because it's the
+// one block that actually has a role:'underline' shape:'bar' layer — whether the shared
+// fixture's seeded block-pick happens to include that block is not something this test
+// should depend on. ---
+import introReveal from './blocks/intro-reveal.js';
+const underlineScene = introReveal.build({ headline: 'Zenith Bakery' }, demoTheme);
+const underlinePlan = { theme: demoTheme, scenes: [underlineScene] };
+for (const key of ['minimalist', 'editorial']) {
+  const style = resolveStyle(key);
+  const html = renderToHtml(underlinePlan, { width: 1080, height: 1920, style: key });
+  check(`${key} style's underline renders as an SVG line (draw-on), not a plain div bar`, style.drawOnUnderline && /<line id="[^"]*-line"/.test(html));
+  check(`${key} style loads and registers DrawSVGPlugin`, /DrawSVGPlugin\.min\.js/.test(html) && /registerPlugin\([^)]*DrawSVGPlugin/.test(html));
+}
+// a style that doesn't opt in must get the old plain-div underline and must NOT pay for
+// the DrawSVGPlugin script tag it never uses.
+{
+  const html = renderToHtml(underlinePlan, { width: 1080, height: 1920, style: 'bold' });
+  check("bold style (no drawOnUnderline) keeps the plain div underline, no DrawSVGPlugin script", !/<line id="[^"]*-line"/.test(html) && !/DrawSVGPlugin\.min\.js/.test(html));
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
