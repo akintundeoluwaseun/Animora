@@ -282,7 +282,8 @@ export const STYLES = Object.freeze({
     weightBoost: 100,
     radius: 0, // sharp corners — stickers/stencils/spray-paint, not rounded app chips
     background: 'gradient',
-    sceneTransition: 'zoom-push', // hard, punchy scene changes
+    sceneTransition: 'corner-wipe', // a sticker/flag unfurling from one corner — a more
+                                     // graphic, stencil-like cut than a generic scale push
     paceMultiplier: 0.82, // fast — hype-reel pacing
     introPop: true,
     kineticHeadline: true, // word-stagger kinetic type is a core hype-edit technique
@@ -336,7 +337,9 @@ export const STYLES = Object.freeze({
     weightBoost: 100,
     radius: 0.2, // almost sharp — HUD panels, not soft app cards
     background: 'gradient',
-    sceneTransition: 'zoom-push',
+    sceneTransition: 'flash-cut', // a hard white-flash cut — the actual "hype reel"/
+                                   // trailer-cut move this style's energy calls for, more
+                                   // than a scale push already covered by bold/playful
     paceMultiplier: 0.76, // the fastest pace of any style — relentless energy
     introPop: true,
     kineticHeadline: true,

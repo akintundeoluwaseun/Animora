@@ -242,6 +242,13 @@ function firstTransitionLineTime(html, sceneId) {
   return null;
 }
 for (const styleKey of STYLE_KEYS) {
+  const style = resolveStyle(styleKey);
+  // flash-cut is exempt: its whole point is a non-overlapping handoff at the dead center
+  // of the window (exit owns the first half, enter owns the second), with the brightness
+  // flash itself masking the seam instead of a crossfade-style overlap — "dip to black" is
+  // what this check guards against, and flash-cut dips to WHITE by design. Covered by its
+  // own dedicated checks in Case 21 instead.
+  if (style.sceneTransition === 'flash-cut') continue;
   const html = renderToHtml({ theme: demoTheme, scenes: [transCheckScene0, transCheckScene1] }, { style: styleKey });
   const enterTime = firstTransitionLineTime(html, 'scene-1');
   const exitTime = firstTransitionLineTime(html, 'scene-0');
@@ -394,6 +401,61 @@ for (const key of ['minimalist', 'editorial']) {
   const html = renderToHtml(underlinePlan, { width: 1080, height: 1920, style: 'bold' });
   check("bold style (no drawOnUnderline) keeps the plain div underline, no DrawSVGPlugin script", !/<line id="[^"]*-line"/.test(html) && !/DrawSVGPlugin\.min\.js/.test(html));
 }
+
+// --- Case 21: six new scene transitions (wipe-y, slide-push-y, iris-square, corner-wipe,
+// flash-cut, plus blur-dissolve already covered above) — each a real, distinct geometry/
+// mechanic, not an alias of an existing one. Checked directly against resolveTransition's
+// output strings (the same thing render.js actually splices into the timeline), same
+// level as the registry check in Case 16, rather than requiring a style to be wired to
+// each one first — `crossfade` itself shipped the same way originally (implemented and
+// registered before any style picked it by default).
+import { resolveTransition, OPAQUE_THROUGHOUT_TRANSITIONS } from './transitions.js';
+check('transition registry now includes all 6 newly added transitions', [
+  'wipe-y', 'slide-push-y', 'iris-square', 'corner-wipe', 'flash-cut',
+].every((k) => TRANSITION_KEYS.includes(k)));
+
+{
+  const t = resolveTransition('wipe-y');
+  const enter = t.enter('s', 1, 0.5);
+  check('wipe-y reveals top-to-bottom via a vertical inset (distinct axis from wipe-x)',
+    /inset\(100% 0% 0% 0%\)/.test(enter) && /inset\(0% 0% 0% 0%\)/.test(enter));
+  check('wipe-y has no exit op (incoming covers the outgoing scene fully, same as wipe-x)', t.exit('s', 1, 0.5) === '');
+}
+{
+  const t = resolveTransition('slide-push-y');
+  const enter = t.enter('s', 1, 0.5);
+  const exit = t.exit('s', 1, 0.5);
+  check('slide-push-y pushes the incoming scene up from yPercent:100 to 0',
+    /yPercent:100/.test(enter) && /yPercent:0,/.test(enter));
+  check('slide-push-y pushes the outgoing scene out to yPercent:-100 (locked-step edge-to-edge)',
+    /yPercent:-100/.test(exit));
+}
+{
+  const t = resolveTransition('iris-square');
+  const enter = t.enter('s', 1, 0.5);
+  check('iris-square expands a hard-edged inset box from fully closed to past the frame edges',
+    /inset\(50% 50% 50% 50%\)/.test(enter) && /inset\(-25% -25% -25% -25%\)/.test(enter));
+}
+{
+  const t = resolveTransition('corner-wipe');
+  const enter = t.enter('s', 1, 0.5);
+  check('corner-wipe grows a triangle from a single corner to a full-frame polygon (distinct anchor from diagonal-wipe)',
+    /polygon\(0% 0%, 4% 0%, 0% 4%\)/.test(enter) && /polygon\(0% 0%, 100% 0%, 100% 100%, 0% 100%\)/.test(enter));
+}
+{
+  const t = resolveTransition('flash-cut');
+  const enter = t.enter('s', 1, 0.5);
+  const exit = t.exit('s', 1, 0.5);
+  check('flash-cut masks the cut with an invert() flash (color mechanic), not geometry or blur',
+    /invert\(1\)/.test(enter) && /invert\(0\)/.test(enter) && /invert\(1\)/.test(exit));
+  check('flash-cut snaps the incoming scene opaque (already inverted) under cover of the flash, and hides the outgoing scene after it',
+    /tl\.set\('#s', \{autoAlpha:1, filter:'invert\(1\)'\}/.test(enter) && /tl\.set\('#s', \{autoAlpha:0\}/.test(exit));
+}
+check('OPAQUE_THROUGHOUT_TRANSITIONS lists every clip-path/transform-reveal transition, old and new',
+  ['wipe-x', 'wipe-y', 'iris-circle', 'iris-square', 'slide-push', 'slide-push-y', 'diagonal-wipe', 'corner-wipe']
+    .every((k) => OPAQUE_THROUGHOUT_TRANSITIONS.includes(k)));
+check('flash-cut and blur-dissolve are correctly NOT in OPAQUE_THROUGHOUT_TRANSITIONS (they fade via autoAlpha/filter)',
+  !OPAQUE_THROUGHOUT_TRANSITIONS.includes('flash-cut') && !OPAQUE_THROUGHOUT_TRANSITIONS.includes('blur-dissolve'));
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

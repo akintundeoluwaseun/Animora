@@ -108,14 +108,98 @@ function blurDissolve() {
   };
 }
 
+function wipeY() {
+  return {
+    // the vertical analog of wipe-x: reveals top-to-bottom instead of left-to-right. Reads
+    // noticeably different in a 9:16 vertical frame — a top-down reveal tracks with the
+    // frame's long axis instead of cutting across it, feeling more like a blind dropping
+    // than a door opening.
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {clipPath:'inset(100% 0% 0% 0%)'}, {clipPath:'inset(0% 0% 0% 0%)', duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+    exit: () => '',
+  };
+}
+
+function slidePushY() {
+  return {
+    // the vertical analog of slide-push: same lockstep-edge-to-edge reasoning (both scenes
+    // translate together, incoming H->0 while outgoing 0->-H, so there's never a gap or an
+    // overlap), just on the Y axis — a push that tracks with a vertical frame's own grain
+    // instead of across it.
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {yPercent:100}, {yPercent:0, duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+    exit: (id, at, dur) =>
+      `tl.to('#${id}', {yPercent:-100, duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+  };
+}
+
+function irisSquare() {
+  return {
+    // a rectangular reveal expanding from center — same "clear the far corner" reasoning
+    // as iris-circle (150% so a 9:16 frame's corner is fully covered), but a hard-edged
+    // inset box instead of a circle: reads as a sharper, more "camera aperture"/graphic
+    // reveal next to iris-circle's softer spotlight.
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {clipPath:'inset(50% 50% 50% 50%)'}, {clipPath:'inset(-25% -25% -25% -25%)', duration:${dur.toFixed(3)}, ease:'power2.inOut'}, ${at.toFixed(3)});`,
+    exit: () => '',
+  };
+}
+
+function cornerWipe() {
+  return {
+    // a diagonal reveal anchored at a single corner (top-left) rather than sweeping
+    // edge-to-edge like diagonal-wipe: a growing triangle fills the frame from one corner
+    // outward, distinct both from diagonal-wipe's traveling band and from iris's centered
+    // shapes — reads as a "flag unfurling from the corner" motion.
+    enter: (id, at, dur) =>
+      `tl.fromTo('#${id}', {clipPath:'polygon(0% 0%, 4% 0%, 0% 4%)'}, {clipPath:'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)', duration:${dur.toFixed(3)}, ease:'power2.in'}, ${at.toFixed(3)});`,
+    exit: () => '',
+  };
+}
+
+function flashCut() {
+  return {
+    // a punchy "flash transition" (common in energetic social edits): the frame flashes
+    // bright for an instant, hiding the actual cut underneath it, rather than resolving the
+    // cut itself via any geometry or blur — a completely different mechanic from every
+    // other transition here (color instead of shape/space).
+    //
+    // Uses `invert()`, not `brightness()`: brightness(N) SCALES existing channel values, so
+    // on a dark-themed scene (most styles here are near-black/navy) even brightness(6) only
+    // lightens a near-zero value to another dim value — found by actually sampling average
+    // frame luminance through a real exported MP4 frame-by-frame (never reached above ~65/255
+    // across the whole clip) rather than trusting the filter name. invert(1) maps any dark
+    // color to its bright complement regardless of how dark the source is (rgb(20,20,40) ->
+    // rgb(235,235,215)), so the flash reads as a true bright pop on every style/theme, not
+    // just the already-light ones.
+    //
+    // The exit owns the first half of the window (content inverts toward its bright flash
+    // color), the enter snaps opaque at the exact midpoint already in its inverted/flash
+    // state and un-inverts back to normal over the second half — a clean, non-overlapping
+    // handoff under cover of the flash, intentionally different from every fade-based
+    // transition's "exact same window" requirement (see the exemption in test.mjs).
+    enter: (id, at, dur) =>
+      `tl.set('#${id}', {autoAlpha:1, filter:'invert(1)'}, ${(at + dur * 0.5).toFixed(3)});` +
+      `tl.to('#${id}', {filter:'invert(0)', duration:${(dur * 0.5).toFixed(3)}, ease:'power2.out'}, ${(at + dur * 0.5).toFixed(3)});`,
+    exit: (id, at, dur) =>
+      `tl.to('#${id}', {filter:'invert(1)', duration:${(dur * 0.5).toFixed(3)}, ease:'power2.in'}, ${at.toFixed(3)});` +
+      `tl.set('#${id}', {autoAlpha:0}, ${(at + dur * 0.5).toFixed(3)});`,
+  };
+}
+
 const TRANSITIONS = Object.freeze({
   crossfade: crossfade(),
   'wipe-x': wipeX(),
+  'wipe-y': wipeY(),
   'zoom-push': zoomPush(),
   'slide-push': slidePush(),
+  'slide-push-y': slidePushY(),
   'iris-circle': irisCircle(),
+  'iris-square': irisSquare(),
   'diagonal-wipe': diagonalWipe(),
+  'corner-wipe': cornerWipe(),
   'blur-dissolve': blurDissolve(),
+  'flash-cut': flashCut(),
 });
 
 // Transitions where the incoming scene is opaque for its WHOLE reveal (a clip-path sweep
@@ -124,7 +208,10 @@ const TRANSITIONS = Object.freeze({
 // entrance may safely keep its own autoAlpha component instead of deferring to the scene
 // transition), so it's exported here as the one place that actually knows which
 // transitions work which way, instead of being hand-duplicated in render.js.
-export const OPAQUE_THROUGHOUT_TRANSITIONS = ['wipe-x', 'iris-circle', 'slide-push', 'diagonal-wipe'];
+export const OPAQUE_THROUGHOUT_TRANSITIONS = [
+  'wipe-x', 'wipe-y', 'iris-circle', 'iris-square', 'slide-push', 'slide-push-y',
+  'diagonal-wipe', 'corner-wipe',
+];
 
 export function resolveTransition(kind) {
   return TRANSITIONS[kind] || TRANSITIONS.crossfade;
