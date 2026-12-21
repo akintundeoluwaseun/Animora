@@ -244,6 +244,114 @@ export const STYLES = Object.freeze({
     glowHalo: true,    // a neon-ish glow around the headline/cta is a strong, recognizable
                         // "tech/futuristic" cue
   },
+  retro: {
+    key: 'retro',
+    label: 'Retro & nostalgic',
+    ease: 'power1.inOut', // gentle, slightly lazy motion — nothing snaps hard
+    popEase: 'power1.out',
+    tracking: '0.03em',
+    weightBoost: 0,
+    radius: 1.6, // soft, rounded — closer to an old TV/badge shape than a sharp app card
+    background: 'gradient', // a warm faded-poster gradient rather than a flat panel
+    sceneTransition: 'crossfade', // a plain dissolve reads as an old film cut, not a
+                                   // modern wipe/push
+    paceMultiplier: 1.1, // unhurried, like an old TV commercial
+    introPop: false,
+    kineticHeadline: false,
+    decor: 'floating-grid', // a few quiet drifting specks read as dust/light grain, not
+                             // a modern UI accent
+    glass: false, // glass/frosted panels are a modern-interface cue — wrong era entirely
+    metallicText: false,
+    lightSweep: false,
+    kenBurns: true, // a slow push on a product photo is as old as the technique itself
+    filmGrain: true, // the single most important retro cue — a visible film-grain texture
+    charReveal: false,
+    glossyCta: false, // a glossy gradient button is a modern-app cue; retro wants a flat,
+                       // slightly worn badge-color button instead
+    glowHalo: false,
+    wordEmphasis: false,
+    drawOnUnderline: false,
+  },
+  streetwear: {
+    key: 'streetwear',
+    label: 'Streetwear & urban',
+    ease: 'power4.out', // hard, snappy — no soft easing anywhere
+    popEase: 'back.out(3)', // a harder overshoot than bold's — more "slammed down" than
+                             // "bounced in"
+    tracking: '0.08em', // wide tracking on bold caps is a streetwear-graphic staple
+    weightBoost: 100,
+    radius: 0, // sharp corners — stickers/stencils/spray-paint, not rounded app chips
+    background: 'gradient',
+    sceneTransition: 'zoom-push', // hard, punchy scene changes
+    paceMultiplier: 0.82, // fast — hype-reel pacing
+    introPop: true,
+    kineticHeadline: true, // word-stagger kinetic type is a core hype-edit technique
+    decor: 'drift-lines', // sharp streaks read as spray/motion-blur energy; grittier than
+                           // glow-blob's soft bokeh, which would feel too polished here
+    glass: false, // frosted glass reads as premium-app, the opposite of gritty streetwear
+    metallicText: false,
+    lightSweep: false,
+    kenBurns: false, // streetwear cuts hard between shots rather than drifting the camera
+    filmGrain: true, // a gritty grain texture, not a glossy digital finish
+    charReveal: false,
+    glossyCta: false, // a glossy button reads as polished/corporate — this style wants a
+                       // flat, stickered block-color button instead
+    glowHalo: false,
+    wordEmphasis: true, // one word in the accent color is the classic hype-caption trick
+    drawOnUnderline: false,
+  },
+  nature: {
+    key: 'nature',
+    label: 'Nature & wellness',
+    ease: 'sine.inOut', // the gentlest, most organic easing curve available — nothing
+                         // about this style should feel mechanical or snappy
+    popEase: 'sine.out',
+    tracking: '0.02em',
+    weightBoost: -50, // a lighter weight reads calmer than a heavy, shouty headline
+    radius: 2.0, // soft, rounded — organic rather than geometric
+    background: 'gradient', // a soft, airy gradient rather than a flat panel or vignette
+    sceneTransition: 'crossfade', // a slow, gentle dissolve
+    paceMultiplier: 1.22, // the slowest pace of any style — calm, unhurried
+    introPop: false,
+    kineticHeadline: false,
+    decor: 'floating-grid', // a few quiet, slow-drifting specks — restrained, not busy
+    glass: false,
+    metallicText: false,
+    lightSweep: false,
+    kenBurns: true, // a slow, gentle drift on a product/scenery shot suits the calm pacing
+    filmGrain: false, // grain reads as gritty/vintage, working against "clean and calm"
+    charReveal: false,
+    glossyCta: false, // a glossy, highlight-lit button reads as tech/retail; wellness
+                       // brands favor a flat, matte button instead
+    glowHalo: false,  // restraint, same reasoning as minimalist/editorial
+    wordEmphasis: false,
+    drawOnUnderline: false,
+  },
+  gaming: {
+    key: 'gaming',
+    label: 'Gaming & esports',
+    ease: 'power4.out', // the snappiest, most aggressive easing of any style
+    popEase: 'back.out(3.2)', // the hardest overshoot of any style — pure hype-reel energy
+    tracking: '0.07em',
+    weightBoost: 100,
+    radius: 0.2, // almost sharp — HUD panels, not soft app cards
+    background: 'gradient',
+    sceneTransition: 'zoom-push',
+    paceMultiplier: 0.76, // the fastest pace of any style — relentless energy
+    introPop: true,
+    kineticHeadline: true,
+    decor: 'glow-blob', // big neon bokeh glows — the esports-poster look
+    glass: true, // HUD-panel glass fits the gaming-interface association
+    metallicText: false,
+    lightSweep: true, // a sweeping highlight reads as a glossy screen/holographic HUD
+    kenBurns: true,
+    filmGrain: false, // grain fights the clean, high-contrast digital look
+    charReveal: false,
+    glossyCta: true, // a glossy, glowing button reads as a real in-game/HUD control
+    glowHalo: true, // neon glow halos are the single most recognizable esports-poster cue
+    wordEmphasis: true, // one word popped in the accent color is a staple of esports titles
+    drawOnUnderline: false,
+  },
 });
 
 const ORDER = Object.keys(STYLES);
