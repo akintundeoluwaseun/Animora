@@ -39,11 +39,11 @@ const DEFAULTS = {
   // 'auto': try beginframe, fall back to screenshot.
   captureMode: process.env.ADFLASH_CAPTURE_MODE || 'auto',
   // Capture scale: 0.6667 renders 1080p layouts at 720p (2.25x fewer pixels, about 2x faster). 1 = full 1080p.
-  scale: Number(process.env.ADFLASH_SCALE) || 1,   // true 1080p: text and logos stay sharp (set ADFLASH_SCALE=0.6667 for a quick draft)
+  scale: Number(process.env.ADFLASH_SCALE) || 0.6667,
   frameFormat: 'jpeg', // 'jpeg' is ~3x faster to capture than 'png'; quality 95 is visually lossless after H.264
-  jpegQuality: 95,
-  crf: 19,   // sharp text and logos; WhatsApp and Instagram re-compress anyway, so start from a clean master
-  preset: 'fast',
+  jpegQuality: 90,
+  crf: 23,   // flat motion graphics stay crisp; files about a third smaller than crf 20
+  preset: 'veryfast',
   loadTimeoutMs: 30000,
   assetTimeoutMs: 8000,
 };
@@ -182,13 +182,12 @@ async function openPage(browser, htmlFile, { width, height }, opts, log) {
       sfx,
       music,
       finish: Number(window.__finish) || 0,
-      caps: Array.isArray(window.__capPlan) ? window.__capPlan : null,
       failedImages: [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src).slice(0, 5),
     };
   }, opts.assetTimeoutMs);
 
   await stopPump();
-  if (info.error) throw new Error(errors.length ? `${info.error}: ${errors[0].slice(0, 200)}` : info.error);   // say what the page itself complained about
+  if (info.error) throw new Error(info.error);
   if (errors.length) info.pageErrors = errors.slice(0, 5);
   return { page, ctx, info };
 }
@@ -252,10 +251,10 @@ function startEncoder(outFile, { fps, frameFormat, crf, preset, outW, outH, grai
     '-y', '-loglevel', 'error',
     '-f', 'image2pipe', '-framerate', String(fps),
     '-c:v', frameFormat === 'png' ? 'png' : 'mjpeg', '-i', '-',
-    '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-maxrate', '9M', '-bufsize', '18M', '-tune', 'animation',   // flat motion graphics; cap only the busiest scenes
+    '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-maxrate', '4M', '-bufsize', '8M',   // cap busy scenes too
     // fast captures are upscaled back to full HD with a sharp filter (cheap compared with painting 1080p)
     '-vf', (outW ? `scale=${outW}:${outH}:flags=lanczos:in_range=full:out_range=tv` : 'scale=in_range=full:out_range=tv') + noise,
-    '-pix_fmt', 'yuv420p', '-r', String(fps), '-video_track_timescale', String(fps * 1000), '-movflags', '+faststart',
+    '-pix_fmt', 'yuv420p', '-r', String(fps), '-video_track_timescale', String(fps * 1000),
     outFile,
   ];
   const ff = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -313,7 +312,7 @@ const BASE_ARGS = [
   '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
   '--font-render-hinting=none', '--force-color-profile=srgb',
   '--hide-scrollbars', '--mute-audio', '--disable-background-timer-throttling',
-  '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--enable-unsafe-swiftshader',  // WebGL backgrounds on machines without a GPU
+  '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
 ];
 const BEGIN_FRAME_ARGS = [
   '--deterministic-mode', '--enable-begin-frame-control', '--run-all-compositor-stages-before-draw',
@@ -399,8 +398,7 @@ export async function renderVideo(job) {
     if (info.pageErrors?.length) warnings.push(`Page errors: ${info.pageErrors.join(' | ')}`);
     if (info.repeat === -1 || !Number.isFinite(info.duration)) throw new Error('Timeline repeats forever; duration is not finite.');
 
-    // premium films know their own length (dead air already taken out); a planned length would only freeze the last frame
-    const duration = /window\.ANIMORA_PREMIUM=/.test(html) ? info.duration : (job.duration ?? info.duration);
+    const duration = job.duration ?? info.duration;
     if (!(duration > 0)) throw new Error(`Invalid duration ${duration}`);
     if (Math.abs(info.duration - duration) > 0.25) {
       warnings.push(`Timeline is ${info.duration.toFixed(2)}s but ${duration}s was requested; rendering ${duration}s.`);
@@ -496,26 +494,6 @@ export async function snapshotFrames(html, times, { aspectRatio = '9:16', scale 
     if (scale !== 1) await ctx.page.setViewport({ ...canvas, deviceScaleFactor: scale });
     const out = [];
     for (const t of times) out.push(await captureFrame(ctx, t, opts));
-    return out;
-  } finally {
-    await browser.close().catch(() => {});
-    await rm(dir, { recursive: true, force: true }).catch(() => {});
-  }
-}
-
-/** Seeks a film to each time and runs `fn` in the page there (layout audits read real positions this way). Returns one result per time. */
-export async function probeFrames(html, times, fn, { aspectRatio = '9:16' } = {}) {
-  const canvas = CANVAS[aspectRatio];
-  if (!canvas) throw new Error(`Unknown aspect ratio ${aspectRatio}`);
-  const dir = await mkdtemp(path.join(tmpdir(), 'adflash-probe-'));
-  const htmlFile = path.join(dir, 'index.html');
-  await writeFile(htmlFile, html);
-  const browser = await launchBrowser('screenshot');
-  try {
-    const opts = { ...DEFAULTS, scale: 1, mode: 'screenshot', frameFormat: 'jpeg', jpegQuality: 40 };
-    const { ctx } = await openPage(browser, htmlFile, canvas, opts, () => {});
-    const out = [];
-    for (const t of times) { await captureFrame(ctx, t, opts); out.push(await ctx.page.evaluate(fn)); }
     return out;
   } finally {
     await browser.close().catch(() => {});

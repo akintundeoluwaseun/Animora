@@ -1,11 +1,14 @@
 // Animora Motion: builds the self-contained page for a Motion storyboard.
 //   data = { W, H, seed, brand, logo, font, accent, accent2, beats:[{ type, dur, bg, out, ...props }] }
-import { readRuntime } from './runtimeFiles.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { GSAP_CDN } from '../../engine/prompts.js';
 import { FONT_AXES, fontsUrl } from './looks.js';
 
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'browser');
 let cache = null;
-const runtime = () => (cache ||= readRuntime());
+const runtime = () => (cache ||= { css: readFileSync(path.join(dir, 'motion.css'), 'utf8'), js: readFileSync(path.join(dir, 'motion.js'), 'utf8') });
 
 export const MOTION_FONTS = {
   Inter: 'Inter:wght@400;500;600;700;800',

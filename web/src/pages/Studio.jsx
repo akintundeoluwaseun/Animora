@@ -1,21 +1,18 @@
 import { announceKind } from '../components/Shell.jsx';
-import { deviceEngineOn, generateOnDevice } from '../engine/device.js';
 import { publicMessage } from '../lib/errors.js';
 // Page 2: live preview + edit by prompt + code view.
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ASPECTS, duration, shrinkImage } from '../lib.jsx';
-import { Alert, PageLoader } from '../components/ui.jsx';
-import { Button, Sheet } from '../ui/index.js';
+import { Alert, Button, Modal, PageLoader, Spinner } from '../components/ui.jsx';
 import MicButton from '../components/MicButton.jsx';
 import { FullView, LivePreview, goFull } from '../components/Preview.jsx';
 import VoicePanel from '../components/VoicePanel.jsx';
-import SoundPanel from '../components/SoundPanel.jsx';
 import DownloadVideo from '../components/DownloadVideo.jsx';
 import FlyerDownload from '../components/FlyerDownload.jsx';
 import BuyCredits from '../components/BuyCredits.jsx';
 import { enablePush } from '../lib/notify.js';
+import { KindBadge } from './Dashboard.jsx';
 
 const SUGGESTIONS = ['Start by zooming into my logo', 'Make the text bigger', 'Use calmer, premium transitions', 'Make the price stand out more'];
 const FLYER_SUGGESTIONS = ['Try a different layout', 'Make the headline shorter', 'Show the prices bigger', 'Use darker colours'];
@@ -26,7 +23,7 @@ function Generating({ message, startedAt, pushOn, flyer }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const secs = startedAt ? Math.max(0, Math.round((now - new Date(startedAt).getTime()) / 1000)) : 0;
   return (
-    <div className="grid min-h-[70dvh] place-items-center px-6 text-center">
+    <div className="grid min-h-[60vh] place-items-center px-4 text-center">
       <div className="max-w-sm">
         <div className="stage mx-auto grid size-28 place-items-center !rounded-[2rem]">
           <img src="/animora-mark.png" width="56" height="56" alt="" className="animate-pulse" />
@@ -42,16 +39,44 @@ function Generating({ message, startedAt, pushOn, flyer }) {
   );
 }
 
-// When something is ready: a small corner note, never a full-screen box. It fades by itself.
-function Feedback({ open, onClose }) {
-  useEffect(() => { if (!open) return undefined; const t = setTimeout(onClose, 9000); return () => clearTimeout(t); }, [open, onClose]);
-  if (!open) return null;
+// After the person watches to the end (or the flyer is ready): happy with it, or tell the AI what to change.
+function Feedback({ open, project, onClose, onUpdate, onHappy }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const flyer = project.kind === 'flyer';
+  const chips = flyer ? ['Make the headline bigger', 'Try a different layout', 'Use my photos more'] : ['Make it slower and calmer', 'Make the text bigger', 'Show my logo more', 'Change the ending'];
+  const send = async () => {
+    const msg = text.trim(); if (!msg || busy) return;
+    setBusy(true); setError('');
+    try { const r = await api(`/projects/${project.id}/edit`, { method: 'POST', body: { instruction: msg } }); onUpdate(r.project); setText(''); onClose(); }
+    catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
   return (
-    <motion.div role="status" className="fixed bottom-[calc(96px+env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 items-center gap-3 rounded-[14px] bg-ink px-4 py-3 text-sm text-white shadow-lg"
-      initial={{ opacity: 0, y: 28, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 28 }}>
-      <p className="min-w-0 flex-1">Ready. If you have any edits, go down and tell me what to change.</p>
-      <button type="button" onClick={onClose} aria-label="Close" className="grid size-11 shrink-0 place-items-center rounded-full text-white/70 hover:text-white">&#10005;</button>
-    </motion.div>
+    <Modal open={open} onClose={() => !busy && onClose()} label="How is it?">
+      {busy ? (
+        <div className="py-8 text-center"><Spinner className="mx-auto size-8" /><p className="mt-3 font-semibold">Changing your {flyer ? 'flyer' : 'video'}…</p><p className="mt-1 text-sm text-ink-mute">Animora is working on your change. This takes about 20 to 60 seconds.</p></div>
+      ) : (
+        <>
+          <h2 className="text-xl font-bold">How is it?</h2>
+          <p className="mt-1 text-sm text-ink-soft">Not quite right? Tell Animora what to change, in your own words. Say everything at once; it does all of it in one go.</p>
+          <div className="mt-4 flex items-start gap-2">
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} autoFocus aria-label="What should change?"
+              placeholder={flyer ? 'e.g. "Put the prices in big circles and use my second photo"' : 'e.g. "Slow down the start, make the logo bigger, and end with my phone number"'}
+              className="min-w-0 flex-1 resize-none rounded-[12px] border border-ink/15 bg-white px-3 py-2.5 text-[15px] text-ink outline-none focus:border-ink/40" />
+            <MicButton onText={(t) => setText((x) => `${x ? `${x.trim()} ` : ''}${t}`)} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {chips.map((c) => <button key={c} type="button" className="chip press !px-3 !py-1.5 !text-xs" onClick={() => setText((x) => (x ? `${x.trim()}. ${c}` : c))}>{c}</button>)}
+          </div>
+          {error && <p className="mt-3 text-sm text-alert" role="alert">{publicMessage(error)}</p>}
+          <div className="mt-5 flex gap-2">
+            <Button variant="ghost" className="flex-1" onClick={onHappy}>{flyer ? 'Looks good' : 'Looks good, make the MP4'}</Button>
+            <Button className="flex-1" onClick={send} disabled={!text.trim()}>Make the change</Button>
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }
 
@@ -61,7 +86,7 @@ function EditPanel({ project, onUpdate }) {
   const [error, setError] = useState('');
   const endRef = useRef(null);
   const history = project.editHistory || [];
-  useEffect(() => { if (history.length) endRef.current?.scrollIntoView({ block: 'center' }); }, [history.length, busy]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [history.length, busy]);
 
   const [pasting, setPasting] = useState(false);
   // paste a picture into the edit box: it is uploaded and named in the instruction so the AI can use it
@@ -89,11 +114,8 @@ function EditPanel({ project, onUpdate }) {
   };
 
   return (
-    <>
-      <div className="studio-ideas" data-tap-ok>
-        {(project.kind === 'flyer' ? FLYER_SUGGESTIONS : SUGGESTIONS).map((s) => <button key={s} disabled={busy} onClick={() => send(s)} className="chip press">{s}</button>)}
-      </div>
-      <div className="space-y-3 px-4 pb-4" aria-live="polite">
+    <div className="flex h-full flex-col">
+      <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {history.length === 0 && <p className="text-ink-soft">Tell me what to change, in your own words. {project.kind === 'flyer' ? "I'll update the flyer" : "I'll update the video"} and you'll see it straight away.</p>}
         {history.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : ''}`}>
@@ -103,16 +125,19 @@ function EditPanel({ project, onUpdate }) {
         {busy && <div className="flex"><div className="bubble-ai typing px-4 py-3.5"><span /><span /><span /></div></div>}
         <div ref={endRef} />
       </div>
-      <div className="studio-composer m-fixed">
+      <div className="border-t border-ink/8 bg-lilac/40 p-3">
         {error && <div className="mb-2"><Alert onClose={() => setError('')}>{error}</Alert></div>}
-        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex items-center gap-2">
-          <input value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} placeholder={pasting ? 'Adding your picture…' : 'Tell me what to change'} aria-label="Describe a change" enterKeyHint="send"
-            className="h-12 min-w-0 flex-1 rounded-2xl border border-ink/15 bg-paper px-4 text-[16px] focus:border-ink focus:outline-none" />
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {(project.kind === 'flyer' ? FLYER_SUGGESTIONS : SUGGESTIONS).map((s) => <button key={s} disabled={busy} onClick={() => send(s)} className="chip press !px-3 !py-1.5 !text-xs">{s}</button>)}
+        </div>
+        <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2">
+          <input value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} placeholder={pasting ? 'Adding your picture…' : 'e.g. "Zoom into the logo first" (you can paste a picture)'} aria-label="Describe a change"
+            className="h-12 flex-1 rounded-[10px] border border-ink/15 bg-white px-4 text-[15px] focus:border-ink focus:outline-none" />
           <MicButton onText={(t) => setText((x) => (x.trim() ? `${x.trim()} ${t}` : t))} onError={setError} />
-          <Button type="submit" loading={busy} disabled={!text.trim()}>Apply</Button>
+          <Button type="submit" variant="dark" className="h-12" loading={busy} disabled={!text.trim()}>Apply</Button>
         </form>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -135,8 +160,8 @@ function CodePanel({ project, onUpdate }) {
       {problems && <div className="mt-2"><Alert>{problems.map((p) => <div key={p}>• {p}</div>)}</Alert></div>}
       {saved && <div className="mt-2"><Alert kind="success">Saved. The preview has been updated.</Alert></div>}
       <div className="mt-3 flex gap-2">
-        <Button onClick={save} loading={busy} disabled={code === project.code}>Save code</Button>
-        <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(code)}>Copy</Button>
+        <Button variant="dark" size="sm" onClick={save} loading={busy} disabled={code === project.code}>Save code</Button>
+        <Button variant="ghost" size="sm" onClick={() => navigator.clipboard?.writeText(code)}>Copy</Button>
       </div>
     </div>
   );
@@ -160,9 +185,9 @@ function AdjustPanel({ project, onUpdate }) {
     catch (e) { setErr(e.message); } finally { setBusy(''); }
   };
   const changedCols = Object.fromEntries(Object.entries(cols).filter(([k, v]) => v && look?.colors?.[k] && v.toLowerCase() !== String(look.colors[k]).toLowerCase()));
-  const chip = (on) => `press min-h-12 rounded-xl border px-3 py-2.5 text-left text-sm ${on ? 'border-ink bg-ink text-paper' : 'border-ink/12'}`;
+  const chip = (on) => `press rounded-xl border px-3 py-2.5 text-left text-sm ${on ? 'border-ink bg-ink text-white' : 'border-ink/12 bg-white hover:border-ink/30'}`;
   return (
-    <div className="space-y-6 pb-2">
+    <div className="h-full space-y-6 overflow-y-auto p-4">
       {msg && <p className="rounded-xl bg-money/10 px-3 py-2 text-sm font-semibold text-ink" role="status">{msg} Undo is under the preview.</p>}
       {err && <Alert onClose={() => setErr('')}>{err}</Alert>}
       <div>
@@ -195,19 +220,7 @@ function AdjustPanel({ project, onUpdate }) {
           </div>
         </div>
       )}
-      {!flyer && look?.story && (
-        <div>
-          <h3 className="font-bold">Sound</h3>
-          <p className="text-sm text-ink-mute">{look.music === 'all' && look.song ? `Playing "${look.song}". Free to use (public domain).` : 'Free songs that suit your video, cut on the beat.'}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {[['all', 'Music + effects'], ['another', 'Another song'], ['sfx', 'Effects only'], ['none', 'No sound']].map(([v, l]) => {
-              const on = v !== 'another' && look.music === v;
-              return <button key={v} type="button" disabled={!!busy || on || (v === 'another' && look.music !== 'all')} onClick={() => apply('music', { music: v })} className={chip(on)} aria-pressed={on}><span className="block text-center font-semibold">{busy === 'music' ? '…' : l}</span></button>;
-            })}
-          </div>
-        </div>
-      )}
-      {!flyer && look && !look.story && (
+      {!flyer && look && (
         <div>
           <h3 className="font-bold">Background music</h3>
           <p className="text-sm text-ink-mute">Plays quietly under the sound effects.</p>
@@ -222,34 +235,34 @@ function AdjustPanel({ project, onUpdate }) {
       <div>
         <h3 className="font-bold">Colours</h3>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          {COLOR_FIELDS.filter(([k]) => !look?.story || ['primary', 'secondary'].includes(k)).map(([k, l]) => (
-            <label key={k} className="flex min-h-12 items-center gap-2 rounded-xl border border-ink/12 px-2.5 py-2 text-sm">
+          {COLOR_FIELDS.map(([k, l]) => (
+            <label key={k} className="flex items-center gap-2 rounded-xl border border-ink/12 bg-white px-2.5 py-2 text-sm">
               <input type="color" value={cols[k] && /^#[0-9a-f]{6}$/i.test(cols[k]) ? cols[k] : '#000000'} onChange={(e) => setCols((c) => ({ ...c, [k]: e.target.value }))} className="size-8 cursor-pointer rounded-lg border-0 bg-transparent p-0" aria-label={l} />
               <span>{l}</span>
             </label>
           ))}
         </div>
-        <Button className="mt-3" disabled={!Object.keys(changedCols).length || !!busy} loading={busy === 'colors'} onClick={() => apply('colors', { colors: changedCols })}>Apply colours</Button>
+        <Button size="sm" className="mt-3" disabled={!Object.keys(changedCols).length || !!busy} loading={busy === 'colors'} onClick={() => apply('colors', { colors: changedCols })}>Apply colours</Button>
       </div>
       {!flyer && (
         <div className="grid grid-cols-2 gap-4">
           <div>
             <h3 className="font-bold">Text size</h3>
             <div className="mt-2 flex gap-2">
-              <Button variant="secondary" disabled={!!busy} onClick={() => apply('text', { textScale: 0.88 })}>Smaller</Button>
-              <Button variant="secondary" disabled={!!busy} onClick={() => apply('text', { textScale: 1.14 })}>Bigger</Button>
+              <Button variant="outline" size="sm" disabled={!!busy} onClick={() => apply('text', { textScale: 0.88 })}>Smaller</Button>
+              <Button variant="outline" size="sm" disabled={!!busy} onClick={() => apply('text', { textScale: 1.14 })}>Bigger</Button>
             </div>
           </div>
           <div>
             <h3 className="font-bold">Speed</h3>
             <div className="mt-2 flex gap-2">
-              <Button variant="secondary" disabled={!!busy} onClick={() => apply('speed', { speed: 0.85 })}>Slower</Button>
-              <Button variant="secondary" disabled={!!busy} onClick={() => apply('speed', { speed: 1.18 })}>Faster</Button>
+              <Button variant="outline" size="sm" disabled={!!busy} onClick={() => apply('speed', { speed: 0.85 })}>Slower</Button>
+              <Button variant="outline" size="sm" disabled={!!busy} onClick={() => apply('speed', { speed: 1.18 })}>Faster</Button>
             </div>
           </div>
         </div>
       )}
-      <p className="text-sm text-ink-mute">For anything else (words, pictures, scenes), say it in the box at the bottom.</p>
+      <p className="text-xs text-ink-mute">For anything else (words, pictures, scenes), use the Edit tab and say it in your own words.</p>
     </div>
   );
 }
@@ -263,13 +276,7 @@ export default function Studio() {
   useEffect(() => { if (project) announceKind(project.kind || 'video', project); }, [project?.kind, project?.title, !!project?.plan, !!project?.code, !!project]); // eslint-disable-line react-hooks/exhaustive-deps
   const [canRender, setCanRender] = useState(true);
   useEffect(() => { api('/status').then((st) => setCanRender(st.render !== false)).catch(() => {}); }, []);
-  const [sheet, setSheet] = useState('');   // which bottom sheet is open: look | sound | voice | plan | more
-  const [again, setAgain] = useState(false);
-  const [pInfo, setPInfo] = useState(null);   // the preview's sound events and length (for the Sound tab)
-  const [pTime, setPTime] = useState(0);
-  const control = useRef(null);
-  const sheetRef = useRef(sheet); sheetRef.current = sheet;
-  const lastPT = useRef(0);
+  const [tab, setTab] = useState('edit');
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -293,25 +300,15 @@ export default function Studio() {
           clearInterval(poll.current); setGenerating(false); setParams({}, { replace: true });
           if (g?.state === 'failed') setError(g.error || "Your video didn't finish. Press Make my video to try again.");
           else if (g?.message) setNotice(g.message);
-          if (r.project.plan?.voiceover?.enabled) setSheet(/ANIMORA_PREMIUM/.test(r.project.code || '') ? 'sound' : 'voice');
+          if (r.project.plan?.voiceover?.enabled) setTab('voice');
         }
       } catch { /* network blip: keep checking */ }
     }, 2500);
   };
   useEffect(() => () => clearInterval(poll.current), []);
 
-  const generate = async (kind = project?.kind) => {
+  const generate = async () => {
     setError(''); setNotice('');
-    if (deviceEngineOn() && kind !== 'flyer') {   // the app makes the film itself; only the AI's thinking goes online
-      setGenerating(true);
-      try {
-        const r = await generateOnDevice(id);
-        setProject(r.project); setParams({}, { replace: true });
-        if (r.project.gen?.message) setNotice(r.project.gen.message);
-      } catch (e) { if (e.data?.code === 'NEED_CREDITS') setNeedBuy(true); else setError(e.message || 'Something went wrong making the video. Press Make my video to try again.'); }
-      setGenerating(false);
-      return;
-    }
     enablePush().then(setPushOn);
     try {
       const r = await api(`/projects/${id}/generate`, { method: 'POST' });
@@ -324,7 +321,7 @@ export default function Studio() {
     api(`/projects/${id}`).then((r) => {
       setProject(r.project);
       if (r.project.gen?.state === 'working') { started.current = true; watch(); return; }   // still being made (e.g. after closing the app)
-      if (!started.current && r.project.plan && (params.get('generate') === '1' || !r.project.code)) { started.current = true; generate(r.project.kind); }
+      if (!started.current && r.project.plan && (params.get('generate') === '1' || !r.project.code)) { started.current = true; generate(); }
     }).catch((e) => setError(e.message));
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -355,9 +352,9 @@ export default function Studio() {
 
   const undo = async () => { try { setProject((await api(`/projects/${id}/undo`, { method: 'POST' })).project); } catch (e) { setError(e.message); } };
 
-  if (!project) return error ? <div className="p-6"><Alert>{error}</Alert></div> : <PageLoader />;
+  if (!project) return error ? <div className="mx-auto max-w-xl p-8"><Alert>{error}</Alert></div> : <PageLoader />;
   if (!project.plan) {
-    return <div className="p-6 text-center"><p className="text-ink-soft">Plan your video first.</p><Button as={Link} to={`/p/${id}/plan`} className="mt-4">Answer the questions</Button></div>;
+    return <div className="mx-auto max-w-xl p-8 text-center"><p className="text-ink-soft">Plan your video first.</p><Button as={Link} to={`/p/${id}/plan`} className="mt-4">Answer the questions</Button></div>;
   }
   const flyer = project.kind === 'flyer';
   if (generating) return <Generating message={project.gen?.message} startedAt={project.gen?.startedAt} pushOn={pushOn} flyer={flyer} />;
@@ -367,92 +364,73 @@ export default function Studio() {
     catch (e) { if (e.data?.code === 'NEED_CREDITS') setNeedBuy(true); else setError(e.message); }
   };
 
-  const premium = /ANIMORA_PREMIUM/.test(project.code || '');
-  const sheets = [
-    ['look', 'Look', 'M4 6h16M4 12h10M4 18h6'],
-    !flyer && ['sound', premium ? 'Sound & voice' : 'Sound', 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6'],
-    !flyer && !premium && ['voice', 'Script', 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h4'],
-    !flyer && !premium && ['plan', 'Scenes', 'M3 6h18v12H3zM9 6v12M15 6v12'],
-  ].filter(Boolean);
-  const aspect = ASPECTS[project.aspectRatio] || ASPECTS['9:16'];
-  const previewW = Math.round(Math.min(340, 350 * (aspect.w / aspect.h)));
-  const closeSheet = () => setSheet('');
-  const icon = (d) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
-  const sheetTitle = { look: 'Size & look', sound: premium ? 'Sound & voice' : 'Sound', voice: 'Narration script', plan: 'Scenes', more: 'More' }[sheet];
-
   return (
-    <div className="studio-screen">
-      <div className="px-4">
-        <p className="truncate text-sm text-ink-mute">{flyer ? 'Flyer' : duration(project.durationSeconds)} · {aspect.label}</p>
-        <BuyCredits open={needBuy} onClose={() => setNeedBuy(false)} reason="You've used your free videos" />
-        <Feedback open={askOpen} onClose={() => setAskOpen(false)} />
-        {error && <div className="mt-3"><Alert onClose={() => setError('')}>{error}</Alert></div>}
-        {notice && <div className="mt-3"><Alert kind="warn" onClose={() => setNotice('')}>{publicMessage(notice)}</Alert></div>}
+    <div className="mx-auto max-w-6xl px-4 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2"><KindBadge kind={project.kind} className="shrink-0" /><h1 className="truncate text-xl font-extrabold sm:text-2xl">{project.title}</h1></div>
+          <p className="text-sm text-ink-mute">{flyer ? 'Flyer' : duration(project.durationSeconds)} · {ASPECTS[project.aspectRatio]?.label}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {project.code && <span className="hidden lg:block">{flyer ? <FlyerDownload project={project} /> : canRender ? <Button onClick={() => navigate(`/p/${id}/render?new=1`)}>{project.status === 'rendered' ? 'Render video again' : 'Generate Video'}</Button> : <DownloadVideo project={project} />}</span>}
+        </div>
       </div>
+      <BuyCredits open={needBuy} onClose={() => setNeedBuy(false)} reason="You've used your free videos" />
+      <Feedback open={askOpen} project={project} onClose={() => setAskOpen(false)}
+        onUpdate={(p) => { setProject(p); setTab('edit'); setNotice('Done. Your change is in the preview. Watch it again, or keep editing below.'); }}
+        onHappy={() => { setAskOpen(false); if (!flyer && canRender) navigate(`/p/${id}/render?new=1`); }} />
+      {error && <div className="mt-4"><Alert onClose={() => setError('')}>{error}</Alert></div>}
+      {notice && <div className="mt-4"><Alert kind="warn" onClose={() => setNotice('')}>{publicMessage(notice)}</Alert></div>}
 
       {full && project.code && <FullView html={project.code} aspect={project.aspectRatio} still={flyer} onClose={() => setFull(false)} />}
       {project.code ? (
-        <>
-          <section aria-label="Preview" className="stage studio-stage">
-            <LivePreview html={project.code} aspect={project.aspectRatio} maxWidth={previewW} still={flyer}
+        <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
+          <section aria-label="Preview" className="stage flex flex-col justify-center px-4 py-8 sm:px-8">
+            <LivePreview html={project.code} aspect={project.aspectRatio} maxWidth={project.aspectRatio === '16:9' ? 320 : flyer ? 340 : 290} still={flyer}
               onEnded={flyer ? undefined : () => { if (!full) ask(project.code); }}
-              sound={project.sfx !== false} onInfo={setPInfo} onTime={(x) => { if (sheetRef.current === 'sound' && Math.abs(x - lastPT.current) > 0.08) { lastPT.current = x; setPTime(x); } }} controlRef={control}
+              sound={project.sfx !== false}
               onSoundChange={async (on) => { setProject((p) => ({ ...p, sfx: on })); try { const r = await api(`/projects/${id}`, { method: 'PATCH', body: { sfx: on } }); setProject((p) => ({ ...p, code: r.project.code, sfx: r.project.sfx })); } catch { /* keep the local choice */ } }} />
+            {!flyer && <p className="mt-3 text-center text-xs text-white/55">{project.sfx !== false ? 'Sound is on. Tap play to hear it; the same sound effects go into your MP4.' : 'Sound is off for this video.'}</p>}
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <Button variant="glass" size="sm" onClick={() => { goFull(project.aspectRatio); setFull(true); }}>Full screen</Button>
+              <Button variant="glass" size="sm" onClick={undo} disabled={!project.versions}>Undo</Button>
+              <Button variant="glass" size="sm" onClick={() => { if (confirm(flyer ? 'Design the flyer again? You get a new layout and words (you can undo).' : 'Write the animation again from the plan? Your edits will be replaced (you can undo).')) generate(); }}>Regenerate</Button>
+              {!flyer && <Button variant="glass" size="sm" onClick={makeFlyer}>Make a flyer from this</Button>}
+              {flyer ? <FlyerDownload project={project} size="lg" alt="glass" className="w-full sm:ml-2 sm:w-auto lg:hidden" /> : canRender ? <Button size="lg" className="w-full sm:ml-2 sm:w-auto lg:hidden" onClick={() => navigate(`/p/${id}/render?new=1`)}>{project.status === 'rendered' ? 'Render video again' : 'Generate Video'}</Button> : <span className="w-full sm:ml-2 sm:w-auto lg:hidden"><DownloadVideo project={project} size="lg" className="w-full" /></span>}
+            </div>
           </section>
 
-          <div className="studio-tools" role="group" aria-label="Change this design">
-            {sheets.map(([k, l, d]) => <button key={k} type="button" className="press" onClick={() => setSheet(k)}>{icon(d)}<span>{l}</span></button>)}
-            <button type="button" className="press" onClick={() => setSheet('more')}>{icon('M5 12h.01M12 12h.01M19 12h.01')}<span>More</span></button>
-          </div>
-
-          <div className="px-4">
-            {flyer ? <FlyerDownload project={project} size="lg" className="mt-1" />
-              : canRender ? <Button size="lg" full onClick={() => navigate(`/p/${id}/render?new=1`)}>{project.status === 'rendered' ? 'Render video again' : 'Generate Video'}</Button>
-                : <DownloadVideo project={project} size="lg" className="w-full" />}
-          </div>
-
-          <h2 className="px-4 pb-2 pt-6 text-[15px] font-semibold text-ink-soft">Ask for a change</h2>
-          <EditPanel project={project} onUpdate={setProject} />
-
-          <Sheet open={!!sheet} onClose={closeSheet} title={sheetTitle}>
-            {sheet === 'look' && <AdjustPanel project={project} onUpdate={setProject} />}
-            {sheet === 'voice' && <VoicePanel project={project} />}
-            {sheet === 'sound' && <SoundPanel project={project} onUpdate={setProject} info={pInfo} time={pTime} control={control} />}
-            {sheet === 'plan' && (
-              <div>
-                <ol className="space-y-2">
-                  {project.plan.scenes.map((sc) => (
-                    <li key={sc.id} className="rounded-2xl bg-lilac p-3.5 text-sm">
-                      <p className="tabular-nums text-ink-mute">{sc.start}–{sc.end}s · {sc.purpose}</p>
-                      <p className="mt-0.5 font-semibold">{[].concat(sc.on_screen_text).filter(Boolean).join(' · ')}</p>
-                      {sc.images?.length > 0 && <p className="mt-1 text-ink-soft">🖼 {sc.images.map((im) => `${im.asset} (${String(im.placement || '').split(',')[0]})`).join(', ')}</p>}
-                      {sc.voiceover && <p className="mt-1 italic text-ink-soft">🎙 “{sc.voiceover}”</p>}
-                    </li>
-                  ))}
-                </ol>
-                <Button as={Link} to={`/p/${id}/plan`} variant="secondary" full className="mt-4">Change my answers</Button>
-              </div>
-            )}
-            {sheet === 'more' && (
-              <div className="grid gap-2">
-                <Button variant="secondary" onClick={() => { closeSheet(); goFull(project.aspectRatio); setFull(true); }}>Full screen</Button>
-                <Button variant="secondary" onClick={() => { closeSheet(); undo(); }} disabled={!project.versions}>Undo last change</Button>
-                {!flyer && <Button as={Link} to={`/p/${id}/plan`} variant="secondary">Edit video brief</Button>}
-                {!flyer && <Button variant="secondary" onClick={() => { closeSheet(); makeFlyer(); }}>Make a flyer from this</Button>}
-                <Button variant="secondary" onClick={() => { closeSheet(); setAgain(true); }}>{flyer ? 'Design it again' : 'Write the animation again'}</Button>
-              </div>
-            )}
-          </Sheet>
-          <Sheet open={again} onClose={() => setAgain(false)} title={flyer ? 'Design the flyer again?' : 'Write the animation again?'}>
-            <p className="mb-4 text-ink-soft">{flyer ? 'You get a new layout and words.' : 'It is rewritten from your plan, so your edits are replaced.'} You can undo it afterwards.</p>
-            <div className="grid gap-2">
-              <Button onClick={() => { setAgain(false); generate(); }}>{flyer ? 'Design it again' : 'Write it again'}</Button>
-              <Button variant="ghost" onClick={() => setAgain(false)}>Keep what I have</Button>
+          <section className="flex h-[calc(100vh-12rem)] min-h-[520px] flex-col overflow-hidden surface">
+            <div className="segmented m-2" role="tablist">
+              {(flyer ? [['edit', 'Edit'], ['adjust', 'Size & look']] : [['edit', 'Edit'], ['adjust', 'Size & look'], ['voice', 'Script'], ['plan', 'Scenes']]).map(([k, l]) => (
+                <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                  className="press">{l}</button>
+              ))}
             </div>
-          </Sheet>
-        </>
+            <div className="min-h-0 flex-1">
+              {tab === 'edit' && <EditPanel project={project} onUpdate={setProject} />}
+              {tab === 'adjust' && <AdjustPanel project={project} onUpdate={setProject} />}
+              {tab === 'voice' && <VoicePanel project={project} />}
+              {tab === 'plan' && (
+                <div className="h-full overflow-y-auto p-4">
+                  <ol className="space-y-2">
+                    {project.plan.scenes.map((s) => (
+                      <li key={s.id} className="rounded-2xl bg-lilac p-3.5 text-sm">
+                        <p className="tabular-nums text-ink-mute">{s.start}–{s.end}s · {s.purpose}</p>
+                        <p className="mt-0.5 font-semibold">{[].concat(s.on_screen_text).filter(Boolean).join(' · ')}</p>
+                        {s.images?.length > 0 && <p className="mt-1 text-ink-soft">🖼 {s.images.map((im) => `${im.asset} (${String(im.placement || '').split(',')[0]})`).join(', ')}</p>}
+                        {s.voiceover && <p className="mt-1 italic text-ink-soft">🎙 “{s.voiceover}”</p>}
+                      </li>
+                    ))}
+                  </ol>
+                  <Button as={Link} to={`/p/${id}/plan`} variant="ghost" size="sm" className="mt-3">Change my answers</Button>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
       ) : (
-        <div className="px-4 pt-10 text-center"><Button size="lg" full onClick={() => generate()}>{flyer ? 'Make my flyer' : 'Make my video'}</Button></div>
+        <div className="mt-10 text-center"><Button onClick={generate}>{flyer ? 'Make my flyer' : 'Make my video'}</Button></div>
       )}
     </div>
   );

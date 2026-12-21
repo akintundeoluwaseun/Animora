@@ -10,7 +10,6 @@
 import { geminiGenerate } from '../engine/gemini.js';
 import { THEMES } from './themes.js';
 import { SHOT_VALID, ICON_NAMES, iconFor, priceOf, templateFromPlan, LEGACY_SHOTS } from './templates.js';
-import { CREATIVE_STANDARD } from './standard.js';
 
 const DIRECTOR_MODEL = process.env.GEMINI_DIRECTOR_MODEL || process.env.GEMINI_CHAT_MODEL || 'gemini-flash-latest';
 
@@ -139,8 +138,7 @@ export function sanitizeLook(look) {
   return Object.keys(out).length ? out : null;
 }
 
-// cut at a whole word, never in the middle of one ("This flyer was mad", "fix your devi")
-const str = (v, max = 90) => { const t = v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const c = t.slice(0, max), sp = c.lastIndexOf(' '); return (sp > max * 0.5 ? c.slice(0, sp) : c).replace(/[\s,;:&–—-]+$/, ''); };
+const str = (v, max = 90) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, max));
 const num = (v) => {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   const p = priceOf(String(v ?? ''));
@@ -267,8 +265,7 @@ const SHOT_MENU = () => Object.entries(SHOTS).filter(([k]) => !LEGACY_SHOTS.incl
 const CUT_MENU = () => Object.entries(CUTS).map(([k, v]) => `${k} (${v})`).join(', ');
 
 function directorSystem({ duration, aspect, style, themeKey }) {
-  return `${CREATIVE_STANDARD}
-You are the Animora motion director: an After Effects-level motion designer who directs short video ads
+  return `You are the Animora motion director: an After Effects-level motion designer who directs short video ads
 shot by shot. You do not write code. You return JSON only: { "beats": [ ... ] }.
 
 Each beat is one shot of about 1-3 seconds:

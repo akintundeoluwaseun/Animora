@@ -156,7 +156,6 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 
 -- ---- v2: images placed by the AI, voiceover scripts and audio ----
-ALTER TABLE renders  ADD COLUMN IF NOT EXISTS cause text;                -- the real reason a render failed (admin only; people see a plain message)
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS role text;                 -- logo | photo | music | voice
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS width integer;
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS height integer;
@@ -175,7 +174,6 @@ ALTER TABLE projects ADD COLUMN IF NOT EXISTS brief_json jsonb;
 -- ---- v4: motion-graphics sound effects (on by default, per video) ----
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS sfx_on boolean NOT NULL DEFAULT true;
 ALTER TABLE renders  ADD COLUMN IF NOT EXISTS sfx_on boolean NOT NULL DEFAULT true;
-ALTER TABLE renders  ADD COLUMN IF NOT EXISTS quality text NOT NULL DEFAULT 'hd';   -- draft (720p, fast) | hd (1080p)
 
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS is_light boolean;   -- light logo (needs a dark background)
 ALTER TABLE assets   ADD COLUMN IF NOT EXISTS description text;   -- what the picture shows (asked once, used to match words to pictures)
@@ -267,11 +265,3 @@ ALTER TABLE app_state ENABLE ROW LEVEL SECURITY;
 
 -- v11: when the owner downloaded the MP4 (it is cleared 2 hours later; the design stays)
 ALTER TABLE renders ADD COLUMN IF NOT EXISTS downloaded_at timestamptz;
-
--- v12: MP4s are deleted 5 minutes after they are made. served_at: the last piece sent (a download in progress is never cut off).
--- code_md5: which version of the video the MP4 was, so making the same one again after it expired is free.
-ALTER TABLE renders ADD COLUMN IF NOT EXISTS served_at timestamptz;
-ALTER TABLE renders ADD COLUMN IF NOT EXISTS code_md5 text;
-
--- v12: where a finger / mouse taps on an app screenshot ("x,y" 0..1), measured in the browser at upload
-ALTER TABLE assets ADD COLUMN IF NOT EXISTS focus text;

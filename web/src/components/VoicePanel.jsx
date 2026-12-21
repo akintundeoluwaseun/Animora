@@ -2,8 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib.jsx';
-import { Alert, Spinner } from './ui.jsx';
-import { Button } from '../ui/index.js';
+import { Alert, Button, Spinner } from './ui.jsx';
 
 function CopyBox({ label, text, filename }) {
   const [copied, setCopied] = useState(false);
@@ -52,15 +51,15 @@ export default function VoicePanel({ project }) {
 
   if (!data) return error
     ? <div className="p-4"><Alert>{error}</Alert></div>
-    : <div className="grid place-items-center py-10 text-ink-mute"><Spinner /></div>;
+    : <div className="grid h-full place-items-center text-ink-mute"><Spinner /></div>;
 
   const script = data.formats;
   if (!script) {
     return (
-      <div className="pb-2">
+      <div className="h-full overflow-y-auto p-4">
         <h3 className="text-lg font-bold">No narration script in this plan</h3>
         <p className="mt-1 text-ink-soft">Ask for a narration script in the planning chat to get ready-to-paste text for ElevenLabs or another voice generator. Your video export will remain silent.</p>
-        <Button as={Link} to={`/p/${project.id}/plan`} variant="secondary" className="mt-4">Back to the chat</Button>
+        <Button as={Link} to={`/p/${project.id}/plan`} variant="dark" size="sm" className="mt-4">Back to the chat</Button>
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
       </div>
     );
@@ -72,7 +71,7 @@ export default function VoicePanel({ project }) {
     ['ssml', 'SSML with pauses'],
   ];
   return (
-    <div className="space-y-5 pb-2">
+    <div className="h-full space-y-5 overflow-y-auto p-4">
       <div>
         <h3 className="font-bold">Narration script</h3>
         <p className="mt-1 text-sm text-ink-soft">{script.words} words · about {script.estimatedSpeech}s spoken · {project.durationSeconds}s video · voice direction: {script.style}</p>

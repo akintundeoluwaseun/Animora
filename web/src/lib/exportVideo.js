@@ -1,4 +1,4 @@
-import { masterTrack, musicBed } from '../../../server/engine/master.js';
+import { masterTrack } from '../../../server/engine/master.js';
 // Make the MP4 in the browser, straight from the video's code: no video server and nothing stored online.
 // The animation plays frame by frame in a hidden frame; each frame is drawn to a canvas (fastCapture.js),
 // encoded to H.264 with the browser's WebCodecs encoder, and the music + sound effects are mixed and
@@ -48,17 +48,22 @@ async function mixAudio(sfx, music, duration) {
   const dec = new Ctx(1, SR, SR);
   const load = async (url) => { try { const r = await fetch(url); return await dec.decodeAudioData(await r.arrayBuffer()); } catch { return null; } };
   const names = [...new Set((sfx || []).map((e) => e.k))];
-  const bank = Object.fromEntries(await Promise.all(names.map(async (k) => [k, await load(`/sfx/${/impact|thud/.test(k) ? 'pop-soft' : k}.wav`)])));
+  const bank = Object.fromEntries(await Promise.all(names.map(async (k) => [k, await load(`/sfx/${k}.wav`)])));
   for (const e of sfx || []) {
-    const b = bank[e.k]; if (!b || e.muted || !(Number(e.v) > 0)) continue;   // switched off in the editor
+    const b = bank[e.k]; if (!b) continue;
     const s = b.getChannelData(0), start = Math.round(e.t * SR), v = (Number(e.v) || 1) * 0.6;
     for (let i = 0; i < s.length && start + i < n; i++) if (start + i >= 0) mix[start + i] += s[i] * v;
   }
-  const musicUrl = music?.url || null;   // the film's music bed (a CC0 library track or the owner's own)
+  const musicUrl = music?.url || null;   // built-in songs retired: effects only, or the owner's own music
   const mb = musicUrl ? await load(musicUrl) : null;
-  if (mb) { const bed = musicBed(mb.getChannelData(0), n, SR, sfx); for (let i = 0; i < n; i++) mix[i] += bed[i]; }
+  if (mb) {
+    const m = mb.getChannelData(0);
+    let mp = 0; for (let i = 0; i < m.length; i++) mp = Math.max(mp, Math.abs(m[i]));
+    const g = mp > 0 ? 0.22 / mp : 0, fin = SR * 0.4, fout = SR * 1.6;
+    for (let i = 0; i < n; i++) mix[i] += m[i % m.length] * g * Math.min(1, i / fin, (n - i) / fout);
+  }
   if (!sfx?.length && !mb) return null;
-  masterTrack(mix, SR, { target: mb ? -15 : -18.5 });   // same mastering as the server MP4 (gentler when there is no music)
+  masterTrack(mix, SR, { target: -12.5 });   // same mastering as the server MP4
   return mix;
 }
 

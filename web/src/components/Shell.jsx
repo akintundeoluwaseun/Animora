@@ -4,17 +4,13 @@
 //   focus  (/p/:id/...)          no rail: a slim bar with "Back to library", all the room goes to the work
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import ThemeToggle, { applyTheme, currentTheme } from './ThemeToggle.jsx';
 import { useAuth, api, naira } from '../lib.jsx';
 import { useInstall } from './InstallApp.jsx';
-import { Logo, PlanBadge, BuiltBy } from './ui.jsx';
-import { Sheet } from '../ui/index.js';
+import { Logo, Modal, PlanBadge, DeveloperCard, DeveloperSignature } from './ui.jsx';
 import { creditsLeft } from './BuyCredits.jsx';
-import OtherDevice from '../pages/dashboard/OtherDevice.jsx';
 
 export function modeFor(pathname, signedIn = false) {
-  if (pathname === '/checkout' || pathname === '/admin') return 'bare';   // Checkout has its own pay bar
-  if (pathname === '/') return 'app';
+  if (pathname === '/') return 'site';
   if (pathname === '/pricing') return signedIn ? 'app' : 'site';   // signed in: Pricing stays inside the app
   if (pathname.startsWith('/p/') || pathname.startsWith('/new/')) return 'focus';
   return 'app';
@@ -23,8 +19,6 @@ export function modeFor(pathname, signedIn = false) {
 export const newPath = (kind) => `/new/${kind === 'flyer' ? 'flyer' : 'video'}`;
 
 const P = {
-  home: <path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />,
-  library: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
   videos: <path d="M4 5h16v14H4zM10 9l5 3-5 3z" />,
   flyers: <path d="M5 3h14v18H5zM8 15l3-3 2 2 3-3M9 7.5h.01" />,
   styles: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />,
@@ -41,20 +35,22 @@ function CreateSheet({ open, onClose }) {
   const navigate = useNavigate();
   const go = (kind) => { onClose(); navigate(newPath(kind)); };
   const items = [
-    ['video', 'Video', 'Motion graphics as an MP4 for any occasion', 'videos'],
-    ['flyer', 'Flyer', 'A still design to post or print', 'flyers'],
+    ['video', 'Video ad', 'Motion graphics as an MP4 for WhatsApp, TikTok and YouTube', 'videos'],
+    ['flyer', 'Flyer', 'A still design: a picture to post or a PDF to print', 'flyers'],
   ];
   return (
-    <Sheet open={open} onClose={onClose} title="What are we making?">
-      <div className="flex flex-col gap-3">
+    <Modal open={open} onClose={onClose} label="Create">
+      <h2 className="text-2xl font-bold tracking-[-0.03em]">What are we making?</h2>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {items.map(([k, t, d, icon]) => (
-          <button key={k} type="button" data-k={k} onClick={() => go(k)} className={`create-card press flex min-h-[84px] items-center gap-4 rounded-3xl p-4 text-left ${k === 'flyer' ? 'bg-flyer-soft' : 'bg-video-soft'}`}>
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl text-white ${k === 'flyer' ? 'bg-flyer' : 'bg-video'}`}><Icon k={icon} size={24} /></span>
-            <span className="min-w-0"><b className="block text-[18px] tracking-[-0.02em]">{t}</b><span className="mt-0.5 block text-[15px] leading-snug text-ink-soft">{d}</span></span>
+          <button key={k} onClick={() => go(k)} className={`press group rounded-2xl border-2 p-5 text-left ${k === 'flyer' ? 'border-[#FFD9BF] bg-[#FFF8F3] hover:border-flyer' : 'border-[#D9D6FF] bg-[#F6F5FF] hover:border-video'}`}>
+            <span className={`grid size-11 place-items-center rounded-xl text-white ${k === 'flyer' ? 'bg-flyer' : 'bg-video'}`}><Icon k={icon} /></span>
+            <span className="mt-4 block text-lg font-semibold tracking-[-0.02em]">{t}</span>
+            <span className="mt-1 block text-sm leading-snug text-ink-mute">{d}</span>
           </button>
         ))}
       </div>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -72,20 +68,19 @@ function SiteBar({ onCreate }) {
     on(); window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
-  const link = ({ isActive }) => `glass-pill px-4 py-2 text-[15px] font-medium ${isActive ? 'glass-pill-on' : ''}`;
+  const link = ({ isActive }) => `rounded-lg px-3 py-2 text-[15px] font-medium transition-colors ${isActive ? 'text-white' : 'text-white/60 hover:text-white'}`;
   return (
-    <header className={`sticky top-0 z-40 transition-colors site-bar ${solid ? 'site-bar-solid' : ''}`}>
+    <header className={`sticky top-0 z-40 transition-colors ${solid ? 'bg-[#0B0A12]/85 backdrop-blur-xl border-b border-white/8' : 'bg-[#0B0A12] border-b border-transparent'}`}>
       <div className="mx-auto flex h-16 max-w-[1180px] items-center gap-2 px-6 sm:px-10">
-        <Logo />
-        <nav className="ml-4 hidden items-center gap-1 sm:flex" aria-label="Main">
+        <Logo light />
+        <nav className="ml-8 hidden items-center gap-1 sm:flex" aria-label="Main">
           <NavLink to="/styles" className={link}>Styles</NavLink>
           <NavLink to="/pricing" className={link}>Pricing</NavLink>
-          {!user && <NavLink to="/videos" className={(s) => `${link(s)} hidden sm:inline-flex`}>My work</NavLink>}
+          {!user && <NavLink to="/videos" className={link}>My work</NavLink>}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <ThemeToggle />
-          {user && <Link to={lastLib()} className="glass-pill !hidden whitespace-nowrap px-4 py-2 text-[15px] font-medium sm:!inline-flex">My work</Link>}
-          <button onClick={onCreate} className="press flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 text-[15px] font-semibold text-white hover:opacity-90 sm:px-4"><Icon k="plus" size={17} />Create</button>
+          {user && <Link to={lastLib()} className="rounded-lg px-3 py-2 text-[15px] font-medium text-white/70 hover:text-white">My work</Link>}
+          <button onClick={onCreate} className="press flex h-10 items-center gap-1.5 rounded-[10px] bg-white px-4 text-[15px] font-semibold text-ink hover:bg-white/90"><Icon k="plus" size={17} />Create</button>
         </div>
       </div>
     </header>
@@ -108,12 +103,17 @@ function SiteFooter() {
           <Link to="/flyers" className="text-ink-soft hover:text-ink">My flyers</Link>
         </nav>
       </div>
-      <div className="mx-auto flex max-w-[1180px] justify-center border-t border-ink/8 px-6 pb-12 pt-6 sm:px-10"><BuiltBy /></div>
+      <div className="mx-auto max-w-[1180px] px-6 pb-12 sm:px-10"><DeveloperSignature /></div>
     </footer>
   );
 }
 
 // ---------------------------------------------------------------- app (library)
+const RAIL_LINKS = [
+  ['Explore', [['/styles', 'Styles', 'styles'], ['/pricing', 'Pricing', 'pricing']]],
+];
+const railCls = ({ isActive }) => `group flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14.5px] font-medium transition-colors ${isActive ? 'bg-ink text-white' : 'text-ink-soft hover:bg-ink/5 hover:text-ink'}`;
+
 function Account() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -138,6 +138,57 @@ function Account() {
 }
 
 
+// Videos and flyers are two different places, each with its own colour, home and "new" button.
+function Studio({ kind, to, label, sub, icon }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const on = pathname.startsWith(to);
+  const v = kind === 'video';
+  const c = v ? { solid: 'bg-video', soft: 'bg-video-soft', text: 'text-video', ring: 'border-video' } : { solid: 'bg-flyer', soft: 'bg-flyer-soft', text: 'text-flyer', ring: 'border-flyer' };
+  return (
+    <div className={`overflow-hidden rounded-2xl border-2 bg-white transition-colors ${on ? c.ring : 'border-ink/8'}`}>
+      <Link to={to} className={`flex items-center gap-3 px-3 py-3 ${on ? c.soft : 'hover:bg-ink/[0.03]'}`}>
+        <span className={`grid size-10 place-items-center rounded-xl text-white ${c.solid}`}><Icon k={icon} size={20} /></span>
+        <span className="min-w-0 leading-tight"><b className="block text-[15px] tracking-[-0.02em]">{label}</b><span className="block truncate text-xs text-ink-mute">{sub}</span></span>
+      </Link>
+      <button onClick={() => navigate(newPath(kind))} className={`press flex h-9 w-full items-center justify-center gap-1.5 border-t border-ink/8 text-[13px] font-semibold ${c.text} hover:${c.soft}`}>
+        <Icon k="plus" size={15} />New {v ? 'video' : 'flyer'}
+      </button>
+    </div>
+  );
+}
+
+function Rail({ onCreate }) {
+  const [status, setStatus] = useState(null);
+  const inst = useInstall();
+  useEffect(() => { api('/status').then(setStatus).catch(() => {}); }, []);
+  return (
+    <aside className="sticky top-0 hidden h-screen flex-col border-r border-ink/8 bg-[#FBFBFD] lg:flex" aria-label="Main">
+      <div className="px-5 pb-2 pt-6"><Logo /></div>
+      <div className="mt-5 space-y-3 px-4">
+        <Studio kind="video" to="/videos" label="Videos" sub="Motion ads, MP4" icon="videos" />
+        <Studio kind="flyer" to="/flyers" label="Flyers" sub="Posters, still designs" icon="flyers" />
+      </div>
+      <nav className="mt-7 flex flex-col gap-6 px-3" aria-label="Sections">
+        {RAIL_LINKS.map(([group, links]) => (
+          <div key={group}>
+            <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-mute">{group}</p>
+            <div className="flex flex-col gap-0.5">
+              {links.map(([to, label, k]) => <NavLink key={to} to={to} className={railCls}><Icon k={k} size={19} />{label}</NavLink>)}
+            </div>
+          </div>
+        ))}
+      </nav>
+      <div className="mt-auto space-y-3 p-4">
+        {status?.ai === 'offline' && <p className="rounded-xl border border-ink/10 bg-white p-3 text-xs leading-relaxed text-ink-mute">Practice mode: add a Gemini key for the full AI director.</p>}
+        {inst.can && <button onClick={inst.install} className="flex w-full items-center gap-2 rounded-[10px] border border-ink/12 bg-white px-3 py-2.5 text-sm font-semibold text-ink-soft hover:text-ink">Install the app</button>}
+        <Account />
+        <Link to="/" className="block px-1 text-xs text-ink-mute hover:text-ink">About Animora · Built by the developer</Link>
+      </div>
+    </aside>
+  );
+}
+
 // ---------------------------------------------------------------- phones
 // Remember which library you came from, so "back" from a project goes to Videos or Flyers correctly.
 const LIB_KEY = 'animora.lib';
@@ -151,37 +202,48 @@ export function announceKind(kind, project = null) {
 }
 const lastLib = () => { try { return sessionStorage.getItem(LIB_KEY) || '/videos'; } catch { return '/videos'; } };
 
-// Floating dock: Home, a wide Create button, Library. Everything else (Styles, plans, account) lives behind the avatar.
+// A floating dock: five even slots. Videos and Flyers light up in their own colour, Create is raised in the middle.
 function BottomTabs({ onCreate }) {
+  const [me, setMe] = useState(false);
   const { pathname } = useLocation();
-  const lib = pathname.startsWith('/videos') || pathname.startsWith('/flyers');
-  const home = pathname === '/';
+  const on = (to) => pathname.startsWith(to);
+  const Slot = ({ to, label, icon, tone, onClick, active }) => {
+    const inner = (
+      <>
+        <span className={`grid h-8 w-12 place-items-center rounded-full transition-colors duration-200 ${active ? tone.on : tone.idle}`}><Icon k={icon} size={20} /></span>
+        <span className={`text-[11.5px] font-semibold leading-none ${active ? tone.text : 'text-ink-mute'}`}>{label}</span>
+      </>
+    );
+    const cls = 'press flex min-w-0 flex-col items-center justify-center gap-1 py-1.5';
+    return to ? <NavLink to={to} className={cls} aria-current={active ? 'page' : undefined}>{inner}</NavLink> : <button type="button" onClick={onClick} className={cls} aria-label={label === 'Me' ? 'Me: account, credits and more' : label}>{inner}</button>;
+  };
+  const T = {
+    video: { on: 'bg-video text-white', idle: 'text-video', text: 'text-video' },
+    flyer: { on: 'bg-flyer text-white', idle: 'text-flyer', text: 'text-flyer' },
+    plain: { on: 'bg-ink text-white', idle: 'text-ink-soft', text: 'text-ink' },
+  };
   return (
-    <nav className="dock m-fixed fixed inset-x-0 bottom-0 z-40" aria-label="Main">
-      <div className="dock-pill">
-        <Link to="/" className="dock-tab press" aria-current={home ? 'page' : undefined}><Icon k="home" size={22} />Home</Link>
-        <button type="button" onClick={onCreate} aria-label="Create a video or flyer" className="dock-make press"><Icon k="plus" size={22} />Create</button>
-        <Link to={lastLib()} className="dock-tab press" aria-current={lib ? 'page' : undefined}><Icon k="library" size={22} />Library</Link>
-      </div>
-    </nav>
-  );
-}
-
-function ThemeRow() {
-  const [t, setT] = useState(currentTheme());
-  const next = t === 'dark' ? 'light' : 'dark';
-  return (
-    <button type="button" onClick={() => { applyTheme(next); setT(next); }} className="press mt-1 flex min-h-[56px] w-full items-center gap-3.5 rounded-2xl px-3 text-left hover:bg-ink/5">
-      <span className="grid size-10 place-items-center rounded-xl bg-ink/[0.05] text-ink-soft" aria-hidden="true">{t === 'dark' ? '☀' : '☾'}</span>
-      <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px] font-semibold">{t === 'dark' ? 'Light mode' : 'Dark mode'}</b><span className="block text-[13px] text-ink-mute">Switch the look of the app</span></span>
-    </button>
+    <>
+      <nav className="dock fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 lg:hidden" aria-label="Main">
+        <div className="grid grid-cols-5 items-end rounded-[26px] border border-ink/8 bg-white/94 px-1 pb-1 pt-1.5 shadow-[0_18px_40px_-14px_rgba(20,18,40,.35)] backdrop-blur-xl">
+          <Slot to="/videos" label="Videos" icon="videos" tone={T.video} active={on('/videos')} />
+          <Slot to="/flyers" label="Flyers" icon="flyers" tone={T.flyer} active={on('/flyers')} />
+          <button type="button" onClick={onCreate} aria-label="Create a video or flyer" className="press flex flex-col items-center gap-1 pb-1.5">
+            <span className="dock-create -mt-6 grid size-14 place-items-center rounded-full text-white ring-4 ring-white"><Icon k="plus" size={26} /></span>
+            <span className="text-[11.5px] font-bold leading-none text-ink">Create</span>
+          </button>
+          <Slot to="/styles" label="Styles" icon="styles" tone={T.plain} active={on('/styles')} />
+          <Slot label="Me" icon="user" tone={T.plain} active={me} onClick={() => setMe(true)} />
+        </div>
+      </nav>
+      <MeSheet open={me} onClose={() => setMe(false)} />
+    </>
   );
 }
 
 // "Me": credits, plan, the rest of the app, sign out.
 function MeSheet({ open, onClose }) {
-  const { user, refresh } = useAuth();
-  const [sync, setSync] = useState(false);
+  const { user } = useAuth();
   const inst = useInstall();
   const left = user ? creditsLeft(user) : null;
   const Row = ({ to, icon, children, sub }) => (
@@ -192,7 +254,8 @@ function MeSheet({ open, onClose }) {
     </Link>
   );
   return (
-    <Sheet open={open} onClose={onClose} title="Me">
+    <Modal open={open} onClose={onClose} label="Me">
+      <div className="mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full bg-ink/12 sm:hidden" aria-hidden="true" />
       {user && (
         <div className="flex items-center gap-3">
           <span className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-video to-flyer text-lg font-bold text-white">{String(user.name || 'You').trim().charAt(0).toUpperCase()}</span>
@@ -206,19 +269,36 @@ function MeSheet({ open, onClose }) {
         </div>
       )}
       <div className="mt-4 flex flex-col">
+        <Row to="/videos" icon="videos" sub="Motion ads you made">My videos</Row>
+        <Row to="/flyers" icon="flyers" sub="Posters and still designs">My flyers</Row>
         <Row to="/styles" icon="styles" sub="Looks to start from">Styles</Row>
         <Row to="/pricing" icon="pricing" sub="Plans and video packs">Pricing</Row>
-        <button type="button" onClick={() => setSync(true)} className="press flex items-center gap-3.5 rounded-2xl px-3 py-3.5 text-left hover:bg-ink/5">
-          <span className="grid size-10 place-items-center rounded-xl bg-ink/[0.05] text-ink-soft"><Icon k="more" size={19} /></span>
-          <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px] font-semibold">Sync phone and computer</b><span className="block text-[13px] text-ink-mute">See the same work on both</span></span>
-        </button>
+        <Row to="/" icon="more" sub="What Animora does">About Animora</Row>
       </div>
-      <OtherDevice open={sync} onClose={() => setSync(false)} onLinked={() => { refresh(); onClose(); }} />
-      <ThemeRow />
       {inst.can && <button onClick={() => { inst.install(); onClose(); }} className="press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-ink/12 py-3.5 text-[15px] font-semibold">Install the app on this phone</button>}
       <div className="mt-4"><Account /></div>
-      <div className="mt-4 flex justify-center"><BuiltBy /></div>
-    </Sheet>
+      <div className="mt-4"><DeveloperCard /></div>
+    </Modal>
+  );
+}
+
+function AppTopBar() {   // phones only: logo, the library you're in, videos left
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const left = user ? creditsLeft(user) : null;
+  const kind = pathname.startsWith('/flyers') ? 'flyer' : pathname.startsWith('/videos') ? 'video' : null;
+  return (
+    <header className="sticky top-0 z-30 border-b border-ink/8 bg-white/88 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
+      <div className="flex h-14 items-center gap-2 px-4">
+        <Logo />
+        {kind && <span className={`ml-1 rounded-full px-2.5 py-1 text-[12px] font-bold ${kind === 'flyer' ? 'bg-flyer-soft text-flyer' : 'bg-video-soft text-video'}`}>{kind === 'flyer' ? 'Flyers' : 'Videos'}</span>}
+        {left !== null && (
+          <Link to="/pricing" className="press ml-auto flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-3 py-1.5 text-[13px] font-semibold text-ink-soft">
+            <span className="size-2 rounded-full bg-money" aria-hidden="true" /><b className="tabular-nums text-ink">{left}</b> left
+          </Link>
+        )}
+      </div>
+    </header>
   );
 }
 
@@ -238,38 +318,35 @@ function FocusBar() {
     ? [['plan', 'Answers', true], ['studio', 'Design', p?.hasCode]]
     : [['plan', 'Answers', true], ['studio', 'Preview', p?.hasPlan], ['render', 'Download', p?.hasCode]];
   const at = steps.findIndex(([k]) => k === here);
-  const tone = flyer ? { text: 'text-flyer', solid: 'bg-flyer', chip: 'bg-flyer-soft text-flyer', bar: 'bg-flyer' } : { text: 'text-video', solid: 'bg-video', chip: 'bg-video-soft text-video', bar: 'bg-video' };
-  const [stepsOpen, setStepsOpen] = useState(false);
-  useEffect(() => setStepsOpen(false), [pathname]);
+  const tone = flyer ? { text: 'text-flyer', soft: 'hover:bg-flyer-soft', solid: 'bg-flyer', chip: 'bg-flyer-soft text-flyer', bar: 'bg-flyer' } : { text: 'text-video', soft: 'hover:bg-video-soft', solid: 'bg-video', chip: 'bg-video-soft text-video', bar: 'bg-video' };
   return (
-    <header className="focus-bar sticky top-0 z-30 bg-white/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+    <header className="focus-bar sticky top-0 z-30 border-b border-ink/8 bg-white/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <div className={`h-[3px] ${tone.bar}`} aria-hidden="true" />
-      <div className="flex h-14 items-center gap-1 px-2">
-        <button type="button" onClick={() => navigate(flyer ? '/flyers' : '/videos')} className="m-iconbtn press" aria-label={flyer ? 'Back to my flyers' : 'Back to my videos'}>
-          <Icon k="back" size={24} />
+      <div className="flex h-14 items-center gap-2 px-2 sm:gap-3 sm:px-5">
+        <button onClick={() => navigate(flyer ? '/flyers' : '/videos')} className={`press flex h-10 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-3 text-[14px] font-semibold ${tone.text} ${tone.soft}`} aria-label={flyer ? 'Back to my flyers' : 'Back to my videos'}>
+          <Icon k="back" size={20} /><span className="hidden min-[400px]:inline">{flyer ? 'Flyers' : 'Videos'}</span>
         </button>
-        <b className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.01em]">{starting ? (flyer ? 'New flyer' : 'New video') : p?.title || ' '}</b>
+        <span className="h-6 w-px shrink-0 bg-ink/10" aria-hidden="true" />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className={`flex shrink-0 items-center gap-1 rounded-full p-1.5 text-[11.5px] font-bold sm:px-2 sm:py-1 ${tone.chip}`} title={flyer ? 'Flyer' : 'Video ad'}><Icon k={flyer ? 'flyers' : 'videos'} size={14} /><span className="hidden sm:inline">{flyer ? 'Flyer' : 'Video ad'}</span></span>
+          <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{starting ? (flyer ? 'New flyer' : 'New video') : p?.title || ' '}</b>
+        </div>
         {!starting && (
-          <button type="button" onClick={() => setStepsOpen(true)} className={`press flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] font-bold ${tone.chip}`} aria-label={`Step ${at + 1} of ${steps.length}: ${steps[at]?.[1] || ''}. Show steps`}>
-            {at + 1} of {steps.length}
-          </button>
+          <ol className="flex shrink-0 items-center gap-1" aria-label="Steps">
+            {steps.map(([k, label, ok], i) => {
+              const cur = i === at, done = i < at;
+              const inner = <><span className={`grid size-6 place-items-center rounded-full text-[11px] font-bold ${cur ? `${tone.solid} text-white` : done ? 'bg-ink text-white' : 'bg-ink/8 text-ink-mute'}`}>{done ? '✓' : i + 1}</span><span className={cur ? 'hidden min-[420px]:inline' : 'hidden md:inline'}>{label}</span></>;
+              const cls = `flex items-center gap-1.5 rounded-full px-1.5 py-1 text-[13px] font-semibold sm:px-2 ${cur ? 'text-ink' : 'text-ink-mute'}`;
+              return (
+                <li key={k} className="flex items-center gap-1">
+                  {i > 0 && <span className={`h-0.5 w-2 rounded-full sm:w-4 ${i <= at ? 'bg-ink/50' : 'bg-ink/12'}`} aria-hidden="true" />}
+                  {ok && !cur ? <Link to={`/p/${id}/${k}`} className={`${cls} hover:bg-ink/5 hover:text-ink`}>{inner}</Link> : <span className={cls} aria-current={cur ? 'step' : undefined}>{inner}</span>}
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
-      <Sheet open={stepsOpen} onClose={() => setStepsOpen(false)} title="Steps">
-        <ol className="flex flex-col gap-2">
-          {steps.map(([k, label, ok], i) => {
-            const cur = i === at, done = i < at;
-            const inner = (
-              <>
-                <span className={`grid size-9 shrink-0 place-items-center rounded-full text-[14px] font-bold ${cur ? `${tone.solid} text-white` : done ? 'bg-ink text-white' : 'bg-ink/8 text-ink-mute'}`}>{done ? '✓' : i + 1}</span>
-                <span className={`text-[17px] font-semibold ${cur ? '' : ok ? '' : 'text-ink-mute'}`}>{label}</span>
-              </>
-            );
-            const cls = 'flex min-h-[56px] items-center gap-3 rounded-2xl px-3';
-            return <li key={k}>{ok && !cur ? <Link to={`/p/${id}/${k}`} className={`${cls} press hover:bg-ink/5`}>{inner}</Link> : <span className={cls} aria-current={cur ? 'step' : undefined}>{inner}</span>}</li>;
-          })}
-        </ol>
-      </Sheet>
     </header>
   );
 }
@@ -281,18 +358,16 @@ export default function Shell({ children }) {
   const mode = modeFor(pathname, !!user);
   useEffect(() => { rememberLib(pathname); }, [pathname]);
   const create = useCreate();
-  const [me, setMe] = useState(false);
-  useEffect(() => { const on = () => setMe(true); window.addEventListener('animora:me', on); return () => window.removeEventListener('animora:me', on); }, []);
   void naira;
   return (
-    <div className={`app phone-frame ${mode === 'site' ? 'bg-white' : ''}`}>
+    <div className={`app ${mode === 'app' ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]' : ''} ${mode === 'site' ? 'bg-white' : ''}`}>
       {mode === 'site' && <SiteBar onCreate={create.show} />}
-            {mode === 'focus' && <FocusBar />}
-      <main className={`app-main ${mode === 'app' && pathname === '/pricing' ? 'pb-28' : ''}`}>{children}</main>
+      {mode === 'app' && <><Rail onCreate={create.show} /><AppTopBar /></>}
+      {mode === 'focus' && <FocusBar />}
+      <main className={`app-main ${mode === 'app' ? 'pb-32 lg:pb-12' : ''}`}>{children}</main>
       {mode === 'site' && <SiteFooter />}
       {mode === 'app' && <BottomTabs onCreate={create.show} />}
       <CreateSheet open={create.open} onClose={create.hide} />
-      {mode === 'app' && <MeSheet open={me} onClose={() => setMe(false)} />}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { publicMessage } from '../lib/errors.js';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { useAuth, api, DEVELOPER } from '../lib.jsx';
 import { useInstall } from './InstallApp.jsx';
 
@@ -14,7 +13,6 @@ export function Logo({ light = false }) {
   );
 }
 
-const SPRING = { type: 'spring', stiffness: 520, damping: 30, mass: 0.6 };
 export function Button({ as: As = 'button', variant = 'primary', size = 'md', className = '', loading, children, ...rest }) {
   const v = {
     primary: 'bg-danfo text-white hover:bg-danfo-deep',
@@ -26,17 +24,8 @@ export function Button({ as: As = 'button', variant = 'primary', size = 'md', cl
     money: 'bg-money text-white hover:brightness-95',
   }[variant];
   const s = { sm: 'h-9 px-3.5 text-sm', md: 'h-11 px-5 text-[15px]', lg: 'h-12 px-6 text-base' }[size];
-  const cls = `press inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold tracking-[-0.01em] disabled:opacity-50 ${v} ${s} ${className}`;
-  const off = loading || rest.disabled;
-  // real buttons get a springy press and a small lift on hover
-  if (As === 'button') return (
-    <motion.button className={cls.replace('press ', '')} disabled={off} whileHover={off ? undefined : { y: -1.5 }} whileTap={off ? undefined : { scale: 0.96 }} transition={SPRING} {...rest}>
-      {loading && <Spinner className="size-4" />}
-      {children}
-    </motion.button>
-  );
   return (
-    <As className={cls} disabled={off} {...rest}>
+    <As className={`press inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold tracking-[-0.01em] disabled:opacity-50 ${v} ${s} ${className}`} disabled={loading || rest.disabled} {...rest}>
       {loading && <Spinner className="size-4" />}
       {children}
     </As>
@@ -79,19 +68,14 @@ export function Modal({ open, onClose, children, label, wide }) {
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [open, onClose]);
+  if (!open) return null;
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div key="modal" className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-          <motion.div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}
-            initial={{ opacity: 0, y: 40, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: 0.98 }} transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className={`max-h-[92vh] w-full overflow-auto rounded-t-4xl bg-white p-6 text-ink shadow-2xl sm:rounded-4xl sm:p-8 ${wide === 'xl' ? 'sm:max-w-6xl' : wide ? 'sm:max-w-3xl' : 'sm:max-w-md'}`}>
-            {children}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}
+        className={`max-h-[92vh] w-full overflow-auto rounded-t-4xl bg-white p-6 text-ink shadow-2xl sm:rounded-4xl sm:p-8 ${wide === 'xl' ? 'sm:max-w-6xl' : wide ? 'sm:max-w-3xl' : 'sm:max-w-md'}`}>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -171,24 +155,6 @@ export function Nav() {
   );
 }
 
-// Entrance presets (one calm language for the whole app): things rise a little and fade in once, as they come into view.
-// MotionConfig reducedMotion="user" (main.jsx) turns the movement off for people who ask their phone for less motion.
-const EASE_OUT = [0.22, 1, 0.36, 1];
-export function Reveal({ as = 'div', delay = 0, y = 14, className = '', children, ...rest }) {
-  const M = motion[as] || motion.div;
-  return <M className={className} initial={{ opacity: 0, y }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -8% 0px' }} transition={{ duration: 0.55, ease: EASE_OUT, delay }} {...rest}>{children}</M>;
-}
-// A list whose items arrive one after another (at most ~0.4 s in total, so long lists never feel slow).
-export function Stagger({ as = 'div', className = '', children, step = 0.06, ...rest }) {
-  const M = motion[as] || motion.div;
-  const n = Array.isArray(children) ? children.length : 1;
-  return <M className={className} initial="off" whileInView="on" viewport={{ once: true, margin: '0px 0px -8% 0px' }} variants={{ on: { transition: { staggerChildren: Math.min(step, 0.4 / Math.max(1, n)) } } }} {...rest}>{children}</M>;
-}
-export function StaggerItem({ as = 'div', className = '', children, ...rest }) {
-  const M = motion[as] || motion.div;
-  return <M className={className} variants={{ off: { opacity: 0, y: 16 }, on: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE_OUT } } }} {...rest}>{children}</M>;
-}
-
 // Plan -> Preview -> Video progress shown on the three main pages.
 export function Steps({ current, projectId, hasPlan, hasCode }) {
   const steps = [
@@ -263,7 +229,7 @@ export function DeveloperSignature() {
             <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="dev-sign-btn dev-sign-btn-gold press">{WA_ICON}Chat on WhatsApp</a>
             <a href={DEVELOPER.website} target="_blank" rel="noopener" className="dev-sign-btn dev-sign-btn-line press">{GLOBE_ICON}Visit website</a>
           </div>
-          <p className="dev-sign-phone tabular-nums">{DEVELOPER.handle}</p>
+          <p className="dev-sign-phone tabular-nums">{DEVELOPER.phone}</p>
         </div>
       </div>
     </div>
@@ -283,7 +249,7 @@ export function DeveloperCard({ wide = false }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="press flex h-11 items-center gap-2 rounded-full bg-[#25D366] px-5 font-semibold text-[#06351B] hover:brightness-105">{WA_ICON}WhatsApp {DEVELOPER.handle}</a>
+          <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="press flex h-11 items-center gap-2 rounded-full bg-[#25D366] px-5 font-semibold text-[#06351B] hover:brightness-105">{WA_ICON}WhatsApp {DEVELOPER.phone}</a>
           <a href={DEVELOPER.website} target="_blank" rel="noopener" className="press flex h-11 items-center gap-2 rounded-full border border-white/20 px-5 font-semibold text-white hover:bg-white/10">{GLOBE_ICON}Visit website</a>
         </div>
       </div>
@@ -299,38 +265,10 @@ export function DeveloperCard({ wide = false }) {
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-1.5">
-        <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="press flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#25D366] text-[13px] font-semibold text-[#06351B] hover:brightness-105" aria-label={`WhatsApp ${DEVELOPER.handle}`}>{WA_ICON}Chat</a>
+        <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="press flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#25D366] text-[13px] font-semibold text-[#06351B] hover:brightness-105" aria-label={`WhatsApp ${DEVELOPER.phone}`}>{WA_ICON}Chat</a>
         <a href={DEVELOPER.website} target="_blank" rel="noopener" className="press flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-white/10 text-[13px] font-semibold text-white hover:bg-white/15">{GLOBE_ICON}Website</a>
       </div>
-      <p className="mt-2 text-center text-[11px] tabular-nums text-white/45">{DEVELOPER.handle}</p>
+      <p className="mt-2 text-center text-[11px] tabular-nums text-white/45">{DEVELOPER.phone}</p>
     </div>
-  );
-}
-
-const BURST = ['#5546FF', '#F2691B', '#2FCB93', '#FFC93C', '#B06BFF', '#4F7DFF'];
-export function Burst({ className = '' }) {
-  const bits = Array.from({ length: 22 }, (_, i) => {
-    const a = (i / 22) * Math.PI * 2 + (i % 3) * 0.2, d = 70 + (i * 37) % 70;
-    return { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.75 - 20, r: (i * 53) % 180, c: BURST[i % BURST.length], w: i % 4 === 0 ? 10 : 7, round: i % 2 === 0 };
-  });
-  return (
-    <span aria-hidden="true" className={`pointer-events-none absolute left-6 top-2 ${className}`}>
-      {bits.map((b, i) => (
-        <motion.span key={i} className="absolute block" style={{ width: b.w, height: b.round ? b.w : b.w * 0.5, borderRadius: b.round ? 999 : 2, background: b.c }}
-          initial={{ x: 0, y: 0, opacity: 1, rotate: 0, scale: 0.6 }} animate={{ x: b.x, y: [0, b.y, b.y + 60], opacity: [1, 1, 0], rotate: b.r, scale: 1 }}
-          transition={{ duration: 1.3, ease: [0.2, 0.8, 0.3, 1], times: [0, 0.55, 1] }} />
-      ))}
-    </span>
-  );
-}
-export function BuiltBy({ className = '' }) {
-  return (
-    <a href={DEVELOPER.website} target="_blank" rel="noopener noreferrer" className={`built-by press ${className}`}
-       aria-label="Built by Oluwaseun. Opens his portfolio in a new tab">
-      <span className="built-by-icon" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" /></svg>
-      </span>
-      <span>Built by <strong>Oluwaseun</strong></span>
-    </a>
   );
 }

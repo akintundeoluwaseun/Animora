@@ -7,26 +7,21 @@
   "scripts": {
     "dev": "node scripts/dev.js",
     "dev:server": "node --watch server/index.js",
-    "dev:web": "node scripts/build-device-engine.mjs && vite --config web/vite.config.js",
-    "build:engine": "node scripts/build-device-engine.mjs",
-    "build": "node scripts/build-device-engine.mjs && vite build --config web/vite.config.js",
+    "dev:web": "vite --config web/vite.config.js",
+    "build": "vite build --config web/vite.config.js",
     "start": "node server/index.js",
     "worker": "node server/worker.js",
     "seed": "node server/db/seed.js",
-    "test": "node scripts/test-engine.js && node scripts/test-motion-voice.js && node scripts/test-device-engine.js && node scripts/test-device-flow.js && node scripts/test-generate-fallback.js && node scripts/test-thin-brief.js && node scripts/test-requests.js && node scripts/test-adjust-motion.js && node scripts/test-render-diagnostics.js && node scripts/test-birthday.js && node scripts/test-video-download.js && node scripts/test-gemini-stub.js && node scripts/test-gemini-path.js && node scripts/test-qa.js && node scripts/test-middle.js && node scripts/test-duration.js && node scripts/test-beats.js && node scripts/test-prompt.js && node scripts/test-admin.js && node scripts/test-format.js && node scripts/test-api.js && node scripts/test-media.js && node scripts/test-photos-kept.js && node scripts/audit-layout.mjs 1",
+    "test": "node scripts/test-engine.js && node scripts/test-gemini-stub.js && node scripts/test-api.js && node scripts/test-media.js",
     "test:ui": "node scripts/ui-walkthrough.js",
-    "test:mobile": "node scripts/mobile-check.js",
     "assets": "node scripts/build-demo-assets.js",
-    "check:gemini": "node scripts/check-gemini.js",
-    "test:audio": "node scripts/test-audio.js",
-    "sfx:registry": "python3 scripts/build-sfx-registry.py"
+    "check:gemini": "node scripts/check-gemini.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.10",
-    "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "^3.10.1",
     "express": "^5.3.0",
     "gsap": "^3.15.0",
@@ -39,8 +34,6 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.2",
-    "esbuild": "^0.28.2",
-    "motion": "^12.43.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.4",

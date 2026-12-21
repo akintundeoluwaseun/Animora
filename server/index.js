@@ -17,12 +17,10 @@ import authRoutes from './routes/auth.js';
 import { requireAuth } from './auth.js';
 import projectRoutes from './routes/projects.js';
 import renderRoutes from './routes/renders.js';
-import aiRoutes from './routes/ai.js';
 import moneyRoutes from './routes/money.js';
 import transcribeRoutes from './routes/transcribe.js';
-import renderJobRoutes, { clearOldVideos } from './routes/renderJobs.js';
+import renderJobRoutes from './routes/renderJobs.js';
 import creditRoutes from './routes/credits.js';
-import adminRoutes from './routes/admin.js';
 
 const require = createRequire(import.meta.url);
 
@@ -63,17 +61,13 @@ export async function createApp() {
   // phone notifications (Web Push)
   app.get('/api/push/key', async (req, res, next) => { try { const { publicKey } = await import('./push.js'); res.json({ key: await publicKey() }); } catch (e) { next(e); } });
   app.post('/api/push/subscribe', requireAuth, async (req, res, next) => { try { const { saveSubscription } = await import('./push.js'); await saveSubscription(req.user.id, req.body?.subscription); res.json({ ok: true }); } catch (e) { next(e); } });
-  // once a minute, while the site is in use, expired MP4s and leftovers are deleted (nothing waits for it)
-  app.use('/api', (req, res, next) => { clearOldVideos().catch((e) => console.warn('[renders] cleanup:', e.message)); next(); });
   app.use('/api/auth', authRoutes);
   app.use('/api/projects', projectRoutes);
-  app.use('/api', aiRoutes);
   app.use('/api', renderRoutes);
   app.use('/api', moneyRoutes);
   app.use('/api', transcribeRoutes);
   app.use('/api', renderJobRoutes);
   app.use('/api', creditRoutes);
-  app.use('/api', adminRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   // --- files ---
@@ -93,8 +87,6 @@ export async function createApp() {
     });
   }
   // GSAP served from our own server for the preview iframe (same build the renderer uses).
-  // the preview runs in a sandboxed frame (origin "null"): fonts and sounds it fetches need this header
-  app.use(['/premium', '/sfx', '/music', '/vendor', '/voices'], (req, res, next) => { res.setHeader('Access-Control-Allow-Origin', '*'); next(); });
   app.use('/sfx', express.static(SFX_DIR, { maxAge: '30d' }));   // sound effects for the live preview
   app.use('/music', express.static(MUSIC_DIR, { maxAge: '30d' })); // background music beds
   // (on Vercel these are static files copied by scripts/vercel-build.js, and gsap isn't in the function bundle)

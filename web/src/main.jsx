@@ -1,24 +1,13 @@
 import { Component, StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Analytics } from '@vercel/analytics/react';
-import { initTheme } from './components/ThemeToggle.jsx';
-import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
-import { MotionConfig } from 'motion/react';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import './styles.css';
-import './ui/mobile.css';
 import { AuthProvider, useAuth } from './lib.jsx';
 import { PageLoader } from './components/ui.jsx';
 import Shell from './components/Shell.jsx';
 import Home from './pages/Home.jsx';
 import ExportScreen from './components/ExportScreen.jsx';
 import InstallPrompt from './components/InstallApp.jsx';
-
-// every page fades in softly (opacity only, so fixed toasts and dialogs inside keep their place)
-function PageFade({ children }) {
-  const { pathname } = useLocation();
-  // a CSS fade (not a JS animation): it always ends fully visible, even when the first frame is slow or the tab starts hidden
-  return <div key={pathname} className="page-fade">{children}</div>;
-}
 
 function Keyed({ el: Page }) { const { id } = useParams(); return <Page key={id} />; }
 
@@ -31,7 +20,6 @@ const Studio = lazy(() => import('./pages/Studio.jsx'));
 const Render = lazy(() => import('./pages/Render.jsx'));
 const Pricing = lazy(() => import('./pages/Pricing.jsx'));
 const Checkout = lazy(() => import('./pages/Checkout.jsx'));
-const Admin = lazy(() => import('./pages/Admin.jsx'));
 
 // After a new version is deployed, the old page's files are gone: reload once to get the new ones.
 window.addEventListener('vite:preloadError', (e) => {
@@ -80,14 +68,12 @@ function DashboardRedirect() { return <Navigate to={`/videos${window.location.se
 
 function App() {
   return (
-    <MotionConfig reducedMotion="user">
     <BrowserRouter>
       <AuthProvider>
         <Shell>
           <ExportScreen />
           <ErrorBoundary>
           <Suspense fallback={<PageLoader />}>
-            <PageFade>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<Navigate to="/" replace />} />
@@ -105,19 +91,15 @@ function App() {
               <Route path="/p/:id/render" element={<Private><Keyed el={Render} /></Private>} />
               <Route path="/checkout" element={<Private><Checkout /></Private>} />
               <Route path="/creator" element={<Navigate to="/videos" replace />} />
-              <Route path="/admin" element={<Admin />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
-            </PageFade>
           </Suspense>
           </ErrorBoundary>
         <InstallPrompt />
         </Shell>
       </AuthProvider>
     </BrowserRouter>
-    </MotionConfig>
   );
 }
 
-initTheme();
-createRoot(document.getElementById('root')).render(<StrictMode><App /><Analytics /></StrictMode>);
+createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
