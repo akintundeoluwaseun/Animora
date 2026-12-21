@@ -89,6 +89,18 @@ function blurDissolve() {
     // distinct transition, not a recolored crossfade. `filter` composes fine alongside the
     // autoAlpha/opacity fade since they're different CSS properties, no conflict with the
     // one-time xPercent/yPercent centering set elsewhere (filter isn't a transform).
+    //
+    // Investigated during QA: a rectangular brightness-seam can appear in frames captured
+    // in this sandbox's own verification tooling (headless Chrome forced onto software
+    // rendering — no GPU here). Isolated it with a plain Chromium screenshot (no video
+    // encoding, no SVG-foreignObject capture involved at all) and found it reproduces on
+    // ANY style with an animated gradient-drift background (not just blur-dissolve users,
+    // and not fixed by dropping the blur filter for a non-convolving one) — it's a
+    // swiftshader/Skia software-rasterizer tiling artifact tied to the oversized
+    // (220%-sized) animated gradient backing store, present only transiently as the pan
+    // crosses a raster-tile boundary. Real users export client-side in their own browser,
+    // which is GPU-accelerated and doesn't fall back to software rendering, so this should
+    // not reach shipped video — flagging in-code in case it ever needs revisiting.
     enter: (id, at, dur) =>
       `tl.fromTo('#${id}', {autoAlpha:0, filter:'blur(18px)'}, {autoAlpha:1, filter:'blur(0px)', duration:${dur.toFixed(3)}, ease:'power1.out'}, ${at.toFixed(3)});`,
     exit: (id, at, dur) =>

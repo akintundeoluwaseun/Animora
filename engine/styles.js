@@ -352,6 +352,123 @@ export const STYLES = Object.freeze({
     wordEmphasis: true, // one word popped in the accent color is a staple of esports titles
     drawOnUnderline: false,
   },
+  corporate: {
+    key: 'corporate',
+    label: 'Corporate & professional',
+    ease: 'power2.out', // confident, controlled — no overshoot, no drama
+    popEase: 'power1.out',
+    tracking: '0.01em', // tight, businesslike tracking — not the airy spacing editorial
+                         // or minimalist use
+    weightBoost: 60, // a touch heavier than default — reads as solid/trustworthy, not
+                      // delicate
+    radius: 0.8,
+    background: 'flat', // a flat, stable panel — no vignette drama, no gradient flourish
+    sceneTransition: 'crossfade', // the most neutral, least "designed" transition — B2B
+                                   // decks don't want a flashy wipe
+    paceMultiplier: 1.05, // measured, slightly unhurried — confident rather than rushed
+    introPop: false,
+    kineticHeadline: false,
+    // no decor key at all (same convention as editorial) — genuinely no ambient
+    // decoration; corporate restraint means nothing floating in the background, stricter
+    // than minimalist (which still allows one quiet decor kind)
+    glass: false, // glass panels read as consumer-app styling, not B2B
+    metallicText: false,
+    lightSweep: false,
+    kenBurns: false, // a static, stable shot reads as more trustworthy than a moving camera
+    filmGrain: false,
+    charReveal: false,
+    glossyCta: false, // a flat, solid-color button reads as a stable, standard UI control
+    glowHalo: false,
+    wordEmphasis: false,
+    drawOnUnderline: false,
+  },
+  festive: {
+    key: 'festive',
+    label: 'Festive & celebratory',
+    ease: 'back.out(2)', // a cheerful bounce on every entrance
+    popEase: 'back.out(2.6)',
+    tracking: '0.03em',
+    weightBoost: 60,
+    radius: 1.8, // soft, rounded — party/badge shapes, not sharp corporate cards
+    background: 'gradient',
+    sceneTransition: 'zoom-push', // a punchy, celebratory scene change
+    paceMultiplier: 0.95,
+    introPop: true,
+    kineticHeadline: true,
+    decor: 'confetti', // literal confetti — the most on-the-nose decor choice available,
+                        // and exactly right for this style
+    glass: false,
+    metallicText: false,
+    lightSweep: true, // a sweeping highlight reads as sparkle/shine
+    kenBurns: true,
+    filmGrain: false,
+    charReveal: false,
+    glossyCta: true, // a shiny, glossy button fits a celebratory, festive-poster look
+    glowHalo: true,
+    wordEmphasis: true,
+    drawOnUnderline: false,
+  },
+  glitch: {
+    key: 'glitch',
+    label: 'Glitch & Y2K digital',
+    ease: 'expo.out', // the sharpest, most abrupt snap of any easing curve used —
+                       // deliberately feels like a jump-cut, not a smooth motion
+    popEase: 'power4.out',
+    tracking: '0.1em', // the widest tracking of any style — a spaced-out digital-readout feel
+    weightBoost: 80,
+    radius: 0, // sharp — nothing about Y2K/glitch aesthetics is soft or rounded
+    background: 'gradient',
+    sceneTransition: 'diagonal-wipe', // an off-axis, slightly "wrong" wipe fits a glitchy
+                                       // digital feel better than a clean crossfade
+    paceMultiplier: 0.7, // the fastest pace of any style — nothing sits still
+    introPop: true,
+    kineticHeadline: true,
+    decor: 'drift-lines', // thin streaks read as scan-lines/signal-noise, reinforcing the
+                           // glitch association better than soft glow-blobs would
+    glass: false,
+    metallicText: false,
+    lightSweep: true, // a hard sweeping highlight reads as a screen-glitch flash
+    kenBurns: false, // abrupt static cuts, not a smooth camera drift — fits the jump-cut feel
+    filmGrain: true, // digital noise/static texture
+    charReveal: false,
+    glossyCta: false, // a flat, saturated color block stays raw/digital; a soft gradient
+                       // gloss would read as a modern app, the wrong era/mood entirely
+    glowHalo: true, // a hard neon glow is a core Y2K/glitch cue
+    wordEmphasis: true,
+    drawOnUnderline: false,
+  },
+  elegant: {
+    key: 'elegant',
+    label: 'Elegant & romantic',
+    ease: 'power1.out', // soft, unhurried — delicate rather than snappy
+    popEase: 'power1.out',
+    tracking: '0.05em',
+    weightBoost: -150, // the lightest weight of any style — delicate, not bold
+    radius: 2.4, // the roundest/softest corners of any style
+    background: 'gradient',
+    sceneTransition: 'blur-dissolve', // a soft, dreamy dissolve — distinct from luxury's
+                                       // slow iris-circle spotlight, and the one transition
+                                       // that best matches "soft focus" romantic imagery
+    paceMultiplier: 1.25, // the slowest, most unhurried pace of any style — dreamy, not rushed
+    introPop: false,
+    kineticHeadline: false,
+    decor: 'orbit-dots', // soft drifting accents read as floating petals/light, not a
+                          // modern UI accent
+    glass: true, // soft frosted panels read as delicate/airy
+    metallicText: true, // a soft shimmering gradient fill on the headline fits a romantic/
+                         // wedding-invite aesthetic the way luxury's harder metallic doesn't
+    lightSweep: true,
+    kenBurns: true,
+    filmGrain: false,
+    charReveal: false,
+    glossyCta: false, // a soft flat pastel button keeps the delicate mood; a glossy
+                       // highlight would read as a modern app control, not an invitation
+    glowHalo: false, // restraint — the glass/metallic/lightSweep combination already does
+                      // the "soft glamour" work without adding a separate glow
+    wordEmphasis: false,
+    drawOnUnderline: true, // a drawn flourish line fits a wedding-invitation aesthetic
+                            // better than any other style this applies to
+  },
 });
 
 const ORDER = Object.keys(STYLES);
