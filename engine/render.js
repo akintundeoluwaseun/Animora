@@ -53,15 +53,29 @@ function layerHtml(layer, i, sceneIdx, style) {
   if (layer.type === 'text') {
     const f = FONT_SIZE[layer.style.size] || FONT_SIZE.md;
     // optional chip/card look (used by some blocks for tags, CTAs, bordered offers) — a
-    // plain text layer (no bg/border) renders exactly as before.
-    const bg = layer.style.bg ? `background:${layer.style.bg};` : '';
-    const border = layer.style.border ? `border:${layer.style.border};` : '';
+    // plain text layer (no bg/border) renders exactly as before. A style with `glass`
+    // (luxury) overrides a chip's flat color with a frosted/translucent panel instead —
+    // except a cta pill, which stays a bold, legible, unambiguously-tappable-looking solid
+    // color on purpose (a frosted "buy now" button reads as hesitant, not premium).
+    const useGlass = style.glass && layer.style.bg && layer.role !== 'cta';
+    const bg = useGlass
+      ? 'background:rgba(255,255,255,0.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,0.25), 0 8px 30px rgba(0,0,0,0.25);'
+      : layer.style.bg ? `background:${layer.style.bg};` : '';
+    const border = useGlass ? 'border:1px solid rgba(255,255,255,0.18);' : layer.style.border ? `border:${layer.style.border};` : '';
     // the active style scales every block-authored corner radius by the same factor, so
     // "shape language" (sharp vs. heavily rounded) is consistent across every block
     // without each block having to know which style is active.
     const radius = layer.style.radius != null ? `border-radius:${Math.round(layer.style.radius * style.radius)}px;` : '';
     const padding = layer.style.bg || layer.style.border ? 'padding:0.5em 1em;' : '';
     const weight = styledWeight(layer.style.weight, style);
+    // metallic/gradient text fill (luxury): only for a style that asks for it, only on
+    // headline-ish roles, and only when the layer has no chip/pill background of its own —
+    // background-clip:text and a separate panel background would otherwise fight over the
+    // same `background` property.
+    const useMetallic = style.metallicText && !layer.style.bg && (layer.role === 'headline' || layer.role === 'hook');
+    const colorCss = useMetallic
+      ? `background:linear-gradient(135deg, #fff 0%, ${layer.style.color} 55%, #fff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;`
+      : `color:${layer.style.color};`;
     // kinetic typography (spec section 4): "word-by-word reveals". Each word gets its own
     // span (and its own GSAP tween, built in the main animation loop below) instead of
     // the layer animating in as one block of text. The outer div itself is never
@@ -75,14 +89,24 @@ function layerHtml(layer, i, sceneIdx, style) {
       : layer.anim?.in?.kind === 'count-up' && layer.countUp
       ? esc(`${layer.countUp.prefix}0${layer.countUp.suffix}`)
       : esc(layer.text);
-    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};color:${layer.style.color};text-align:${layer.style.align};${bg}${border}${radius}${padding}">${body}</div>`;
+    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};${colorCss}text-align:${layer.style.align};${bg}${border}${radius}${padding}">${body}</div>`;
   }
   if (layer.type === 'image') {
     const w = layer.size?.w || '70%', h = layer.size?.h || '40%';
     const r = Math.round((layer.radius || 0) * style.radius);
     const border = layer.border ? `border:${layer.border};` : '';
+    // Ken Burns (spec section 6: "camera movement presets"): a continuous slow zoom over
+    // the photo's full visible time, driven separately from the outer container's own
+    // entrance/exit tween (built in the animation loop below). It needs its own element
+    // (`${id}-kb`, one level inside the clipping/positioning container) rather than
+    // reusing the outer div, or its GSAP scale tween would collide with — and silently
+    // replace — whatever entrance transform (pop's scale, etc.) the outer div also gets.
+    // Transform-origin stays centered (the CSS default) so it zooms toward the middle of
+    // the photo, not a corner.
+    const img = `<img src="${esc(layer.src)}" style="width:100%;height:100%;object-fit:${layer.fit || 'cover'};display:block;" />`;
+    const inner = style.kenBurns ? `<div id="${id}-kb" style="width:100%;height:100%;">${img}</div>` : img;
     return `<div id="${id}" class="layer" style="${posStyle}width:${w};height:${h};border-radius:${r}px;overflow:hidden;${border}">
-      <img src="${esc(layer.src)}" style="width:100%;height:100%;object-fit:${layer.fit || 'cover'};display:block;" />
+      ${inner}
     </div>`;
   }
   if (layer.type === 'shape') {
@@ -125,7 +149,40 @@ function vignetteHtml(sceneId) {
   // xPercent:-50/yPercent:-50 transform for per-layer centering (see gsap.set below),
   // which this full-bleed inset:0 div must never receive, or it renders as an offset
   // rectangular band instead of a centered radial vignette.
-  return `<div class="vignette-overlay" style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%);"></div>`;
+  //
+  // A real rendered-frame inspection (not a code review) caught visible banding on any
+  // smooth gradient at this canvas size in this environment's headless/no-GPU Chrome —
+  // reproduced it with a bare minimal page with zero engine code, so it is a software-
+  // rasterizer limitation of the render environment, not a bug in this vignette's own
+  // CSS (radial-gradient and this inset box-shadow banded identically). The real,
+  // targeted fix is the film-grain overlay added below (grainHtml/style.filmGrain),
+  // which dithers the banding away regardless of which technique produced the gradient.
+  // Kept as box-shadow rather than reverting to radial-gradient only because it reads
+  // slightly cleaner at the frame's very corners; it was not, on its own, the fix.
+  return `<div class="vignette-overlay" style="position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 22vmin 14vmin rgba(0,0,0,0.55);"></div>`;
+}
+
+// Film grain (spec section 6: "film grain, depth effects"): a static (non-animated —
+// deterministic/seekable with zero extra cost) noise texture painted above everything
+// else in a scene. Built as an inline SVG feTurbulence filter, not a shipped image
+// asset, so it needs no network request and is identical every render. Low opacity and
+// `mix-blend-mode:overlay` keep it a subtle texture, not visible static — and, found via
+// the same real-frame inspection that caught the vignette banding above, it doubles as
+// the actual fix for that banding: dithering breaks up gradient-tile seams regardless of
+// which CSS technique produced the underlying gradient or which renderer drew it.
+// NOTE: the filter reference below must be a literal '#n', not a pre-escaped '%23n' — the
+// whole SVG string is passed through encodeURIComponent exactly once, right here, which
+// escapes the '#' itself. Writing '%23n' in the source double-escapes it: the browser
+// decodes the data URI back to literal text containing "%23n", which is not a valid
+// local fragment reference, so the filter silently fails to apply and the <rect> falls
+// back to SVG's default fill (solid black) — a bug caught only by actually looking at a
+// rendered frame (it produced a uniform dim overlay with no visible noise texture at
+// all, not a broken/missing image) and not something a code read would have caught.
+const GRAIN_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`
+)}`;
+function grainHtml() {
+  return `<div class="grain-overlay" style="position:absolute;inset:0;pointer-events:none;background-image:url(&quot;${GRAIN_SVG}&quot;);background-size:220px 220px;opacity:0.09;mix-blend-mode:overlay;"></div>`;
 }
 
 /** Animation "kind" -> a GSAP `.fromTo` call description. Kept as a tiny fixed table —
@@ -195,7 +252,19 @@ export function renderToHtml(plan, {
     const effectiveLayers = scene.layers.map((layer) => applyKineticHeadline(layer, style));
     const layersHtml = effectiveLayers.map((layer, li) => layerHtml(layer, li, si, style)).join('\n');
     const vignette = style.background === 'vignette' ? vignetteHtml(sceneId) : '';
-    scenesHtml.push(`<div id="${sceneId}" class="scene">${layersHtml}\n${vignette}</div>`);
+    // light sweep (luxury): a soft diagonal highlight painted above the scene's own layers,
+    // same non-'layer' reasoning as the vignette overlay — it must never receive the
+    // one-time per-layer centering transform. Built here (not retroactively string-spliced
+    // into scenesHtml afterwards) specifically because every layer's own HTML already
+    // contains '</div>' tags of its own — splicing by string-replacing the first '</div>'
+    // found would corrupt the first layer's markup instead of closing the scene div.
+    const lightSweep = style.lightSweep
+      ? `<div class="light-sweep" style="position:absolute;inset:0;pointer-events:none;` +
+        `background-image:linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.14) 50%, transparent 65%);` +
+        `background-size:300% 300%;background-position:160% -60%;"></div>`
+      : '';
+    const grain = style.filmGrain ? grainHtml() : '';
+    scenesHtml.push(`<div id="${sceneId}" class="scene">${layersHtml}\n${vignette}${lightSweep}${grain}</div>`);
 
     // scene-to-scene transition (skip entering scene 0, it's visible from the start).
     // enter and exit run over the exact SAME window [t, t+transDur] — not one after the
@@ -306,7 +375,21 @@ export function renderToHtml(plan, {
       }
       const sfx = sfxForKind(layer.anim.in.kind);
       if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
+
+      // Ken Burns: runs on its own independent element (see layerHtml) over the scene's
+      // whole hold, linear ('none' ease) so the drift reads as continuous camera movement
+      // rather than something that eases in/out like a content entrance would.
+      if (layer.type === 'image' && style.kenBurns) {
+        timelineOps.push(`tl.fromTo('#${id}-kb', {scale:1}, {scale:1.12, duration:${dur.toFixed(3)}, ease:'none'}, ${t.toFixed(3)});`);
+      }
     });
+
+    // the sweep's own motion (a cheap, common "premium" cue, the same trick as a
+    // shimmering logo reveal): drifts once across the hold, starting slightly in so it
+    // doesn't visually collide with the scene's own entrance transition.
+    if (style.lightSweep) {
+      timelineOps.push(`tl.to('#${sceneId} .light-sweep', {backgroundPosition:'-60% 160%', duration:${(dur * 0.8).toFixed(3)}, ease:'power1.inOut'}, ${(t + dur * 0.1).toFixed(3)});`);
+    }
 
     t += dur;
   });

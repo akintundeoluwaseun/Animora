@@ -30,6 +30,14 @@ export const STYLES = Object.freeze({
     paceMultiplier: 1.18, // slower holds — luxury ads don't rush
     introPop: false,
     kineticHeadline: false,
+    // premium-specific visual treatments (added after real user feedback that the plain
+    // flat-color/flat-text renderer read as cheap, not premium — see render.js for each):
+    glass: true,          // frosted/translucent panels for bg'd text instead of flat color
+    metallicText: true,   // headline text gets a soft gradient fill, not flat color
+    lightSweep: true,     // a slow diagonal highlight drifts across each scene once
+    kenBurns: true,       // photos get a continuous slow zoom instead of sitting static
+    filmGrain: true,      // a static noise texture — also dithers away gradient banding
+                           // seen on smooth backgrounds under some renderers (see render.js)
   },
   minimalist: {
     key: 'minimalist',
