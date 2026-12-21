@@ -61,7 +61,10 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   const used = new Set([norm(scenes[0].data.headline)]);
   const middle = [];
   f.photos.slice(0, 2).forEach((img, i) => {
-    const pool = i ? ['photo-pop', 'photo-split', 'photo-phone'] : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-phone'];
+    // 'photo-phone' stages the product inside a generic app screen with a fake content feed below it — it
+    // reads as "this business has an app", which is false for the ordinary food/retail/service business this
+    // engine mostly serves, and the feed rows are decorative placeholders with no real content either way.
+    const pool = i ? ['photo-pop', 'photo-split'] : ['photo-depth', 'photo-cinema', 'photo-pop'];
     const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : { img, kicker: f.category, headline: head };
     // prefer a piece whose headline text isn't already on screen; 'photo-pop' never repeats text, so it's always a safe fallback
     const fresh = pool.filter((p) => { const h = norm(dataFor(p).headline); return !h || !used.has(h); });
@@ -80,9 +83,11 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   middle.splice(0, middle.length, ...must, ...shuffle(middle.filter((m) => !must.includes(m))));
   // end-particles and end-draw never show a phone number, whatever data they're given (see their renderers) —
   // so when the owner gave a phone, only use an ending that actually puts it on screen. An ad that never
-  // tells someone how to reach the business has failed at the one job it had.
-  const ending = f.phone ? pick(['end-press', 'end-glass']) : pick(['end-particles', 'end-draw', 'end-glass']);
-  const end = { piece: ending, data: ending === 'end-press' ? { headline: f.sub ? f.sub.split('.')[0] + '.' : head, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' · ') } : ending === 'end-glass' ? { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone } : { mono: f.mono, name: f.name, tagline: f.place || f.category, logo: ending === 'end-particles' ? f.logo : undefined } };
+  // tells someone how to reach the business has failed at the one job it had. Of those, only end-glass has
+  // a logo badge (added alongside this fix) — so when the owner also gave a logo, that's the one to use;
+  // otherwise either works.
+  const ending = f.phone ? (f.logo ? 'end-glass' : pick(['end-press', 'end-glass'])) : pick(['end-particles', 'end-draw', 'end-glass']);
+  const end = { piece: ending, data: ending === 'end-press' ? { headline: f.sub ? f.sub.split('.')[0] + '.' : head, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' · ') } : ending === 'end-glass' ? { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone, logo: f.logo } : { mono: f.mono, name: f.name, tagline: f.place || f.category, logo: ending === 'end-particles' ? f.logo : undefined } };
   // fit the length: keep the opener and the ending, take as many middle scenes as the duration allows
   let total = DUR[opener] + DUR[ending]; const keep = [];
   for (const m of middle) { if (total + DUR[m.piece] > duration + 0.5) continue; keep.push(m); total += DUR[m.piece]; }
