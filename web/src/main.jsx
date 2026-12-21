@@ -78,24 +78,7 @@ function NotFound() {
 // old links (/dashboard?new=1) keep working
 function DashboardRedirect() { return <Navigate to={`/videos${window.location.search}`} replace />; }
 
-// The backend (database, auth, payments, AI, rendering) has been taken down for maintenance.
-// Flip this back to false once it's reconnected.
-const UNDER_MAINTENANCE = true;
-
-function Maintenance() {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-      <img src="/animora-logo.png" alt="Animora" className="mb-6 h-12 w-auto" />
-      <h1 className="text-2xl font-bold">We'll be right back</h1>
-      <p className="mt-3 max-w-sm text-ink-soft">
-        Animora is down for scheduled maintenance. Your videos and projects are safe — please check back soon.
-      </p>
-    </div>
-  );
-}
-
 function App() {
-  if (UNDER_MAINTENANCE) return <Maintenance />;
   return (
     <MotionConfig reducedMotion="user">
     <BrowserRouter>
