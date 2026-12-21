@@ -164,7 +164,13 @@ function vignetteHtml(sceneId) {
   // which dithers the banding away regardless of which technique produced the gradient.
   // Kept as box-shadow rather than reverting to radial-gradient only because it reads
   // slightly cleaner at the frame's very corners; it was not, on its own, the fix.
-  return `<div class="vignette-overlay" style="position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 22vmin 14vmin rgba(0,0,0,0.55);"></div>`;
+  // Alpha/spread brought down from an earlier, much heavier pass (0.55 alpha, 14vmin
+  // spread): caught by actually watching a full export, not just spot-checking a frame —
+  // stacked on a gradient-drift background that can legitimately pan toward a dark color
+  // by scene-end, plus a layer that has already finished its own fade-out, the old values
+  // produced a stretch of near-total black well before any scene transition even started.
+  // This is lighter specifically so "moody" never tips into "looks broken".
+  return `<div class="vignette-overlay" style="position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 18vmin 9vmin rgba(0,0,0,0.38);"></div>`;
 }
 
 // Film grain (spec section 6: "film grain, depth effects"): a static (non-animated —
@@ -201,6 +207,16 @@ function fromVars(kind) {
     // touched by an individual animation, or the layer snaps to a top-left anchor.
     case 'slide-fade': return { autoAlpha: 0, x: -140 }; // direction applied by caller via sign
     case 'pop': return { autoAlpha: 0, scale: 0.6 };
+    // scale-only pop: no autoAlpha component. For a layer that is the first thing to
+    // appear in a scene that itself fades in via an autoAlpha-based transition (crossfade,
+    // zoom-push), a normal 'pop' stacks TWO independent opacity ramps — the scene
+    // container's own fade-in and this layer's own fade-in — multiplying together into a
+    // much longer, much dimmer stretch than either alone. Found by watching a full real
+    // export, not a single frame: the compounded dip read as several hundred ms of the
+    // video going almost fully black right as the next scene was meant to be arriving.
+    // This variant still gets the scale punch, but leaves opacity entirely to the scene
+    // transition, so there is exactly one fade happening at a time.
+    case 'pop-scale': return { scale: 0.6 };
     case 'wipe-x': return { scaleX: 0 };
     default: return { autoAlpha: 0 };
   }
@@ -399,11 +415,26 @@ export function renderToHtml(plan, {
       }
 
       const from = fromVars(layer.anim.in.kind);
+      // General guard, not a per-block patch: if this layer's own entrance starts while
+      // the SCENE containing it is still being faded in by an autoAlpha-based transition
+      // (crossfade, zoom-push), don't ALSO fade this layer's own opacity from 0 — every
+      // block's first layer enters with atMs in the 80-200ms range, well inside a typical
+      // ~300-400ms transDur, so without this every single block would double-fade the
+      // instant it's the first content into a crossfading scene. Found via one concrete
+      // repro (product-showcase-frame's photo going almost invisible for the better part
+      // of a second), but the two-independent-opacity-ramps mechanism applies identically
+      // to every block's opening layer, not just that one — so the fix belongs here, once,
+      // rather than copied into every block file. Transform (scale/position) still
+      // animates; only the redundant opacity ramp is dropped, leaving the scene's own
+      // transition as the sole fade.
+      if (si > 0 && !OPAQUE_THROUGHOUT.includes(style.sceneTransition) && inAt < t + transDur) {
+        delete from.autoAlpha;
+      }
       if (layer.anim.in.kind === 'slide-fade' && layer.anim.in.from === 'right') from.x = 140;
       // "animation personality" (spec section 2/7): every style has its own default ease,
       // plus a distinct one for "pop" entrances — luxury/minimalist deliberately reuse
       // their plain ease for pop too, since bouncy overshoot reads as playful, not premium.
-      const ease = layer.anim.in.kind === 'pop' ? style.popEase : style.ease;
+      const ease = (layer.anim.in.kind === 'pop' || layer.anim.in.kind === 'pop-scale') ? style.popEase : style.ease;
       // optional static rotation (e.g. a corner "ribbon" badge) — set via GSAP's own
       // `rotation` prop on both from/to, so it composes correctly with the one-time
       // xPercent/yPercent centering below instead of being wiped out like a plain CSS
