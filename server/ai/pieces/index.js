@@ -40,7 +40,10 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   const products = [].concat(brief.products || []).map((p) => { const m = String(p).match(/^(.*?)[\s:–-]*((?:₦|N|NGN|\$)\s?[\d,.]+\s?[km]?)\s*$/i); return m ? { title: str(m[1], 34), price: m[2].replace(/^N(?=\d)/, '₦') } : { title: str(p, 34) }; });
   const priced = products.find((p) => p.price);
   const contact = str(brief.contact, 120), phone = (contact.match(/(\+?\d[\d\s-]{7,}\d)/) || [])[1] || '';
-  const place = str(brief.address || (contact.split(/[·|,]/).find((x) => /street|road|way|avenue|lagos|abuja|ibadan|lekki|ikeja|island|close|estate|plaza|mall|area/i.test(x)) || ''), 60);
+  // whatever's left of "contact" once the phone number is stripped out is the place, wherever it is — not just
+  // Lagos/Abuja-area streets. The keyword list stays as a fallback for a plain phone number with no remainder.
+  const remainder = contact.replace(phone, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '');
+  const place = str(brief.address || (remainder.length > 3 ? remainder : (contact.split(/[·|,]/).find((x) => /street|road|way|avenue|lagos|abuja|ibadan|lekki|ikeja|island|close|estate|plaza|mall|area/i.test(x)) || '')), 60);
   return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90) };
 }
 const split2 = (t) => { const w = String(t).split(/\s+/); if (w.length < 3) return w.join(' '); const k = Math.ceil(w.length / 2); return w.slice(0, k).join(' ') + '|' + w.slice(k).join(' '); };
@@ -50,11 +53,22 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   const r = mulberry(seed), pick = (a) => a[Math.floor(r() * a.length)];
   const head = f.heads[0] || f.name, key = String(head).split(/\s+/).sort((a, b) => b.length - a.length)[0] || '';
   const words = (f.features.length ? f.features : f.products.map((p) => p.title)).map((w) => w.split(/\s+/).slice(0, 2).join(' ')).slice(0, 3);
+  const norm = (s) => String(s || '').toLowerCase().replace(/\|/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const scenes = [];
   const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'title', 'title']);
   scenes.push({ piece: opener, data: opener === 'open-sweep' || opener === 'open-shapes' || opener === 'open-light' ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
+  // every headline/word already on screen, so a scene picked later can check before repeating one verbatim
+  const used = new Set([norm(scenes[0].data.headline)]);
   const middle = [];
-  f.photos.slice(0, 2).forEach((img, i) => { const p = pick(i ? ['photo-pop', 'photo-split', 'photo-phone'] : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-phone']); middle.push({ piece: p, data: p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : { img, kicker: f.category, headline: head } }); });
+  f.photos.slice(0, 2).forEach((img, i) => {
+    const pool = i ? ['photo-pop', 'photo-split', 'photo-phone'] : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-phone'];
+    const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : { img, kicker: f.category, headline: head };
+    // prefer a piece whose headline text isn't already on screen; 'photo-pop' never repeats text, so it's always a safe fallback
+    const fresh = pool.filter((p) => { const h = norm(dataFor(p).headline); return !h || !used.has(h); });
+    const p = pick(fresh.length ? fresh : ['photo-pop']);
+    const data = dataFor(p); if (data.headline) used.add(norm(data.headline));
+    middle.push({ piece: p, data });
+  });
   if (f.offer || f.priced) middle.push({ piece: 'info-price', kind: 'brand', data: { label: f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now', old: '', price: /\d/.test(f.offer) ? f.offer : f.priced?.price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } });
   if (f.when) middle.push({ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } });
   if (f.features.length >= 3) middle.push(pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }]));
@@ -64,12 +78,31 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   // the business's photo, its offer and its date always make the cut; the rest come in a different order each time
   const must = middle.filter((m, i) => (m.piece.startsWith('photo') && middle.findIndex((x) => x.piece.startsWith('photo')) === i) || m.piece === 'info-price' || m.piece === 'info-countdown');
   middle.splice(0, middle.length, ...must, ...shuffle(middle.filter((m) => !must.includes(m))));
-  const ending = f.phone ? pick(['end-press', 'end-glass', 'end-press', 'end-particles', 'end-draw']) : pick(['end-particles', 'end-draw', 'end-glass']);
+  // end-particles and end-draw never show a phone number, whatever data they're given (see their renderers) —
+  // so when the owner gave a phone, only use an ending that actually puts it on screen. An ad that never
+  // tells someone how to reach the business has failed at the one job it had.
+  const ending = f.phone ? pick(['end-press', 'end-glass']) : pick(['end-particles', 'end-draw', 'end-glass']);
   const end = { piece: ending, data: ending === 'end-press' ? { headline: f.sub ? f.sub.split('.')[0] + '.' : head, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' · ') } : ending === 'end-glass' ? { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone } : { mono: f.mono, name: f.name, tagline: f.place || f.category, logo: ending === 'end-particles' ? f.logo : undefined } };
   // fit the length: keep the opener and the ending, take as many middle scenes as the duration allows
   let total = DUR[opener] + DUR[ending]; const keep = [];
   for (const m of middle) { if (total + DUR[m.piece] > duration + 0.5) continue; keep.push(m); total += DUR[m.piece]; }
-  while (total < duration - 3) { const t = pick([{ piece: 'title', data: { kicker: f.name, headline: split2(f.heads[keep.length % Math.max(1, f.heads.length)] || head), key, sub: '' } }, { piece: 'text-cascade', data: { headline: split2(head), key, sub: f.sub } }]); keep.push(t); total += DUR[t.piece]; }
+  // keep's other middle pieces (info-price, text-slot, etc.) carry their own text, not a repeat of `head` —
+  // only re-seed `used` from them where they do echo a headline, so filling doesn't re-show that either
+  for (const m of keep) { if (m.data.headline) used.add(norm(m.data.headline)); }
+  // Filling leftover time must never put the same headline on screen twice — a one-headline business still
+  // deserves a film that doesn't visibly repeat itself. Only add a filler scene with fresh text; once nothing
+  // fresh is left, stop filling rather than loop the same words.
+  while (total < duration - 3) {
+    const candidates = [
+      { piece: 'title', data: { kicker: f.name, headline: split2(f.heads[keep.length % Math.max(1, f.heads.length)] || head), key, sub: '' } },
+      { piece: 'text-cascade', data: { headline: split2(head), key, sub: f.sub } },
+      { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : (words[0] || f.name)), tag: f.category || f.sub || f.name } },
+    ].filter((c) => !used.has(norm(c.data.headline || c.data.word)));
+    if (!candidates.length) break;
+    const t = pick(candidates);
+    used.add(norm(t.data.headline || t.data.word));
+    keep.push(t); total += DUR[t.piece];
+  }
   return { scenes: [scenes[0], ...shuffle(keep), end], energy };
 }
 
