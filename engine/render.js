@@ -31,10 +31,15 @@ function splitWords(text) {
 // new layer object; never mutates the block's own plan object, which may be reused
 // (e.g. by test.mjs rendering the same plan at multiple styles).
 function applyKineticHeadline(layer, style) {
-  if (!style.kineticHeadline) return layer;
   if (layer.type !== 'text' || layer.role !== 'headline') return layer;
   if (layer.anim?.in?.kind !== 'rise-fade' && layer.anim?.in?.kind !== 'pop') return layer;
-  return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'word-stagger' } } };
+  // "charReveal" (luxury): a slow, restrained per-character blur+fade-in, built with the
+  // real GSAP SplitText plugin — distinct from "kineticHeadline" (bold)'s word-stagger,
+  // because luxury's whole personality (see styles.js) is restraint: no bounce, no
+  // punchy word-by-word energy, just a soft, editorial reveal letter by letter.
+  if (style.charReveal) return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'char-reveal' } } };
+  if (style.kineticHeadline) return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'word-stagger' } } };
+  return layer;
 }
 
 // clamp a block-authored font-weight by the active style's weightBoost (e.g. luxury
@@ -232,6 +237,10 @@ export function renderToHtml(plan, {
   const timelineOps = [];
   const sfxEvents = [];
   let t = 0; // seconds, cumulative
+  // set true the moment any layer actually uses char-reveal — the SplitText <script> tag
+  // (and its registerPlugin call) is only emitted when something in THIS plan needs it,
+  // so a plain/bold/commercial render never pays for a plugin it doesn't use.
+  let usesSplitText = false;
 
   plan.scenes.forEach((scene, si) => {
     const dur = (scene.durationMs / 1000) * pace;
@@ -319,6 +328,32 @@ export function renderToHtml(plan, {
         return; // word-stagger is fully handled — skip the single-element path below
       }
 
+      if (layer.anim.in.kind === 'char-reveal') {
+        // luxury's restrained per-character reveal (see applyKineticHeadline above). Uses
+        // the real GSAP SplitText plugin rather than hand-splitting the string ourselves
+        // (as word-stagger does) because SplitText runs against the live, already-laid-out
+        // DOM — it gets line-wrapping, punctuation and kerning right automatically, which
+        // a naive string split can't. Built here (not pre-split in layerHtml) because
+        // SplitText needs the element to already be in the real DOM to measure it.
+        usesSplitText = true;
+        const staggerS = 0.018 * pace;
+        timelineOps.push(
+          `(function(){var sp=SplitText.create('#${id}',{type:'chars'});` +
+          `gsap.set(sp.chars,{autoAlpha:0,y:10,filter:'blur(6px)'});` +
+          `tl.to(sp.chars,{autoAlpha:1,y:0,filter:'blur(0px)',duration:${(inDur * 0.6).toFixed(3)},` +
+          `stagger:${staggerS.toFixed(4)},ease:'${style.ease}'},${inAt.toFixed(3)});})();`
+        );
+        const sfx = sfxForKind('rise-fade');
+        if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
+        if (layer.anim.out) {
+          const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+          const outAt = t + holdUntil;
+          const outDur = (layer.anim.out.durationMs / 1000) * pace;
+          timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
+        }
+        return; // char-reveal is fully handled — skip the single-element path below
+      }
+
       if (layer.anim.in.kind === 'count-up' && layer.countUp) {
         // counter (spec section 4): the container itself is never tweened for
         // opacity/position (layerHtml already rendered it visible, at its "0" frame) —
@@ -396,8 +431,15 @@ export function renderToHtml(plan, {
 
   const totalDuration = t;
 
+  // only the one SplitText tag is ever conditionally included — the other vendored
+  // plugins (DrawSVG/MorphSVG/Flip/CustomEase) aren't used by any block yet.
+  const splitTextSrc = gsapSrc.replace(/gsap\.min\.js$/, 'SplitText.min.js');
+  const pluginScripts = usesSplitText ? `<script src="${splitTextSrc}"></script>` : '';
+  const pluginRegister = usesSplitText ? `gsap.registerPlugin(SplitText);` : '';
+
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />
 <script src="${gsapSrc}"></script>
+${pluginScripts}
 <style>
   html,body{margin:0;padding:0;background:#000;overflow:hidden;}
   #stage{position:relative;width:${width}px;height:${height}px;font-family:'Inter','Helvetica Neue',Arial,sans-serif;}
@@ -420,6 +462,7 @@ ${scenesHtml.join('\n')}
   // never touched again — all later tweens animate x/y/scale, which GSAP composes with
   // this, instead of replacing it.
   gsap.set('.layer', { xPercent: -50, yPercent: -50 });
+  ${pluginRegister}
   var tl = gsap.timeline({ paused: true });
   ${timelineOps.join('\n  ')}
   tl.duration(${totalDuration.toFixed(3)});

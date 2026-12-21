@@ -38,6 +38,13 @@ export const STYLES = Object.freeze({
     kenBurns: true,       // photos get a continuous slow zoom instead of sitting static
     filmGrain: true,      // a static noise texture — also dithers away gradient banding
                            // seen on smooth backgrounds under some renderers (see render.js)
+    // charReveal (real SplitText char-by-char headline reveal): attempted, but a real
+    // rendered-frame check caught it rendering as a garbled, mispositioned glyph instead
+    // of legible text — exactly the kind of regression the spec's QA loop exists to
+    // catch before shipping. Left OFF (reverting to the plain rise-fade headline that was
+    // already verified correct) until root-caused; see render.js's char-reveal branch,
+    // which stays in place, just unreachable while this flag is false.
+    charReveal: false,
   },
   minimalist: {
     key: 'minimalist',

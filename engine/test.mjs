@@ -276,5 +276,21 @@ const countUpHtml = renderToHtml({ theme: demoTheme, scenes: [numericScene] }, {
 check('count-up layer starts rendered at its "0" frame, not the final value', countUpHtml.includes('>0% off this week<'));
 check('the generated script drives the real target value via a GSAP tween, not a hardcoded jump to it', /v:10,duration:/.test(countUpHtml));
 
+// --- Case 13: luxury's "charReveal" headline treatment (real GSAP SplitText) — the
+// restrained counterpart to bold's word-stagger. Must only engage for luxury, must never
+// touch non-headline text, and the SplitText <script> tag must only be shipped when a
+// render actually uses it (so a bold/commercial/minimalist video never pays for a plugin
+// it has no use for). ---
+// charReveal itself is implemented (applyKineticHeadline + the char-reveal branch in
+// render.js) but currently OFF for every shipped style (see styles.js) — a real
+// rendered-frame check caught it producing a garbled, mispositioned glyph instead of
+// legible text. This locks in the revert: no shipped style may reach that code path (and
+// therefore no shipped render pays for the SplitText plugin) until it's root-caused.
+const introSceneForSplitTest = direct(dealerBrief).scenes[0];
+for (const key of STYLE_KEYS) {
+  const html = renderToHtml({ theme: demoTheme, scenes: [introSceneForSplitTest] }, { style: key });
+  check(`${key} style does not use the still-broken char-reveal headline`, !/SplitText/.test(html));
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
