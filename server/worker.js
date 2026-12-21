@@ -59,15 +59,16 @@ async function runJob(job) {
       },
     });
     if (result.warnings.length) console.log(`[worker] ${job.id} warnings: ${result.warnings.join(' | ')}`);
-    // Sound is off across the whole system for now (2026-12-21): the cues didn't match what was on
-    // screen (a "whoosh" over a static frame, etc.) and need a real rework before they go back on.
-    // This is the one place every render (whichever engine built it) passes through to get audio
-    // mixed in, so turning it off here — rather than in each engine — keeps it off everywhere.
-    const SOUND_ENABLED = false;
+    // Scene sound cues (the "whoosh"-style sfx tied to beats) are still off system-wide (2026-12-21):
+    // they didn't match what was on screen and need a real rework before they go back on — so `events`
+    // is always [] below, whatever result.sfx contains. Background music is back on (2026-12-21) when
+    // the business has music attached (brief.sound === 'own', an uploaded asset with role "music") —
+    // this is the one place every render (whichever engine built it) passes through to get audio
+    // mixed in, so the same gate covers every engine.
     let finalFile = outFile;
-    if (SOUND_ENABLED && job.sfx_on !== false && (result.sfx?.length || result.music)) {
-      try { finalFile = await addSfxToVideo(outFile, path.join(dir, 'video-sfx.mp4'), result.sfx || [], job.duration_seconds, { music: result.music }); }
-      catch (e) { console.warn(`[worker] ${job.id} sound effects skipped:`, e.message); finalFile = outFile; }
+    if (job.sfx_on !== false && result.music) {
+      try { finalFile = await addSfxToVideo(outFile, path.join(dir, 'video-sfx.mp4'), [], job.duration_seconds, { music: result.music }); }
+      catch (e) { console.warn(`[worker] ${job.id} music mix skipped:`, e.message); finalFile = outFile; }
     }
 
     const [thumb] = await snapshotFrames(job.code_html, [Math.min(2, job.duration_seconds / 4)], { aspectRatio: job.aspect_ratio, scale: 0.4 }).catch(() => [null]);

@@ -47,12 +47,10 @@ try {
         .then((r) => { if (r.cancelled) controller.abort(); }).catch(() => {});
     },
   });
-  // Sound is off across the whole system for now (2026-12-21, see server/worker.js) — same gate here
-  // so a serverless/GitHub-Actions render doesn't quietly re-add it through this second code path.
-  const SOUND_ENABLED = false;
-  // sound mixing and the thumbnail run side by side
-  const withSound = SOUND_ENABLED && job.sfx && (result.sfx?.length || result.music)
-    ? addSfxToVideo(outFile, path.join(dir, 'video-sfx.mp4'), result.sfx || [], job.duration, { music: result.music }).catch((e) => { console.warn('sound skipped:', e.message); return outFile; })
+  // Scene sound cues stay off here too (see server/worker.js) — always pass [] for events. Music is back
+  // on when the business has one attached (job.music / result.music), same gate as the in-process worker.
+  const withSound = job.sfx && result.music
+    ? addSfxToVideo(outFile, path.join(dir, 'video-sfx.mp4'), [], job.duration, { music: result.music }).catch((e) => { console.warn('sound skipped:', e.message); return outFile; })
     : Promise.resolve(outFile);
   const thumbSent = thumbFrom(outFile, Math.min(2, job.duration / 4)).then((t) => (t ? post('/thumb', t, 'image/jpeg') : null)).catch(() => {});
   const finalFile = await withSound;
