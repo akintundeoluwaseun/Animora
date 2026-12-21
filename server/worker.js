@@ -59,9 +59,13 @@ async function runJob(job) {
       },
     });
     if (result.warnings.length) console.log(`[worker] ${job.id} warnings: ${result.warnings.join(' | ')}`);
-    // sound effects: mix the animation's cues into the MP4 (unless switched off for this video)
+    // Sound is off across the whole system for now (2026-12-21): the cues didn't match what was on
+    // screen (a "whoosh" over a static frame, etc.) and need a real rework before they go back on.
+    // This is the one place every render (whichever engine built it) passes through to get audio
+    // mixed in, so turning it off here — rather than in each engine — keeps it off everywhere.
+    const SOUND_ENABLED = false;
     let finalFile = outFile;
-    if (job.sfx_on !== false && (result.sfx?.length || result.music)) {
+    if (SOUND_ENABLED && job.sfx_on !== false && (result.sfx?.length || result.music)) {
       try { finalFile = await addSfxToVideo(outFile, path.join(dir, 'video-sfx.mp4'), result.sfx || [], job.duration_seconds, { music: result.music }); }
       catch (e) { console.warn(`[worker] ${job.id} sound effects skipped:`, e.message); finalFile = outFile; }
     }
