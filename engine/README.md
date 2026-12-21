@@ -18,20 +18,25 @@ cool" printed as on-screen text). This rebuild narrows the AI's job on purpose.
   copies the style note into a content slot.
 - **`theme.js`** — a fixed set of paired color themes, picked deterministically from the
   brief (no per-render randomness).
-- **`styles.js`** — the visual style system: 4 creative directions (luxury & premium,
-  modern minimalist, bold & energetic, clean commercial advertising), each fixing its own
-  easing, text tracking/weight, corner-radius language, background treatment, scene
-  transition and overall pacing. Orthogonal to `theme.js` — color and style are picked
-  independently, so any of the 4 color palettes works with any of the 4 styles.
-- **`transitions.js`** — the scene-to-scene transition engine. Fixed, pre-built behaviors
-  (crossfade, directional wipe, zoom-push, slide-push, iris-circle) — same reasoning as the
-  block library: the AI picks one via a style, it never improvises a transition at render
-  time. Enter and exit always run over the exact same time window (a real, found-and-fixed
-  bug: scheduling exit to finish just before enter starts made every crossfade dip almost
-  to pure black at its midpoint — exactly the defect the spec warns against by name). Wipe,
-  iris and slide-push reveal via clip-path/position rather than opacity, so the incoming
-  scene renders fully opaque throughout (`render.js`'s `OPAQUE_THROUGHOUT` list) and has no
-  exit op of its own (the incoming reveal already fully covers the outgoing scene).
+- **`styles.js`** — the visual style system: all 16 creative directions from the spec's
+  rollout list are now shipped (luxury, minimalist, bold, commercial, cinematic, editorial,
+  playful, tech, retro, streetwear, nature, gaming, corporate, festive, glitch, elegant),
+  each fixing its own easing, text tracking/weight, corner-radius language, background
+  treatment, scene transition, headline entrance mode, decor, and overall pacing.
+  Orthogonal to `theme.js` — color and style are picked independently, so any color palette
+  works with any style.
+- **`transitions.js`** — the scene-to-scene transition engine. 13 of the spec's ~20 fixed,
+  pre-built behaviors so far (crossfade, wipe-x/-y, zoom-push, slide-push/-push-y,
+  iris-circle/-square, diagonal-wipe, corner-wipe, blur-dissolve, flash-cut) — same
+  reasoning as the block library: the AI picks one via a style, it never improvises a
+  transition at render time. Enter and exit for the fade-based ones always run over the
+  exact same time window (a real, found-and-fixed bug: scheduling exit to finish just
+  before enter starts made every crossfade dip almost to pure black at its midpoint —
+  exactly the defect the spec warns against by name); flash-cut is the one deliberate
+  exception (see its own comment in the file — it dips to a flash color, not black, by
+  design). The clip-path/transform ones reveal the incoming scene fully opaque throughout
+  (`OPAQUE_THROUGHOUT_TRANSITIONS`, now exported from `transitions.js` itself) and have no
+  exit op of their own (the incoming reveal already fully covers the outgoing scene).
 - **`qa.js`** — runs on every assembled plan before it's rendered: checks every slot is
   filled, text isn't too long for its box, and every photo still carries its own (not
   someone else's) caption. Fails → regenerate, never ship a broken video.
@@ -124,20 +129,20 @@ value, not a jump) and that it settles on the exact real number at the end.
 
 ## What's not built yet
 
-- More typography animation modes beyond word-stagger and count-up (character-by-character,
-  masked text) — `applyKineticHeadline` in `render.js` is the one seam to extend for a new
-  headline mode; count-up's pattern (a dedicated `anim.in.kind`, special-cased early in the
-  per-layer animation loop, same as word-stagger) is the template for a new non-headline one.
-- The remaining 12 visual-style families from the full spec (luxury/minimalist/bold/
-  commercial ship first, per the spec's own rollout order) — `styles.js` is additive, one
-  object per style, so this is straightforward whenever it's wanted. (Note: "commercial" is
-  both a visual-style name in `styles.js` and a block-category name in `blocks/index.js` —
-  same word, two different, unrelated axes: one is creative direction, the other is what
-  kind of scene a block is. Worth double-checking which one a future change means.)
-- More scene transitions beyond crossfade/wipe-x/zoom-push/slide-push/iris-circle (the spec
-  lists ~20; these 5 are real, distinct, tested implementations, not placeholders for the
-  rest — `crossfade` is implemented and available via `resolveTransition` but no style
-  currently defaults to it, now that all 4 styles have a unique transition of their own).
+- Word-stagger, count-up, char-reveal (SplitText), and mask-reveal (a panel wiping off a
+  fully-formed headline) are all shipped now. Still open: a few more non-headline
+  typography modes the spec gestures at beyond these four — `applyKineticHeadline` in
+  `render.js` is the one seam to extend for a new headline mode; count-up's pattern (a
+  dedicated `anim.in.kind`, special-cased early in the per-layer animation loop) is the
+  template for a new non-headline one.
+- All 16 visual-style families from the spec are shipped. (Note: "commercial" is both a
+  visual-style name in `styles.js` and a block-category name in `blocks/index.js` — same
+  word, two different, unrelated axes: one is creative direction, the other is what kind of
+  scene a block is. Worth double-checking which one a future change means.)
+- 13 of the spec's ~20 scene transitions are shipped (see `transitions.js`'s own header
+  comment for the current list) — still room for a handful more (e.g. a venetian-blinds
+  sweep, a radial/clock wipe) whenever there's a reason to; `styles.js` is additive, so
+  wiring a new one into a style is a one-line change once it exists.
 - A second music bed / more sfx variety (there's one of each right now, used in every
   video) — easy to add once there's a reason to (e.g. a "mood" selector).
 - Real AI copywriting for blank content fields (right now `director.js` uses a plain,
