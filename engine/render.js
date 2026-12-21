@@ -39,6 +39,12 @@ function applyKineticHeadline(layer, style) {
   // because luxury's whole personality (see styles.js) is restraint: no bounce, no
   // punchy word-by-word energy, just a soft, editorial reveal letter by letter.
   if (style.charReveal) return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'char-reveal' } } };
+  // "maskReveal" (corporate): a solid panel covers the headline from the instant it's
+  // visible, then wipes away to reveal text that was there, fully formed, the whole time —
+  // distinct from every other headline mode here, which all build the text up (by word,
+  // by character, by rise/pop). A case-study/corporate-deck staple: confident and exact,
+  // not "animated text" so much as "a cover being pulled off something already finished".
+  if (style.maskReveal) return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'mask-reveal' } } };
   if (style.kineticHeadline) return { ...layer, anim: { ...layer.anim, in: { ...layer.anim.in, kind: 'word-stagger' } } };
   return layer;
 }
@@ -170,7 +176,17 @@ function layerHtml(layer, i, sceneIdx, style, theme) {
       : layer.anim?.in?.kind === 'count-up' && layer.countUp
       ? esc(`${layer.countUp.prefix}0${layer.countUp.suffix}`)
       : esc(layer.text);
-    return `<div id="${id}" class="layer text" style="${posStyle}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};${colorCss}text-align:${layer.style.align};${bg}${border}${radius}${padding}">${body}</div>`;
+    // mask-reveal (corporate): the text renders fully formed and visible from the start —
+    // it's the nested `${id}-mask` panel sitting on top of it (position:relative on this
+    // wrapper so the mask's inset:0 resolves against the text's own box, not the page)
+    // that's animated (in the per-layer loop below), wiping away to reveal what was
+    // already there. `position:relative` only changes the containing-block math for the
+    // mask; it doesn't affect this div's own left/top/xPercent/yPercent positioning.
+    const maskPanel = layer.anim?.in?.kind === 'mask-reveal'
+      ? `<div id="${id}-mask" style="position:absolute;inset:0;background:${theme?.accent || '#111'};transform-origin:100% 50%;"></div>`
+      : '';
+    const wrapperPos = maskPanel ? 'position:relative;' : '';
+    return `<div id="${id}" class="layer text" style="${posStyle}${wrapperPos}font-size:${f};font-weight:${weight};letter-spacing:${style.tracking};${colorCss}text-align:${layer.style.align};${bg}${border}${radius}${padding}">${body}${maskPanel}</div>`;
   }
   if (layer.type === 'image') {
     const w = layer.size?.w || '70%', h = layer.size?.h || '40%';
@@ -574,6 +590,29 @@ export function renderToHtml(plan, {
           timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
         }
         return; // draw-line is fully handled — skip the single-element path below
+      }
+
+      if (layer.anim.in.kind === 'mask-reveal') {
+        // mask-reveal (see applyKineticHeadline + layerHtml above): the outer div (#id) is
+        // rendered already visible/full-size and full TEXT by layerHtml — same "container
+        // is just a positioning wrapper" pattern as word-stagger/char-reveal/draw-line —
+        // and the whole entrance is the nested `${id}-mask` panel shrinking away
+        // (scaleX 1->0, anchored at its right edge via the transform-origin already set in
+        // the markup) to reveal the real text that was sitting beneath it all along. A
+        // quick autoAlpha fade-in on the outer div (same 0.1s pattern as draw-line) keeps
+        // the solid mask panel itself from popping into view before this layer's own
+        // entrance time.
+        timelineOps.push(`tl.fromTo('#${id}', {autoAlpha:0}, {autoAlpha:1, duration:0.1}, ${inAt.toFixed(3)});`);
+        timelineOps.push(`tl.fromTo('#${id}-mask', {scaleX:1}, {scaleX:0, duration:${inDur.toFixed(3)}, ease:'${style.ease}'}, ${(inAt + 0.1).toFixed(3)});`);
+        const sfx = sfxForKind('wipe-x');
+        if (sfx) sfxEvents.push({ k: sfx.k, t: inAt + 0.1, v: sfx.v });
+        const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+        const outAt = t + holdUntil;
+        if (layer.anim.out) {
+          const outDur = (layer.anim.out.durationMs / 1000) * pace;
+          timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
+        }
+        return; // mask-reveal is fully handled — skip the single-element path below
       }
 
       const from = fromVars(layer.anim.in.kind);

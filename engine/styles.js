@@ -384,6 +384,9 @@ export const STYLES = Object.freeze({
     glowHalo: false,
     wordEmphasis: false,
     drawOnUnderline: false,
+    maskReveal: true, // a panel wiping off a fully-formed headline reads as "the finished
+                       // result, unveiled" — the confident, case-study-deck move, and the
+                       // one headline mode here that doesn't build text up piece by piece
   },
   festive: {
     key: 'festive',

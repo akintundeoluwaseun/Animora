@@ -457,5 +457,25 @@ check('OPAQUE_THROUGHOUT_TRANSITIONS lists every clip-path/transform-reveal tran
 check('flash-cut and blur-dissolve are correctly NOT in OPAQUE_THROUGHOUT_TRANSITIONS (they fade via autoAlpha/filter)',
   !OPAQUE_THROUGHOUT_TRANSITIONS.includes('flash-cut') && !OPAQUE_THROUGHOUT_TRANSITIONS.includes('blur-dissolve'));
 
+// --- Case 22: mask-reveal — a new headline entrance mode (spec section 4) distinct from
+// every other one here: the text is fully formed and present from the start, and a solid
+// panel wipes away (shrinking via scaleX, not fading) to reveal it, rather than the text
+// itself building up word-by-word/char-by-char/rise-fade. ---
+{
+  const styleKey = 'corporate';
+  const style = resolveStyle(styleKey);
+  const html = renderToHtml(stylePlan, { width: 1080, height: 1920, style: styleKey });
+  check('corporate style opts into maskReveal', style.maskReveal === true);
+  check('corporate headline renders a nested mask panel, not word/char spans', /id="[^"]*-mask" style="position:absolute;inset:0;/.test(html) && !/class="word"/.test(html));
+  check('corporate headline mask wipes via scaleX 1->0 (a shrink, not a fade)', /\{scaleX:1\}, \{scaleX:0, duration:/.test(html));
+  check('corporate headline is NOT a plain rise-fade/pop (mask-reveal actually replaced it)', !/fromTo\('#l-\d+-\d+', \{autoAlpha:0, y:/.test(html.match(/id="l-0-0"[\s\S]{0,400}/)?.[0] || ''));
+}
+{
+  // a style that doesn't opt in must keep its normal headline entrance — no mask panel,
+  // no stray scaleX wipe, same discipline as the drawOnUnderline/glossyCta opt-in checks.
+  const html = renderToHtml(stylePlan, { width: 1080, height: 1920, style: 'bold' });
+  check('bold style (no maskReveal) has no mask panel at all', !/class="mask-block"|-mask" style="position:absolute;inset:0;background:/.test(html));
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
