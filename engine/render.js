@@ -198,6 +198,29 @@ function grainHtml() {
 
 /** Animation "kind" -> a GSAP `.fromTo` call description. Kept as a tiny fixed table —
  *  blocks may only use these, so the renderer never has to interpret free-form AI output. */
+// Idle motion: without this, a layer enters, sits completely frozen for its whole hold,
+// then exits — which reads as a slideshow with transitions bookending static slides, not
+// as motion graphics (this is the exact complaint: watched output, not a guess). Real
+// motion-design templates keep something moving at all times, even during a "hold" — a
+// slow breathe, a slow drift. This adds a small continuous back-and-forth over the hold
+// window, AFTER the entrance finishes and BEFORE the exit starts, so it never fights
+// either. Deliberately NOT `repeat:-1` (infinite): a GSAP timeline containing an
+// infinite-repeat child has an infinite `tl.duration()`, which would break anything
+// relying on the plan's total duration (the export pipeline seeks/records to that length).
+// Instead the repeat count is computed to roughly fill the real available span, then stop.
+function idleMotionOp(id, startAt, endAt, variant) {
+  const span = Math.max(0, endAt - startAt);
+  if (span < 0.9) return null; // too short to read as intentional motion rather than a twitch
+  const half = variant === 'shape' ? 0.9 : 1.3; // one-way (there OR back) duration, seconds
+  const cycles = Math.max(1, Math.floor(span / (half * 2)));
+  const repeat = cycles - 1; // GSAP: total plays across the tween's life = repeat + 1
+  const prop = variant === 'shape' ? 'scale' : 'y';
+  const toVal = variant === 'shape' ? 1.05 : -6;
+  const fromObj = { [prop]: variant === 'shape' ? 1 : 0 };
+  const toObj = { [prop]: toVal, duration: half, ease: 'sine.inOut', yoyo: true, repeat };
+  return `tl.fromTo('#${id}', ${JSON.stringify(fromObj)}, ${JSON.stringify(toObj)}, ${startAt.toFixed(3)});`;
+}
+
 function fromVars(kind) {
   switch (kind) {
     case 'rise-fade': return { autoAlpha: 0, y: 26 };
@@ -335,12 +358,18 @@ export function renderToHtml(plan, {
         });
         const sfx = sfxForKind('word-stagger');
         if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
+        const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+        const outAt = t + holdUntil;
         if (layer.anim.out) {
-          const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
-          const outAt = t + holdUntil;
           const outDur = (layer.anim.out.durationMs / 1000) * pace;
           timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
         }
+        // the container itself was never tweened above (only the individual words were) —
+        // safe to give it a slow idle bob for the rest of the hold, once every word has
+        // finished landing, so the headline keeps a hint of life instead of going static.
+        const lastWordIn = inAt + ((words.length - 1) * staggerMs) / 1000 + wordDur;
+        const idleOp = idleMotionOp(id, lastWordIn, outAt, 'text');
+        if (idleOp) timelineOps.push(idleOp);
         return; // word-stagger is fully handled — skip the single-element path below
       }
 
@@ -376,12 +405,16 @@ export function renderToHtml(plan, {
         );
         const sfx = sfxForKind('rise-fade');
         if (sfx) sfxEvents.push({ k: sfx.k, t: inAt, v: sfx.v });
+        const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+        const outAt = t + holdUntil;
         if (layer.anim.out) {
-          const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
-          const outAt = t + holdUntil;
           const outDur = (layer.anim.out.durationMs / 1000) * pace;
           timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
         }
+        // SplitText restructured the children but left the parent #id itself alone — safe
+        // to idle-bob the parent once the char reveal has finished landing.
+        const idleOp = idleMotionOp(id, inAt + inDur * 0.6, outAt, 'text');
+        if (idleOp) timelineOps.push(idleOp);
         return; // char-reveal is fully handled — skip the single-element path below
       }
 
@@ -448,9 +481,9 @@ export function renderToHtml(plan, {
       // are deliberately absent here (and from every `from` above): they're owned by the
       // one-time gsap.set() below and must stay untouched by every later tween.
       timelineOps.push(`tl.fromTo('#${id}', ${JSON.stringify(from)}, ${JSON.stringify(toVars)}, ${inAt.toFixed(3)});`);
+      const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
+      const outAt = t + holdUntil;
       if (layer.anim.out) {
-        const holdUntil = layer.anim.hold?.untilMs ? (layer.anim.hold.untilMs / 1000) * pace : (dur - transDur);
-        const outAt = t + holdUntil;
         const outDur = (layer.anim.out.durationMs / 1000) * pace;
         timelineOps.push(`tl.to('#${id}', {autoAlpha:0, duration:${outDur.toFixed(3)}}, ${outAt.toFixed(3)});`);
       }
@@ -462,6 +495,15 @@ export function renderToHtml(plan, {
       // rather than something that eases in/out like a content entrance would.
       if (layer.type === 'image' && style.kenBurns) {
         timelineOps.push(`tl.fromTo('#${id}-kb', {scale:1}, {scale:1.12, duration:${dur.toFixed(3)}, ease:'none'}, ${t.toFixed(3)});`);
+      } else {
+        // Every other layer (and an image with no Ken Burns) gets a small idle bob/breathe
+        // instead of sitting perfectly frozen for its whole hold — see idleMotionOp above.
+        // This is the direct fix for "it's a text slideshow, not motion graphics": entrance
+        // + frozen hold + exit is exactly a slideshow; something moving throughout the
+        // hold is what reads as motion design instead.
+        const variant = layer.type === 'shape' ? 'shape' : 'text';
+        const idleOp = idleMotionOp(id, inAt + inDur, outAt, variant);
+        if (idleOp) timelineOps.push(idleOp);
       }
     });
 

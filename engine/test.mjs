@@ -292,5 +292,18 @@ for (const key of STYLE_KEYS) {
   check(`${key} style does not use the still-broken char-reveal headline`, !/SplitText/.test(html));
 }
 
+// --- Case 14: idle motion during holds — the direct fix for "it's a text slideshow, not
+// motion graphics" (explicit user feedback after actually watching the exported videos).
+// A layer that enters, sits completely frozen, then exits reads as a slideshow with
+// transitions; something should keep moving through the hold in every style. ---
+for (const key of STYLE_KEYS) {
+  const html = renderToHtml(stylePlan, { width: 1080, height: 1920, style: key });
+  check(`${key} style keeps something moving during holds (yoyo idle motion present)`, /yoyo":true/.test(html) || /yoyo:true/.test(html));
+  // the one real way to get this wrong: an infinite-repeat tween inside a GSAP timeline
+  // makes that timeline's own duration Infinity, which would break the export pipeline's
+  // seek/record-to-duration logic. Idle motion must always use a bounded repeat count.
+  check(`${key} style's idle motion never uses an infinite GSAP repeat (repeat:-1)`, !/repeat":-1/.test(html) && !/repeat:-1/.test(html));
+}
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
