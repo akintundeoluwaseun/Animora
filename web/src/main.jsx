@@ -32,7 +32,6 @@ const Render = lazy(() => import('./pages/Render.jsx'));
 const Pricing = lazy(() => import('./pages/Pricing.jsx'));
 const Checkout = lazy(() => import('./pages/Checkout.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
-const EnginePreview = lazy(() => import('./pages/EnginePreview.jsx'));
 
 // After a new version is deployed, the old page's files are gone: reload once to get the new ones.
 window.addEventListener('vite:preloadError', (e) => {
@@ -95,26 +94,8 @@ function Maintenance() {
   );
 }
 
-// Reachable even while the rest of the app is under maintenance, so the rebuilt video
-// engine (schema -> director -> qa -> render -> exportVideo) can be tried on its own
-// without reopening the whole (backend-dependent) app to everyone else.
-function MaintenanceWithEnginePreview() {
-  return (
-    <BrowserRouter>
-      <ErrorBoundary>
-        <Suspense fallback={<PageLoader />}>
-          <Routes>
-            <Route path="/engine-preview" element={<EnginePreview />} />
-            <Route path="*" element={<Maintenance />} />
-          </Routes>
-        </Suspense>
-      </ErrorBoundary>
-    </BrowserRouter>
-  );
-}
-
 function App() {
-  if (UNDER_MAINTENANCE) return <MaintenanceWithEnginePreview />;
+  if (UNDER_MAINTENANCE) return <Maintenance />;
   return (
     <MotionConfig reducedMotion="user">
     <BrowserRouter>

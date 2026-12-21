@@ -7,7 +7,6 @@ import { prepareFastCapture } from './fastCapture.js';
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 
 const SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350], 'A4': [1240, 1754] };
-export const VIDEO_SIZES = SIZES; // exposed so callers can build the matching HTML at the exact same size
 const SR = 44100;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
