@@ -44,7 +44,7 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   // Lagos/Abuja-area streets. The keyword list stays as a fallback for a plain phone number with no remainder.
   const remainder = contact.replace(phone, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '');
   const place = str(brief.address || (remainder.length > 3 ? remainder : (contact.split(/[·|,]/).find((x) => /street|road|way|avenue|lagos|abuja|ibadan|lekki|ikeja|island|close|estate|plaza|mall|area/i.test(x)) || '')), 60);
-  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90) };
+  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), testimonial: brief.testimonial, stat: brief.stat };
 }
 const split2 = (t) => { const w = String(t).split(/\s+/); if (w.length < 3) return w.join(' '); const k = Math.ceil(w.length / 2); return w.slice(0, k).join(' ') + '|' + w.slice(k).join(' '); };
 
@@ -74,6 +74,10 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   });
   if (f.offer || f.priced) middle.push({ piece: 'info-price', kind: 'brand', data: { label: f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now', old: '', price: /\d/.test(f.offer) ? f.offer : f.priced?.price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } });
   if (f.when) middle.push({ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } });
+  // a real review and a real number the owner can stand behind — never written by us, only ever shown
+  // when the owner actually typed one in, so the ad never claims a review or a stat that doesn't exist.
+  if (f.testimonial) middle.push({ piece: 'info-quote', data: { quote: f.testimonial.quote, name: f.testimonial.name || f.name, role: f.testimonial.role } });
+  if (f.stat) middle.push({ piece: 'info-stat', data: { value: f.stat.value, suffix: f.stat.suffix, label: f.stat.label } });
   if (f.features.length >= 3) middle.push(pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }]));
   if (words.length >= 2) middle.push(pick([{ piece: 'text-slot', data: { lead: 'Always', words } }, { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } }, { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } }, { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } }]));
   // the "how do I actually reach you" moment deserves more than one look: a map pin isn't the only way

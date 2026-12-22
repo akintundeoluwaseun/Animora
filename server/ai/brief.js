@@ -37,6 +37,11 @@ export function cleanBrief(b = {}) {
     // flyer-only answers
     flyerType: (Array.isArray(b.flyerType) ? list(b.flyerType) : b.flyerType ? [str(b.flyerType, 60)] : []).map((x) => str(x, 60)).filter(Boolean).slice(0, 3), offer: str(b.offer, 60), when: str(b.when, 120), layout: ['photo', 'type', 'price', 'auto'].includes(b.layout) ? b.layout : undefined,
     extra: str(b.extra, 3000), done: !!b.done, mode: ['steps', 'paste'].includes(b.mode) ? b.mode : undefined, pasted: b.pasted ? true : undefined, pasteText: str(b.pasteText, 6000),
+    // a real quote from a real customer, and a real number the owner can back up (years trading, orders
+    // served, delivery time...) — both optional, and both left out entirely unless the owner actually
+    // typed them in. Never invented: a made-up review or a made-up stat is just a lie in the ad.
+    testimonial: b.testimonial && typeof b.testimonial === 'object' && str(b.testimonial.quote, 200) ? { quote: str(b.testimonial.quote, 200), name: str(b.testimonial.name, 60), role: str(b.testimonial.role, 60) } : undefined,
+    stat: b.stat && typeof b.stat === 'object' && str(b.stat.value, 20) && str(b.stat.label, 80) ? { value: str(b.stat.value, 20), suffix: str(b.stat.suffix, 10), label: str(b.stat.label, 80) } : undefined,
     colorMode: ['style', 'logo', 'own'].includes(b.colorMode) ? b.colorMode : undefined, picturesDone: b.picturesDone ? true : undefined,
     // signature templates (After Effects-style recipes); 'auto' or empty means the library mixes its own film
     template: b.template === 'auto' || TEMPLATE_IDS.includes(b.template) ? b.template : undefined,

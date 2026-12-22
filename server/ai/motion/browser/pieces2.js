@@ -17,18 +17,21 @@
     family: 'info', label: 'Stat counter', tags: { energy: 'medium' }, dur: 3.6,
     build(ctx, L, t0, d) {
       const { W, H, U, look } = ctx, ink = inkOn(ctx, L.dataset.kind);
+      // a brand-kind background is centred on look.A itself -- a fill drawn in that same colour would
+      // sit right on top of its own backdrop and all but disappear, so on brand use the (contrast-safe) ink.
+      const onBrand = L.dataset.kind === 'brand';
       const style = ctx.pick('stat:style' + salt(ctx), ['ring', 'bar', 'plain', 'ring']);
       const n = +String(d.value || 98).replace(/[^\d.]/g, '') || 98, suffix = d.suffix ?? '%';
       const cy = H * 0.43, R = W * 0.3;
       if (style === 'ring') {
         const s = sv('svg', { width: R * 2.4, height: R * 2.4, viewBox: '0 0 240 240', style: `position:absolute;left:${W / 2 - R * 1.2}px;top:${cy - R * 1.2}px;transform:rotate(-90deg);` }, L);
         sv('circle', { cx: 120, cy: 120, r: 100, fill: 'none', stroke: rgba(ink, 0.1), 'stroke-width': 14 }, s);
-        const arc = sv('circle', { cx: 120, cy: 120, r: 100, fill: 'none', stroke: look.A, 'stroke-width': 14, 'stroke-linecap': 'round' }, s);
+        const arc = sv('circle', { cx: 120, cy: 120, r: 100, fill: 'none', stroke: onBrand ? ink : look.A, 'stroke-width': 14, 'stroke-linecap': 'round' }, s);
         const len = 2 * Math.PI * 100; arc.style.strokeDasharray = len; arc.style.strokeDashoffset = len;
         ctx.tl.to(arc.style, { strokeDashoffset: len * (1 - Math.min(1, n / (suffix === '%' ? 100 : n * 1.1))), duration: 1.8, ease: 'power3.out' }, t0 + 0.3);
       } else if (style === 'bar') {
         const bar = el('div', `position:absolute;left:${90 * U}px;right:${90 * U}px;top:${cy + R * 0.75}px;height:${26 * U}px;border-radius:${13 * U}px;background:${rgba(ink, 0.1)};overflow:hidden;`, L);
-        const fill = el('div', `height:100%;width:100%;background:linear-gradient(90deg, ${look.A}, ${look.A2});transform-origin:0 50%;transform:scaleX(0);border-radius:inherit;`, bar);
+        const fill = el('div', `height:100%;width:100%;background:${onBrand ? ink : `linear-gradient(90deg, ${look.A}, ${look.A2})`};transform-origin:0 50%;transform:scaleX(0);border-radius:inherit;`, bar);
         ctx.tl.to(fill, { scaleX: Math.min(1, n / (suffix === '%' ? 100 : n * 1.1)), duration: 1.8, ease: 'power3.out' }, t0 + 0.3);
       }
       const num = el('div', `position:absolute;left:0;right:0;top:${cy}px;transform:translateY(-55%);text-align:center;font-family:${look.display};font-weight:${look.dw};font-size:${style === 'plain' ? 330 * U : 230 * U}px;line-height:1;letter-spacing:-.04em;color:${ink};`, L);
@@ -48,11 +51,19 @@
     family: 'info', label: 'Customer review', tags: { energy: 'calm' }, dur: 4.2,
     build(ctx, L, t0, d) {
       const { W, H, U, look } = ctx, ink = inkOn(ctx, L.dataset.kind), dark = L.dataset.kind !== 'light';
+      // on a vivid, full-bleed brand-colour background, a barely-there glass card (right for a neutral dark
+      // scene) reads as almost no card at all -- text and card blend into the same colour. There, go for an
+      // opaque card in whichever direction actually contrasts with the text colour we're about to put on it.
+      const onBrand = L.dataset.kind === 'brand', inkIsLight = ink !== '#111114';
+      const cardBg = onBrand ? (inkIsLight ? 'rgba(0,0,0,.4)' : 'rgba(255,255,255,.94)') : (dark ? rgba('#FFFFFF', 0.08) : '#FFFFFF');
       const style = ctx.pick('quote:style' + salt(ctx), ['card', 'bubble', 'marks']);
-      const box = el('div', `position:absolute;left:${80 * U}px;right:${80 * U}px;top:50%;padding:${style === 'marks' ? 0 : 70 * U}px ${style === 'marks' ? 0 : 60 * U}px;border-radius:${style === 'bubble' ? 60 * U : 44 * U}px;${style === 'marks' ? '' : `background:${dark ? rgba('#FFFFFF', 0.08) : '#FFFFFF'};box-shadow:0 ${40 * U}px ${90 * U}px ${-30 * U}px rgba(0,0,0,.4);border:${2 * U}px solid ${rgba(ink, 0.08)};`}`, L);
+      const box = el('div', `position:absolute;left:${80 * U}px;right:${80 * U}px;top:50%;padding:${style === 'marks' ? 0 : 70 * U}px ${style === 'marks' ? 0 : 60 * U}px;border-radius:${style === 'bubble' ? 60 * U : 44 * U}px;${style === 'marks' ? '' : `background:${cardBg};box-shadow:0 ${40 * U}px ${90 * U}px ${-30 * U}px rgba(0,0,0,.4);border:${2 * U}px solid ${rgba(ink, 0.08)};`}`, L);
       if (style === 'bubble') el('div', `position:absolute;left:${110 * U}px;bottom:${-40 * U}px;width:${80 * U}px;height:${80 * U}px;background:inherit;transform:rotate(45deg);`, box);
-      if (style === 'marks') el('div', `font-family:Georgia, serif;font-size:${380 * U}px;line-height:.7;height:${200 * U}px;color:${look.A};`, box, '&ldquo;');
-      const stars = el('div', `display:flex;gap:${10 * U}px;margin-bottom:${30 * U}px;`, box, Array.from({ length: 5 }, () => icon('star', 56 * U, look.A2 === '#FFFFFF' ? look.A : look.A2).replace('fill="none"', `fill="${look.A2 === '#FFFFFF' ? look.A : look.A2}"`)).join(''));
+      if (style === 'marks') el('div', `font-family:Georgia, serif;font-size:${380 * U}px;line-height:.7;height:${200 * U}px;color:${onBrand ? ink : look.A};`, box, '&ldquo;');
+      // the star colour only has to beat two backgrounds: the card (cardBg) on brand kind, or the usual
+      // near-white/near-black glass card otherwise -- pick whichever brand colour actually stands out on it.
+      const starColor = onBrand ? ink : (look.A2 === '#FFFFFF' ? look.A : look.A2);
+      const stars = el('div', `display:flex;gap:${10 * U}px;margin-bottom:${30 * U}px;`, box, Array.from({ length: 5 }, () => icon('star', 56 * U, starColor).replace('fill="none"', `fill="${starColor}"`)).join(''));
       const q = el('div', `font-family:${look.display};font-weight:${Math.min(700, look.dw)};font-size:${70 * U}px;line-height:1.18;letter-spacing:-.02em;color:${ink};`, box);
       const words = String(d.quote || '').split(/\s+/).map((w) => el('span', 'display:inline-block;margin-right:.24em;', q, esc(w)));
       const who = el('div', `display:flex;align-items:center;gap:${20 * U}px;margin-top:${40 * U}px;font-family:${look.ui};`, box, `<span style="width:${86 * U}px;height:${86 * U}px;border-radius:50%;background:linear-gradient(135deg, ${look.A}, ${look.A2});display:grid;place-items:center;color:${on(look.A)};font-weight:800;font-size:${36 * U}px">${esc(String(d.name || 'A')[0])}</span><span><b style="display:block;font-size:${38 * U}px;color:${ink}">${esc(d.name || '')}</b><span style="font-size:${30 * U}px;color:${rgba(ink, 0.6)}">${esc(d.role || '')}</span></span>`);
