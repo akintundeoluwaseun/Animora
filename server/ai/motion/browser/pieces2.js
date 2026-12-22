@@ -148,6 +148,36 @@
     },
   };
 
+  // 17b. DM thread: a little chat screen plays out the question every customer asks, then answers it —
+  // "is this still available / how much is it" — ending on the owner's own reply, in their own brand color.
+  P['info-chat'] = {
+    family: 'info', label: 'DM thread', tags: { energy: 'calm' }, dur: 4.4,
+    build(ctx, L, t0, d) {
+      const { W, H, U, look } = ctx, ink = inkOn(ctx, L.dataset.kind), dark = L.dataset.kind !== 'light';
+      const screen = el('div', `position:absolute;left:${64 * U}px;right:${64 * U}px;top:${H * 0.17}px;bottom:${H * 0.1}px;border-radius:${52 * U}px;background:${dark ? '#17161C' : '#F3F2F7'};box-shadow:0 ${40 * U}px ${90 * U}px ${-30 * U}px rgba(0,0,0,.5);overflow:hidden;`, L);
+      const head = el('div', `display:flex;align-items:center;gap:${20 * U}px;padding:${36 * U}px ${40 * U}px;border-bottom:${1.5 * U}px solid ${rgba(ink, 0.08)};`, screen, `<span style="width:${72 * U}px;height:${72 * U}px;border-radius:50%;flex:none;background:linear-gradient(135deg, ${look.A}, ${look.A2});display:grid;place-items:center;color:${on(look.A)};font-weight:800;font-size:${30 * U}px;font-family:${look.ui}">${esc(String(d.brand || 'A')[0])}</span><span style="font-family:${look.ui};font-weight:700;font-size:${34 * U}px;color:${ink};">${esc(d.brand || '')}</span>`);
+      el('span', `width:${18 * U}px;height:${18 * U}px;border-radius:50%;background:#2ECC71;box-shadow:0 0 0 ${4 * U}px ${dark ? '#17161C' : '#F3F2F7'};margin-left:auto;`, head);
+      const feed = el('div', `padding:${36 * U}px ${44 * U}px;display:flex;flex-direction:column;gap:${26 * U}px;`, screen);
+      const bubble = (text, mine) => el('div', `align-self:${mine ? 'flex-end' : 'flex-start'};max-width:78%;padding:${26 * U}px ${34 * U}px;border-radius:${38 * U}px;${mine ? `border-bottom-right-radius:${10 * U}px;background:${look.A};color:${on(look.A)};` : `border-bottom-left-radius:${10 * U}px;background:${dark ? rgba('#FFFFFF', 0.1) : '#FFFFFF'};color:${ink};`}font-family:${look.ui};font-weight:600;font-size:${36 * U}px;line-height:1.28;opacity:0;`, feed, esc(text));
+      const b1 = bubble(d.q1 || 'Hi, is this available?', false);
+      const dots = el('div', `align-self:flex-start;display:flex;gap:${10 * U}px;padding:${26 * U}px ${30 * U}px;border-radius:${38 * U}px;border-bottom-left-radius:${10 * U}px;background:${dark ? rgba('#FFFFFF', 0.1) : '#FFFFFF'};opacity:0;`, feed, [0, 1, 2].map((i) => `<span class="dot${i}" style="width:${16 * U}px;height:${16 * U}px;border-radius:50%;background:${rgba(ink, 0.45)};display:inline-block;"></span>`).join(''));
+      const b2 = bubble(d.q2 || 'How much is it?', false);
+      const b3 = bubble(d.a || 'Yes! Message us to order.', true);
+      ctx.tl.fromTo(screen, { y: 100 * U, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'expo.out' }, t0);
+      void head;
+      const pop = (el2, time) => { ctx.tl.fromTo(el2, { opacity: 0, y: 24 * U, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'back.out(2.2)' }, time); ctx.sfx.push({ t: time, k: 'pop', v: 0.4 }); };
+      pop(b1, t0 + 0.5);
+      ctx.tl.fromTo(dots, { opacity: 0 }, { opacity: 1, duration: 0.2 }, t0 + 1.05).to(dots, { opacity: 0, duration: 0.2 }, t0 + 1.75);
+      [0, 1, 2].forEach((i) => ctx.tl.to(dots.children[i], { y: -8 * U, duration: 0.25, ease: 'power1.inOut', yoyo: true, repeat: 3 }, t0 + 1.05 + i * 0.1));
+      pop(b2, t0 + 1.95);
+      pop(b3, t0 + 2.75);
+      ctx.sfx.push({ t: t0 + 2.75, k: 'chime', v: 0.6 });
+      ctx.tl.to(screen, { opacity: 0.4, duration: 0.6, ease: 'power2.in' }, t0 + this.dur - 0.5);
+      void W; void H;
+      return t0 + this.dur;
+    },
+  };
+
   // 18. Before / after: a divider sweeps across the photo, from dull to finished.
   P['photo-split'] = {
     family: 'photo', label: 'Before / after', tags: { energy: 'medium' }, dur: 4.0,

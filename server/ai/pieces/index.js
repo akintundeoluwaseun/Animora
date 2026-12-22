@@ -18,7 +18,7 @@ const SIZES = { '9:16': [1080, 1920], '4:5': [1080, 1350] };
 export const TEMPLATE_IDS = ['type-reactor', 'luxury-product', 'hud-tech', 'liquid-chrome', 'sports-hype', 'swiss-editorial', 'visualizer', 'cinematic-logo'];
 const TPL_SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350] };
 export const isTemplateBrief = (brief) => TEMPLATE_IDS.includes(brief?.template);
-const DUR = { 'open-depth': 3.8, 'open-sweep': 3.6, 'open-split': 3.4, 'open-shapes': 3.8, 'open-light': 3.8, title: 3.6, 'text-cascade': 3.2, 'text-slot': 4.2, 'text-marquee': 3.8, 'text-stack': 3.6, 'photo-depth': 3.8, 'photo-pop': 4.0, 'photo-split': 4.0, 'photo-phone': 4.2, 'photo-cinema': 4.0, 'info-price': 3.6, 'info-checks': 3.8, 'info-stat': 3.6, 'info-quote': 4.2, 'info-tiles': 3.8, 'info-countdown': 4.0, 'info-location': 3.8, 'info-compare': 3.8, 'end-particles': 4.2, 'end-press': 4.2, 'end-draw': 4.0, 'end-glass': 4.0 };
+const DUR = { 'open-depth': 3.8, 'open-sweep': 3.6, 'open-split': 3.4, 'open-shapes': 3.8, 'open-light': 3.8, title: 3.6, 'text-cascade': 3.2, 'text-slot': 4.2, 'text-marquee': 3.8, 'text-stack': 3.6, 'photo-depth': 3.8, 'photo-pop': 4.0, 'photo-split': 4.0, 'photo-phone': 4.2, 'photo-cinema': 4.0, 'info-price': 3.6, 'info-checks': 3.8, 'info-stat': 3.6, 'info-quote': 4.2, 'info-tiles': 3.8, 'info-countdown': 4.0, 'info-location': 3.8, 'info-chat': 4.4, 'info-compare': 3.8, 'end-particles': 4.2, 'end-press': 4.2, 'end-draw': 4.0, 'end-glass': 4.0 };
 const DARK_ONLY = new Set(['photo-depth', 'photo-cinema', 'open-light', 'end-glass']);
 
 export const isPieces = (html) => /window\.PIECES_FILM = /.test(String(html || ''));
@@ -76,7 +76,16 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   if (f.when) middle.push({ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } });
   if (f.features.length >= 3) middle.push(pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }]));
   if (words.length >= 2) middle.push(pick([{ piece: 'text-slot', data: { lead: 'Always', words } }, { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } }, { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } }, { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } }]));
-  if (f.place) middle.push({ piece: 'info-location', data: { kicker: 'Find us', place: f.place, hours: '' } });
+  // the "how do I actually reach you" moment deserves more than one look: a map pin isn't the only way
+  // to show it, and a business with no address at all still gets a chance to answer the question every
+  // real customer asks in the DMs ("is this available", "how much") before they ever call.
+  {
+    const q2 = f.priced ? `How much is the ${f.priced.title.toLowerCase()}?` : f.products[0] ? `How much is the ${f.products[0].title.toLowerCase()}?` : f.category ? `How much for ${f.category.toLowerCase()}?` : 'How much is it?';
+    const a = f.priced ? `${f.priced.price} only — ${f.cta}` : f.cta;
+    const moments = [{ piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } }];
+    if (f.place) moments.push({ piece: 'info-location', data: { kicker: 'Find us', place: f.place, hours: '' } });
+    middle.push(pick(moments));
+  }
   const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
   // the business's photo, its offer and its date always make the cut; the rest come in a different order each time
   const must = middle.filter((m, i) => (m.piece.startsWith('photo') && middle.findIndex((x) => x.piece.startsWith('photo')) === i) || m.piece === 'info-price' || m.piece === 'info-countdown');
