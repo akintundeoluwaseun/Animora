@@ -42,6 +42,9 @@ export function cleanBrief(b = {}) {
     // typed them in. Never invented: a made-up review or a made-up stat is just a lie in the ad.
     testimonial: b.testimonial && typeof b.testimonial === 'object' && str(b.testimonial.quote, 200) ? { quote: str(b.testimonial.quote, 200), name: str(b.testimonial.name, 60), role: str(b.testimonial.role, 60) } : undefined,
     stat: b.stat && typeof b.stat === 'object' && str(b.stat.value, 20) && str(b.stat.label, 80) ? { value: str(b.stat.value, 20), suffix: str(b.stat.suffix, 10), label: str(b.stat.label, 80) } : undefined,
+    // four more of the same: real opening hours, a real handle to follow, a real delivery/pickup note, a
+    // real "limited stock"/"ends soon" line -- every one optional, every one left out unless the owner typed it.
+    hours: str(b.hours, 60) || undefined, social: str(b.social, 40) || undefined, delivery: str(b.delivery, 70) || undefined, urgency: str(b.urgency, 40) || undefined,
     colorMode: ['style', 'logo', 'own'].includes(b.colorMode) ? b.colorMode : undefined, picturesDone: b.picturesDone ? true : undefined,
     // signature templates (After Effects-style recipes); 'auto' or empty means the library mixes its own film
     template: b.template === 'auto' || TEMPLATE_IDS.includes(b.template) ? b.template : undefined,

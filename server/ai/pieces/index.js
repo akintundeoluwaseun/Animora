@@ -11,15 +11,30 @@ import { geminiGenerate } from '../../engine/gemini.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'browser');
 let RUNTIME = null;
-const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
+const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'pieces3.js', 'pieces4.js', 'pieces5.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
 export const PIECES_ASPECTS = ['9:16'];   // the library is laid out for vertical video; other sizes use the Motion engine
 const SIZES = { '9:16': [1080, 1920], '4:5': [1080, 1350] };
 // the eight signature templates (recipes live in motion/browser/signature.js); they work at every size
 export const TEMPLATE_IDS = ['type-reactor', 'luxury-product', 'hud-tech', 'liquid-chrome', 'sports-hype', 'swiss-editorial', 'visualizer', 'cinematic-logo'];
 const TPL_SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350] };
 export const isTemplateBrief = (brief) => TEMPLATE_IDS.includes(brief?.template);
-const DUR = { 'open-depth': 3.8, 'open-sweep': 3.6, 'open-split': 3.4, 'open-shapes': 3.8, 'open-light': 3.8, title: 3.6, 'text-cascade': 3.2, 'text-slot': 4.2, 'text-marquee': 3.8, 'text-stack': 3.6, 'photo-depth': 3.8, 'photo-pop': 4.0, 'photo-split': 4.0, 'photo-phone': 4.2, 'photo-cinema': 4.0, 'info-price': 3.6, 'info-checks': 3.8, 'info-stat': 3.6, 'info-quote': 4.2, 'info-tiles': 3.8, 'info-countdown': 4.0, 'info-location': 3.8, 'info-chat': 4.4, 'info-compare': 3.8, 'end-particles': 4.2, 'end-press': 4.2, 'end-draw': 4.0, 'end-glass': 4.0 };
-const DARK_ONLY = new Set(['photo-depth', 'photo-cinema', 'open-light', 'end-glass']);
+const DUR = {
+  'open-depth': 3.8, 'open-sweep': 3.6, 'open-split': 3.4, 'open-shapes': 3.8, 'open-light': 3.8, 'open-glow': 3.8, 'open-grid': 3.6, 'open-burst': 3.6, 'open-paper': 3.8,
+  title: 3.6, 'text-cascade': 3.2, 'text-slot': 4.2, 'text-marquee': 3.8, 'text-stack': 3.6, 'text-typewriter': 3.8, 'text-highlight': 3.4, 'text-split-color': 3.4, 'text-confetti': 3.2,
+  'photo-depth': 3.8, 'photo-pop': 4.0, 'photo-split': 4.0, 'photo-phone': 4.2, 'photo-cinema': 4.0, 'photo-grid': 4.0, 'photo-reveal': 3.8, 'photo-frame': 4.0, 'photo-stack': 4.2,
+  'info-price': 3.6, 'info-checks': 3.8, 'info-stat': 3.6, 'info-quote': 4.2, 'info-tiles': 3.8, 'info-countdown': 4.0, 'info-location': 3.8, 'info-chat': 4.4, 'info-compare': 3.8,
+  'info-menu': 4.2, 'info-receipt': 4.2, 'info-tag': 3.6, 'info-calendar': 4.0, 'info-category': 3.6, 'info-call': 3.8, 'info-badges': 3.8, 'info-guarantee': 3.6, 'info-hours': 3.6, 'info-social': 3.4, 'info-delivery': 3.6, 'info-flash': 3.4,
+  'end-particles': 4.2, 'end-press': 4.2, 'end-draw': 4.0, 'end-glass': 4.0, 'end-ticket': 4.2, 'end-card': 4.0, 'end-stamp': 4.0, 'end-sign': 4.2, 'end-receipt': 4.2, 'end-confetti': 4.2,
+};
+// end-sign's neon-glow look assumes a dark backdrop (its sub-line is a fixed near-white) -- on a light or
+// brand-colour background that would be unreadable, and a neon sign on a bright background makes no visual
+// sense anyway, so it always gets the same neutral dark background photo-depth/photo-cinema/open-light/end-glass do.
+const DARK_ONLY = new Set(['photo-depth', 'photo-cinema', 'open-light', 'end-glass', 'end-sign']);
+// these endings put the owner's phone number on screen (unlike end-particles/end-draw/end-stamp/end-confetti,
+// which never show it) -- so when the owner gave a phone, only pick from this list.
+const PHONE_ENDINGS = ['end-press', 'end-glass', 'end-ticket', 'end-card', 'end-sign', 'end-receipt'];
+// endings that never show a phone -- fine for a business with no phone to show, or that gave none.
+const NO_PHONE_ENDINGS = ['end-particles', 'end-draw', 'end-glass', 'end-stamp', 'end-confetti'];
 
 export const isPieces = (html) => /window\.PIECES_FILM = /.test(String(html || ''));
 export const readPieces = (html) => { const m = String(html || '').match(/window\.PIECES_FILM = (.*);\n/); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } };
@@ -44,7 +59,7 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   // Lagos/Abuja-area streets. The keyword list stays as a fallback for a plain phone number with no remainder.
   const remainder = contact.replace(phone, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '');
   const place = str(brief.address || (remainder.length > 3 ? remainder : (contact.split(/[·|,]/).find((x) => /street|road|way|avenue|lagos|abuja|ibadan|lekki|ikeja|island|close|estate|plaza|mall|area/i.test(x)) || '')), 60);
-  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), testimonial: brief.testimonial, stat: brief.stat };
+  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), testimonial: brief.testimonial, stat: brief.stat, hours: str(brief.hours, 60), social: str(brief.social, 40), delivery: str(brief.delivery, 70), urgency: str(brief.urgency, 40) };
 }
 const split2 = (t) => { const w = String(t).split(/\s+/); if (w.length < 3) return w.join(' '); const k = Math.ceil(w.length / 2); return w.slice(0, k).join(' ') + '|' + w.slice(k).join(' '); };
 
@@ -55,8 +70,9 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   const words = (f.features.length ? f.features : f.products.map((p) => p.title)).map((w) => w.split(/\s+/).slice(0, 2).join(' ')).slice(0, 3);
   const norm = (s) => String(s || '').toLowerCase().replace(/\|/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const scenes = [];
-  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'title', 'title']);
-  scenes.push({ piece: opener, data: opener === 'open-sweep' || opener === 'open-shapes' || opener === 'open-light' ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
+  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title', 'title']);
+  const plainOpeners = new Set(['open-sweep', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst']);
+  scenes.push({ piece: opener, data: plainOpeners.has(opener) ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : opener === 'open-paper' ? { headline: f.name, sub: f.category || f.sub, kicker: f.category } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
   // every headline/word already on screen, so a scene picked later can check before repeating one verbatim
   const used = new Set([norm(scenes[0].data.headline)]);
   const middle = [];
@@ -64,22 +80,36 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     // 'photo-phone' stages the product inside a generic app screen with a fake content feed below it — it
     // reads as "this business has an app", which is false for the ordinary food/retail/service business this
     // engine mostly serves, and the feed rows are decorative placeholders with no real content either way.
-    const pool = i ? ['photo-pop', 'photo-split'] : ['photo-depth', 'photo-cinema', 'photo-pop'];
-    const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : { img, kicker: f.category, headline: head };
+    // with a second photo in hand, a scene can show both at once (grid / stacked deck) instead of just
+    // the one picture alone -- real extra variety for a business that sent in more than one shot.
+    const pool = i ? (f.photos.length >= 2 ? ['photo-pop', 'photo-split', 'photo-grid', 'photo-stack'] : ['photo-pop', 'photo-split']) : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-reveal', 'photo-frame'];
+    const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : p === 'photo-reveal' ? { img, headline: f.sub || head } : p === 'photo-frame' ? { img, caption: f.sub || head } : (p === 'photo-grid' || p === 'photo-stack') ? { img: f.photos[0], img2: f.photos[1], headline: f.sub || head } : { img, kicker: f.category, headline: head };
     // prefer a piece whose headline text isn't already on screen; 'photo-pop' never repeats text, so it's always a safe fallback
     const fresh = pool.filter((p) => { const h = norm(dataFor(p).headline); return !h || !used.has(h); });
     const p = pick(fresh.length ? fresh : ['photo-pop']);
     const data = dataFor(p); if (data.headline) used.add(norm(data.headline));
     middle.push({ piece: p, data });
   });
-  if (f.offer || f.priced) middle.push({ piece: 'info-price', kind: 'brand', data: { label: f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now', old: '', price: /\d/.test(f.offer) ? f.offer : f.priced?.price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } });
-  if (f.when) middle.push({ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } });
+  if (f.offer || f.priced) {
+    const label = f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now', price = /\d/.test(f.offer) ? f.offer : f.priced?.price;
+    // the price burst isn't the only way to show an offer -- a swinging price tag reads the same facts differently
+    middle.push(pick([{ piece: 'info-price', kind: 'brand', data: { label, old: '', price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } }, { piece: 'info-tag', data: { label, price, cta: f.cta } }]));
+  }
+  if (f.when) middle.push(pick([{ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } }, { piece: 'info-calendar', data: { kicker: 'Coming up', sub: f.when, month: f.category || f.name } }]));
   // a real review and a real number the owner can stand behind — never written by us, only ever shown
   // when the owner actually typed one in, so the ad never claims a review or a stat that doesn't exist.
   if (f.testimonial) middle.push({ piece: 'info-quote', data: { quote: f.testimonial.quote, name: f.testimonial.name || f.name, role: f.testimonial.role } });
   if (f.stat) middle.push({ piece: 'info-stat', data: { value: f.stat.value, suffix: f.stat.suffix, label: f.stat.label } });
-  if (f.features.length >= 3) middle.push(pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }]));
-  if (words.length >= 2) middle.push(pick([{ piece: 'text-slot', data: { lead: 'Always', words } }, { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } }, { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } }, { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } }]));
+  // the same four other optional facts: only ever shown if the owner actually typed them in.
+  if (f.hours) middle.push({ piece: 'info-hours', data: { kicker: "Today's hours", hours: f.hours } });
+  if (f.social) middle.push({ piece: 'info-social', data: { kicker: 'Follow us', handle: f.social } });
+  if (f.delivery) middle.push({ piece: 'info-delivery', data: { text: f.delivery } });
+  if (f.urgency) middle.push({ piece: 'info-flash', data: { text: f.urgency } });
+  if (f.features.length >= 3) middle.push(pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }, { piece: 'info-badges', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-guarantee', data: { text: f.features[0], name: f.name } }]));
+  if (f.category) middle.push({ piece: 'info-category', data: { name: f.name, category: f.category, sub: f.sub } });
+  // 2+ priced items read well as a menu or a receipt -- a different way to show the same product list.
+  if (f.products.filter((p) => p.price).length >= 2) { const items = f.products.filter((p) => p.price).slice(0, 4); middle.push(pick([{ piece: 'info-menu', data: { kicker: f.category || 'Menu', items } }, { piece: 'info-receipt', data: { name: f.name, category: f.category, items, total: f.priced?.price || items[items.length - 1].price } }])); }
+  if (words.length >= 2) middle.push(pick([{ piece: 'text-slot', data: { lead: 'Always', words } }, { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } }, { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } }, { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } }, { piece: 'text-typewriter', data: { headline: split2(head) } }, { piece: 'text-highlight', data: { headline: split2(head), key } }, { piece: 'text-split-color', data: { headline: (words[0] || f.name) + '|' + (words[1] || f.category || '') } }, { piece: 'text-confetti', data: { word: words[0] || f.name, tag: f.category } }]));
   // the "how do I actually reach you" moment deserves more than one look: a map pin isn't the only way
   // to show it, and a business with no address at all still gets a chance to answer the question every
   // real customer asks in the DMs ("is this available", "how much") before they ever call.
@@ -88,19 +118,35 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     const a = f.priced ? `${f.priced.price} only — ${f.cta}` : f.cta;
     const moments = [{ piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } }];
     if (f.place) moments.push({ piece: 'info-location', data: { kicker: 'Find us', place: f.place, hours: '' } });
+    if (f.phone) moments.push({ piece: 'info-call', data: { kicker: f.cta, phone: f.phone, name: f.name } });
     middle.push(pick(moments));
   }
   const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
   // the business's photo, its offer and its date always make the cut; the rest come in a different order each time
-  const must = middle.filter((m, i) => (m.piece.startsWith('photo') && middle.findIndex((x) => x.piece.startsWith('photo')) === i) || m.piece === 'info-price' || m.piece === 'info-countdown');
+  const must = middle.filter((m, i) => (m.piece.startsWith('photo') && middle.findIndex((x) => x.piece.startsWith('photo')) === i) || m.piece === 'info-price' || m.piece === 'info-tag' || m.piece === 'info-countdown' || m.piece === 'info-calendar');
   middle.splice(0, middle.length, ...must, ...shuffle(middle.filter((m) => !must.includes(m))));
   // end-particles and end-draw never show a phone number, whatever data they're given (see their renderers) —
   // so when the owner gave a phone, only use an ending that actually puts it on screen. An ad that never
   // tells someone how to reach the business has failed at the one job it had. Of those, only end-glass has
   // a logo badge (added alongside this fix) — so when the owner also gave a logo, that's the one to use;
   // otherwise either works.
-  const ending = f.phone ? (f.logo ? 'end-glass' : pick(['end-press', 'end-glass'])) : pick(['end-particles', 'end-draw', 'end-glass']);
-  const end = { piece: ending, data: ending === 'end-press' ? { headline: f.sub ? f.sub.split('.')[0] + '.' : head, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' · ') } : ending === 'end-glass' ? { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone, logo: f.logo } : { mono: f.mono, name: f.name, tagline: f.place || f.category, logo: ending === 'end-particles' ? f.logo : undefined } };
+  // end-glass is the only ending with a logo badge, so when the owner gave a logo, use that one; otherwise
+  // pick from whichever endings fit (ones that show a phone number if the owner gave one, since an ad that
+  // never says how to reach the business has failed at the one job it had).
+  const ending = f.logo ? 'end-glass' : pick(f.phone ? PHONE_ENDINGS : NO_PHONE_ENDINGS);
+  const endData = {
+    'end-press': { headline: f.sub ? f.sub.split('.')[0] + '.' : head, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' · ') },
+    'end-glass': { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone, logo: f.logo },
+    'end-particles': { mono: f.mono, name: f.name, tagline: f.place || f.category, logo: f.logo },
+    'end-draw': { mono: f.mono, name: f.name, tagline: f.place || f.category },
+    'end-ticket': { name: f.name, cta: f.cta, phone: f.phone },
+    'end-card': { name: f.name, category: f.category, phone: f.phone, place: f.place },
+    'end-stamp': { mono: f.mono, name: f.name, cta: f.cta },
+    'end-sign': { cta: f.cta, phone: f.phone, name: f.name },
+    'end-receipt': { name: f.name, where: [f.place, f.category].filter(Boolean).join(' · '), cta: f.cta || 'Thank you for your order', phone: f.phone },
+    'end-confetti': { name: f.name, cta: f.cta },
+  };
+  const end = { piece: ending, data: endData[ending] || endData['end-press'] };
   // fit the length: keep the opener and the ending, take as many middle scenes as the duration allows
   let total = DUR[opener] + DUR[ending]; const keep = [];
   for (const m of middle) { if (total + DUR[m.piece] > duration + 0.5) continue; keep.push(m); total += DUR[m.piece]; }
