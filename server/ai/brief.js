@@ -66,6 +66,7 @@ function readable(colors, chosen) {
 // ---------------------------------------------------------------------------
 export function briefToPlanRules(brief, { assets = [], limits = { minSeconds: 15, maxSeconds: 300 }, palette = null } = {}) {
   const b = cleanBrief(brief);
+  const askedForLength = b.duration !== undefined;   // did the owner actually set a length, or are we guessing one?
   let D = Math.max(limits.minSeconds || 15, Math.min(limits.maxSeconds || 300, b.duration || 20));
   const images = assets.filter((a) => a.kind === 'image');
   const logo = images.find((a) => a.role === 'logo');
@@ -92,9 +93,11 @@ export function briefToPlanRules(brief, { assets = [], limits = { minSeconds: 15
   add('cta', [action, phone || site, otherActions.join(' · '), place].filter(Boolean), 1.2, logo ? [{ asset: logo.name, placement: 'corner', fit: 'contain' }] : []);
 
   // More answers = a longer video: every scene gets at least ~3.5 s, up to the plan's maximum length.
+  // But only when the owner left the length up to us — if they picked a length, that's the length,
+  // and we fit the content to it (dropping scenes) rather than quietly stretching their video past what they asked for.
   const maxD = limits.maxSeconds || 300;
-  D = Math.max(D, Math.min(maxD, Math.ceil((scenes.length * 3.5) / 5) * 5));
-  // drop middle scenes only if the plan's maximum is still too short for them (keep hook, brand and CTA)
+  if (!askedForLength) D = Math.max(D, Math.min(maxD, Math.ceil((scenes.length * 3.5) / 5) * 5));
+  // drop middle scenes when there isn't enough time for them all (keep hook, brand and CTA)
   while (scenes.length > 3 && D / scenes.length < 3) scenes.splice(scenes.length - 2, 1);
   const total = scenes.reduce((a, s) => a + s.weight, 0);
   let t = 0;
