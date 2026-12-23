@@ -13,6 +13,11 @@ import { config } from '../../config.js';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'browser');
 let RUNTIME = null;
 const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'pieces3.js', 'pieces4.js', 'pieces5.js', 'pieces6.js', 'pieces7.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
+// every one of the 94 pieces is already hand-tagged with its own energy ('calm'/'medium'/'high') right in its
+// browser-side definition -- real variety the composer never actually looked at before now. Read straight out
+// of the same source files rather than kept as a second, hand-maintained list that could drift out of sync.
+let PIECE_ENERGY = null;
+const pieceEnergy = () => (PIECE_ENERGY ||= Object.fromEntries([...runtime().matchAll(/P\['([\w-]+)'\]\s*=\s*\{[^]*?tags:\s*\{\s*energy:\s*'(\w+)'/g)].map((m) => [m[1], m[2]])));
 export const PIECES_ASPECTS = ['9:16'];   // the library is laid out for vertical video; other sizes use the Motion engine
 const SIZES = { '9:16': [1080, 1920], '4:5': [1080, 1350] };
 // the eight signature templates (recipes live in motion/browser/signature.js); they work at every size
@@ -104,8 +109,24 @@ async function writeHookCopy(f) {
 }
 
 /** Choose the pieces for this business and this seed, and fill each with the business's own words. */
-export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'medium' }) {
-  const r = mulberry(seed), pick = (a) => a[Math.floor(r() * a.length)];
+export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'medium', intensity = null }) {
+  const r = mulberry(seed);
+  const ENERGY = pieceEnergy();
+  // an owner who picked an explicit feel for the ad (not "auto") speaks louder than the colour look's own
+  // default energy; map their four options onto the three tags every piece already carries.
+  const fromIntensity = { elegant: 'calm', aggressive: 'high', mechanical: 'medium', fluid: 'medium' }[intensity];
+  const targetEnergy = fromIntensity || energy;
+  // every option can still be drawn -- this never narrows the variety -- a candidate tagged the business's
+  // own target energy is just twice as likely to win the draw, and one tagged the opposite energy half as
+  // likely; when the target is 'medium' (the common, no-strong-opinion case) every weight is neutral, so
+  // this behaves exactly as before. Untagged entries (a bare string with no piece behind it) stay neutral too.
+  const weightOf = (name) => { const e = ENERGY[name]; if (!e || e === 'medium' || targetEnergy === 'medium') return 1; return e === targetEnergy ? 2 : 0.5; };
+  const pick = (a) => {
+    const w = a.map((o) => weightOf(typeof o === 'string' ? o : o.piece));
+    let x = r() * w.reduce((s, v) => s + v, 0);
+    for (let i = 0; i < a.length; i++) { x -= w[i]; if (x <= 0) return a[i]; }
+    return a[a.length - 1];
+  };
   const head = f.heads[0] || f.name, key = String(head).split(/\s+/).sort((a, b) => b.length - a.length)[0] || '';
   const words = (f.features.length ? f.features : f.products.map((p) => p.title)).map((w) => w.split(/\s+/).slice(0, 2).join(' ')).slice(0, 3);
   const norm = (s) => String(s || '').toLowerCase().replace(/\|/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -132,7 +153,7 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     const fresh = pool.filter((p) => { const h = norm(dataFor(p).headline); return !h || !used.has(h); });
     const p = pick(fresh.length ? fresh : ['photo-pop']);
     const data = dataFor(p); if (data.headline) used.add(norm(data.headline));
-    middle.push({ piece: p, data });
+    middle.push({ piece: p, data, pri: 2 });
   });
   // 3+ photos is a business showing off a *range*, not just extra shots of one thing -- a perfume seller's
   // different scents, a shop's different colourways. The pair above only ever touches the first two, so a
@@ -142,7 +163,7 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   if (f.photos.length >= 3) {
     const photos = f.photos.slice(0, 6);
     const labels = f.products.length === photos.length ? f.products.map((p) => p.title) : null;
-    middle.push({ piece: 'photo-variants', data: { photos, labels, kicker: 'More to choose from', headline: f.sub || head } });
+    middle.push({ piece: 'photo-variants', data: { photos, labels, kicker: 'More to choose from', headline: f.sub || head }, pri: 4 });
   }
   if (f.offer || f.priced) {
     // a real figure to show -- an actual price, or an offer that itself contains a number ("50% off").
@@ -154,29 +175,30 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     const price = hasFigure ? (/\d/.test(f.offer) ? f.offer : f.priced?.price) : f.offer;
     const opts = [{ piece: 'info-tag', data: { label, price, cta: f.cta } }];
     if (hasFigure) opts.push({ piece: 'info-price', kind: 'brand', data: { label, old: '', price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } });
-    middle.push(pick(opts));
+    middle.push({ ...pick(opts), pri: 5 });
   }
-  if (f.when) middle.push(pick([{ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } }, { piece: 'info-calendar', data: { kicker: 'Coming up', sub: f.when, month: f.category || f.name } }]));
+  if (f.when) middle.push({ ...pick([{ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } }, { piece: 'info-calendar', data: { kicker: 'Coming up', sub: f.when, month: f.category || f.name } }]), pri: 5 });
   // a real review and a real number the owner can stand behind — never written by us, only ever shown
   // when the owner actually typed one in, so the ad never claims a review or a stat that doesn't exist.
-  if (f.testimonial) middle.push({ piece: 'info-quote', data: { quote: f.testimonial.quote, name: f.testimonial.name || f.name, role: f.testimonial.role } });
-  if (f.stat) middle.push({ piece: 'info-stat', data: { value: f.stat.value, suffix: f.stat.suffix, label: f.stat.label } });
+  // Both are rare, hard-won facts -- when duration is tight, these should be among the last things trimmed.
+  if (f.testimonial) middle.push({ piece: 'info-quote', data: { quote: f.testimonial.quote, name: f.testimonial.name || f.name, role: f.testimonial.role }, pri: 5 });
+  if (f.stat) middle.push({ piece: 'info-stat', data: { value: f.stat.value, suffix: f.stat.suffix, label: f.stat.label }, pri: 5 });
   // the same four other optional facts: only ever shown if the owner actually typed them in.
-  if (f.hours) middle.push({ piece: 'info-hours', data: { kicker: "Today's hours", hours: f.hours } });
+  if (f.hours) middle.push({ piece: 'info-hours', data: { kicker: "Today's hours", hours: f.hours }, pri: 2 });
   // "Follow us" only fits an actual handle (@name) -- a plain domain (a website the owner gave) reads oddly
   // under that word, so it gets its own, correct invitation instead.
   if (f.social) {
     const clean = f.social.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
     const isUrl = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(clean) && !clean.startsWith('@');
-    middle.push({ piece: 'info-social', data: { kicker: isUrl ? 'Visit us online' : 'Follow us', handle: clean } });
+    middle.push({ piece: 'info-social', data: { kicker: isUrl ? 'Visit us online' : 'Follow us', handle: clean }, pri: 2 });
   }
-  if (f.delivery) middle.push({ piece: 'info-delivery', data: { text: f.delivery } });
-  if (f.urgency) middle.push({ piece: 'info-flash', data: { text: f.urgency } });
-  if (f.features.length >= 3) middle.push(pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }, { piece: 'info-badges', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-guarantee', data: { text: f.features[0], name: f.name } }]));
-  if (f.category) middle.push({ piece: 'info-category', data: { name: f.name, category: f.category, sub: f.sub } });
+  if (f.delivery) middle.push({ piece: 'info-delivery', data: { text: f.delivery }, pri: 2 });
+  if (f.urgency) middle.push({ piece: 'info-flash', data: { text: f.urgency }, pri: 2 });
+  if (f.features.length >= 3) middle.push({ ...pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }, { piece: 'info-badges', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-guarantee', data: { text: f.features[0], name: f.name } }]), pri: 4 });
+  if (f.category) middle.push({ piece: 'info-category', data: { name: f.name, category: f.category, sub: f.sub }, pri: 2 });
   // 2+ priced items read well as a menu or a receipt -- a different way to show the same product list.
-  if (f.products.filter((p) => p.price).length >= 2) { const items = f.products.filter((p) => p.price).slice(0, 4); middle.push(pick([{ piece: 'info-menu', data: { kicker: f.category || 'Menu', items } }, { piece: 'info-receipt', data: { name: f.name, category: f.category, items, total: f.priced?.price || items[items.length - 1].price } }])); }
-  if (words.length >= 2) middle.push(pick([
+  if (f.products.filter((p) => p.price).length >= 2) { const items = f.products.filter((p) => p.price).slice(0, 4); middle.push({ ...pick([{ piece: 'info-menu', data: { kicker: f.category || 'Menu', items } }, { piece: 'info-receipt', data: { name: f.name, category: f.category, items, total: f.priced?.price || items[items.length - 1].price } }]), pri: 4 }); }
+  if (words.length >= 2) middle.push({ ...pick([
     { piece: 'text-slot', data: { lead: 'Always', words } },
     { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } },
     { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } },
@@ -193,7 +215,7 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     { piece: 'text-scramble', data: { headline: split2(head), key } },
     { piece: 'text-flip', data: { headline: split2(head), sub: f.sub } },
     { piece: 'text-underline', data: { headline: split2(head), key } },
-  ]));
+  ]), pri: 2 });
   // "how do I actually reach you" is three separate questions, not one slot to split between them — a
   // business can answer all three in the same film. Each still gets more than one look: a map pin isn't
   // the only way to show a place, a dial pad isn't the only way to show a phone number, and a business
@@ -212,26 +234,36 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
       : f.category ? `How much for ${f.category.toLowerCase()}?`
       : 'How much is it?');
     const a = f.hook?.a || (f.priced ? `${f.priced.price} only — ${f.cta}` : isFree ? `Yes, 100% free — ${f.cta}` : f.cta);
-    middle.push(pick([
+    middle.push({ ...pick([
       { piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } },
       { piece: 'info-faq', data: { q: q2, a } },
-    ]));
-    if (f.place) middle.push(pick([
+    ]), pri: 3 });
+    if (f.place) middle.push({ ...pick([
       // only info-location is a real map -- the one piece that can show every shop at once -- so it's the
       // only one handed the full list; info-pin/info-area are single-spot looks and keep showing the first.
       { piece: 'info-location', data: { kicker: 'Find us', place: f.place, places: f.places, hours: '' } },
       { piece: 'info-pin', data: { place: f.place, category: f.category } },
       { piece: 'info-area', data: { place: f.place, category: f.category } },
-    ]));
-    if (f.phone) middle.push(pick([
+    ]), pri: 3 });
+    if (f.phone) middle.push({ ...pick([
       { piece: 'info-call', data: { kicker: f.cta, phone: f.phone, name: f.name } },
       { piece: 'info-whatsapp', data: { phone: f.phone, cta: f.cta } },
-    ]));
+    ]), pri: 3 });
   }
   const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
   // the business's photo, its offer and its date always make the cut; the rest come in a different order each time
   const must = middle.filter((m, i) => (m.piece.startsWith('photo') && middle.findIndex((x) => x.piece.startsWith('photo')) === i) || m.piece === 'info-price' || m.piece === 'info-tag' || m.piece === 'info-countdown' || m.piece === 'info-calendar');
-  middle.splice(0, middle.length, ...must, ...shuffle(middle.filter((m) => !must.includes(m))));
+  // the trim loop below fills left-to-right and simply stops once duration runs out, so whatever order the
+  // non-must scenes land in decides which facts actually survive a short video. A real testimonial or stat,
+  // a style gallery, a 3+-feature rundown -- rare, hard-won content -- used to have exactly the same odds of
+  // being cut as a filler word scene, purely by chance of the shuffle. Ranking by the `pri` every scene was
+  // tagged with above (shuffled within each tier, so it's still a different order every time) means the
+  // business's strongest real facts are the last thing to go, not a coin flip.
+  const rest = middle.filter((m) => !must.includes(m));
+  const tiers = {};
+  for (const m of rest) (tiers[m.pri || 1] ||= []).push(m);
+  const ranked = Object.keys(tiers).map(Number).sort((a, b) => b - a).flatMap((k) => shuffle(tiers[k]));
+  middle.splice(0, middle.length, ...must, ...ranked);
   // end-particles and end-draw never show a phone number, whatever data they're given (see their renderers) —
   // so when the owner gave a phone, only use an ending that actually puts it on screen. An ad that never
   // tells someone how to reach the business has failed at the one job it had. Of those, only end-glass has
@@ -305,7 +337,7 @@ export async function piecesFilm({ plan = {}, brief = {}, assets = [], style = n
   if (hook) { facts.hook = { q: hook.q, a: hook.a }; if (hook.pitch) facts.sub = hook.pitch; if (hook.features) facts.features = hook.features; }
   const seed = hashStr(`${facts.name}|${salt}`) % 2147483647 || 7;
   const duration = Math.max(10, Math.round(Number(plan.duration_seconds) || 24));
-  const comp = composePieces({ facts, duration, seed, energy: look0.energy || 'medium' });
+  const comp = composePieces({ facts, duration, seed, energy: look0.energy || 'medium', intensity: brief.intensity });
   const r = mulberry(seed + 99), kinds = look.dark ? ['dark', 'dark', 'brand', 'light'] : ['light', 'light', 'brand', 'dark'];
   comp.scenes.forEach((s, i) => { if (!s.kind) s.kind = DARK_ONLY.has(s.piece) ? 'dark' : i === 0 ? (look.dark ? 'dark' : 'light') : kinds[Math.floor(r() * kinds.length)]; if (s.kind === 'light' && lum(A) > 0.4) s.kind = 'dark'; });
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
