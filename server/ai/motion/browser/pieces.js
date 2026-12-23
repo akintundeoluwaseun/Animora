@@ -679,7 +679,8 @@
       const strike = el('div', `position:absolute;left:-6%;right:-6%;top:52%;height:${8 * U}px;background:#E5383B;border-radius:${4 * U}px;transform-origin:0 50%;transform:rotate(-6deg) scaleX(0);`, old);
       // odometer: each digit rolls in its own column
       const priceRow = el('div', `display:flex;justify-content:center;align-items:baseline;font-weight:${look.dw};font-size:${200 * U}px;line-height:1;letter-spacing:-.04em;margin-top:${4 * U}px;`, inner);
-      const price = String(d.price || '₦5,000');
+      // never invent a number that wasn't given -- an odometer with nothing real to count up to just stays empty
+      const price = String(d.price || '');
       const cols = [];
       [...price].forEach((ch, i) => {
         if (!/\d/.test(ch)) { el('span', '', priceRow, esc(ch)); return; }
@@ -869,7 +870,10 @@
       const ok = el('div', `width:${120 * U}px;height:${120 * U}px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;`, card, `<svg width="${64 * U}" height="${64 * U}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" style="stroke-dasharray:24;stroke-dashoffset:24" class="okp"/></svg>`);
       const num = el('div', `font-weight:800;font-size:${86 * U}px;letter-spacing:-.02em;white-space:nowrap;`, card);
       const where = el('div', `font-weight:600;font-size:${40 * U}px;opacity:.85;`, card, esc(d.where || ''));
-      const digits = chars(num, d.phone || '0803 555 1234');
+      // this ending only ever gets used for a business that gave a real phone number (see PHONE_ENDINGS),
+      // but never invent one on the off chance it's reached without -- an ad is worse with a wrong number
+      // on it than with a blank.
+      const digits = chars(num, d.phone || '');
       fit(num, cw - 80 * U, 86 * U, 30 * U);
       const ca = tp + 1.05;
       ctx.tl.fromTo(ok, { scale: 0 }, { scale: 1, duration: 0.45, ease: 'back.out(2.2)' }, ca);

@@ -100,9 +100,16 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     middle.push({ piece: p, data });
   });
   if (f.offer || f.priced) {
-    const label = f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now', price = /\d/.test(f.offer) ? f.offer : f.priced?.price;
-    // the price burst isn't the only way to show an offer -- a swinging price tag reads the same facts differently
-    middle.push(pick([{ piece: 'info-price', kind: 'brand', data: { label, old: '', price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } }, { piece: 'info-tag', data: { label, price, cta: f.cta } }]));
+    // a real figure to show -- an actual price, or an offer that itself contains a number ("50% off").
+    // Without one ("Free forever", "Buy more, save more"), there's no digit to animate, so info-price
+    // (an odometer that counts up to a number) is skipped entirely rather than fed nothing and falling
+    // back to a made-up price -- the offer's own words become the headline instead.
+    const hasFigure = /\d/.test(f.offer || '') || !!f.priced;
+    const label = hasFigure ? (f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now') : 'Good news';
+    const price = hasFigure ? (/\d/.test(f.offer) ? f.offer : f.priced?.price) : f.offer;
+    const opts = [{ piece: 'info-tag', data: { label, price, cta: f.cta } }];
+    if (hasFigure) opts.push({ piece: 'info-price', kind: 'brand', data: { label, old: '', price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } });
+    middle.push(pick(opts));
   }
   if (f.when) middle.push(pick([{ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } }, { piece: 'info-calendar', data: { kicker: 'Coming up', sub: f.when, month: f.category || f.name } }]));
   // a real review and a real number the owner can stand behind — never written by us, only ever shown
@@ -111,7 +118,13 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   if (f.stat) middle.push({ piece: 'info-stat', data: { value: f.stat.value, suffix: f.stat.suffix, label: f.stat.label } });
   // the same four other optional facts: only ever shown if the owner actually typed them in.
   if (f.hours) middle.push({ piece: 'info-hours', data: { kicker: "Today's hours", hours: f.hours } });
-  if (f.social) middle.push({ piece: 'info-social', data: { kicker: 'Follow us', handle: f.social } });
+  // "Follow us" only fits an actual handle (@name) -- a plain domain (a website the owner gave) reads oddly
+  // under that word, so it gets its own, correct invitation instead.
+  if (f.social) {
+    const clean = f.social.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+    const isUrl = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(clean) && !clean.startsWith('@');
+    middle.push({ piece: 'info-social', data: { kicker: isUrl ? 'Visit us online' : 'Follow us', handle: clean } });
+  }
   if (f.delivery) middle.push({ piece: 'info-delivery', data: { text: f.delivery } });
   if (f.urgency) middle.push({ piece: 'info-flash', data: { text: f.urgency } });
   if (f.features.length >= 3) middle.push(pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }, { piece: 'info-badges', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-guarantee', data: { text: f.features[0], name: f.name } }]));
@@ -142,8 +155,16 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   // with no address or phone at all still gets a chance to answer the question every real customer asks
   // in the DMs ("is this available", "how much") before they ever call.
   {
-    const q2 = f.priced ? `How much is the ${f.priced.title.toLowerCase()}?` : f.products[0] ? `How much is the ${f.products[0].title.toLowerCase()}?` : f.category ? `How much for ${f.category.toLowerCase()}?` : 'How much is it?';
-    const a = f.priced ? `${f.priced.price} only — ${f.cta}` : f.cta;
+    // a "how much" question only makes sense when there's an actual price to quote -- a business that
+    // advertises itself as free (an app, say) gets asked something a free thing is actually asked.
+    const isFree = /\bfree\b/i.test(f.offer || '');
+    const q2 = f.priced ? `How much is the ${f.priced.title.toLowerCase()}?`
+      : f.products[0] ? `How much is the ${f.products[0].title.toLowerCase()}?`
+      : isFree ? 'Is it really free?'
+      : f.offer ? 'How do I get started?'
+      : f.category ? `How much for ${f.category.toLowerCase()}?`
+      : 'How much is it?';
+    const a = f.priced ? `${f.priced.price} only — ${f.cta}` : isFree ? `Yes, 100% free — ${f.cta}` : f.cta;
     middle.push(pick([
       { piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } },
       { piece: 'info-faq', data: { q: q2, a } },
