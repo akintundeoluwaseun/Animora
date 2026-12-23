@@ -202,11 +202,72 @@ export function announceKind(kind, project = null) {
 }
 const lastLib = () => { try { return sessionStorage.getItem(LIB_KEY) || '/videos'; } catch { return '/videos'; } };
 
-// A floating dock: five even slots. Videos and Flyers light up in their own colour, Create is raised in the middle.
-function BottomTabs({ onCreate }) {
+// True on a phone-width screen (not a tablet or desktop) -- this is the one place that decides whether
+// the phone app screens (dark, Bricolage/DM Sans) or the existing light rail/dock show up.
+function usePhone() {
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const on = () => setPhone(mq.matches);
+    on(); mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+const MP = {   // the phone nav's own icon set, drawn exactly as in the design (not the lighter P/Icon set above)
+  videos: <path d="M3 6h13v12H3zM16 10.5l5-3v9l-5-3" />,
+  flyers: <path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3" />,
+  styles: <path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  user: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />,
+};
+function MIcon2({ k, size = 23, sw = 1.9 }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MP[k]}</svg>; }
+
+// The phone app's bottom bar: a plain dark panel the full width of the screen, not a floating island --
+// matches the "Animora mobile app screens" design exactly. Videos/Flyers light up with the same violet
+// pill as --color-danfo; Create is the one raised, solid-yellow button in the middle.
+function PhoneNav({ onCreate }) {
   const [me, setMe] = useState(false);
   const { pathname } = useLocation();
   const on = (to) => pathname.startsWith(to);
+  const Tab = ({ to, label, icon, active, onClick }) => {
+    const inner = (
+      <>
+        <span className="grid h-[30px] w-14 place-items-center rounded-[15px]" style={{ background: active ? 'rgba(85,70,255,.32)' : 'transparent' }}><MIcon2 k={icon} /></span>
+        <span>{label}</span>
+      </>
+    );
+    const style = { color: active ? 'var(--color-mtext)' : 'var(--color-mmute)', fontWeight: active ? 700 : 600 };
+    const cls = 'press flex flex-1 min-h-14 flex-col items-center justify-center gap-[3px] text-xs';
+    return to
+      ? <NavLink to={to} className={cls} style={style} aria-current={active ? 'page' : undefined}>{inner}</NavLink>
+      : <button type="button" onClick={onClick} className={cls} style={style} aria-label="Me: account, credits and more">{inner}</button>;
+  };
+  return (
+    <>
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center box-border px-1.5 pt-0 sm:hidden" style={{ height: 86, paddingBottom: 'max(20px, env(safe-area-inset-bottom))', background: 'var(--color-mpanel)', borderTop: '1px solid var(--color-mborder)', fontFamily: 'var(--font-mbody)' }} aria-label="Main">
+        <Tab to="/videos" label="Videos" icon="videos" active={on('/videos')} />
+        <Tab to="/flyers" label="Flyers" icon="flyers" active={on('/flyers')} />
+        <button type="button" onClick={onCreate} aria-label="Create" className="press grid shrink-0" style={{ width: 60, height: 60, marginTop: -26, borderRadius: 22, background: 'var(--color-maccent)', color: 'var(--color-mink)', placeItems: 'center', boxShadow: '0 10px 28px rgba(255,194,26,.35)' }}>
+          <MIcon2 k="plus" size={30} sw={2.6} />
+        </button>
+        <Tab to="/styles" label="Styles" icon="styles" active={on('/styles')} />
+        <Tab label="Me" icon="user" active={me} onClick={() => setMe(true)} />
+      </nav>
+      <MeSheet open={me} onClose={() => setMe(false)} />
+    </>
+  );
+}
+
+// A floating dock: five even slots. Videos and Flyers light up in their own colour, Create is raised in the middle.
+// On a phone, Animora's own designed nav (PhoneNav, above) takes over instead -- this dock stays for tablets.
+function BottomTabs({ onCreate }) {
+  const phone = usePhone();
+  const [me, setMe] = useState(false);
+  const { pathname } = useLocation();
+  const on = (to) => pathname.startsWith(to);
+  if (phone) return <PhoneNav onCreate={onCreate} />;
   const Slot = ({ to, label, icon, tone, onClick, active }) => {
     const inner = (
       <>
@@ -285,8 +346,11 @@ function MeSheet({ open, onClose }) {
 function AppTopBar() {   // phones only: logo, the library you're in, videos left
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const phone = usePhone();
   const left = user ? creditsLeft(user) : null;
   const kind = pathname.startsWith('/flyers') ? 'flyer' : pathname.startsWith('/videos') ? 'video' : null;
+  // On a phone, /videos and /flyers now draw their own dark header (title + count) -- this bar would duplicate it.
+  if (phone && kind) return null;
   return (
     <header className="sticky top-0 z-30 border-b border-ink/8 bg-white/88 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
       <div className="flex h-14 items-center gap-2 px-4">

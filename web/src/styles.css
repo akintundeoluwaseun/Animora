@@ -14,6 +14,20 @@
   --font-display: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
 
+  /* The phone app screens (Shell.jsx nav, Dashboard.jsx phone layout): a dark, yellow-accented look,
+     separate from the rest of the site's light theme and only ever used under a `max-sm:` variant. */
+  --color-mdark: #0D0B14;
+  --color-mpanel: #120F1B;
+  --color-mcard: #17141F;
+  --color-mborder: #2B2638;
+  --color-maccent: #FFC21A;
+  --color-mink: #1B1446;
+  --color-mtext: #F6F4FF;
+  --color-mmute: #A8A3BD;
+  --color-mviolet: #B4AAFF;
+  --font-mdisplay: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-mbody: "DM Sans", system-ui, sans-serif;
+
   /* Everything is rounder: these scale every rounded-* class in the app. */
   /* Restrained corners: media and panels are crisp, not bubbly */
   --radius-md: 0.4rem;

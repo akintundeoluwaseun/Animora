@@ -214,6 +214,106 @@ function nextStep(p) {
   return p.status === 'planning' ? `/p/${p.id}/plan` : `/p/${p.id}/studio`;
 }
 
+// The phone app screens (Main.dc.html / Videos.dc.html design): dark background, yellow accent, Bricolage
+// Grotesque + DM Sans. All of this reads the same `projects` the desktop grid above reads -- no separate
+// data path, just different markup, shown only under 640px (BottomTabs/Shell.jsx switches the same way).
+const PP = {
+  playFilled: <path d="M3.5 1.8v16.4L18 10z" fill="currentColor" stroke="none" />,
+  flyer: <path d="M4 2.5h12v15H4zM6.5 6.5h7M6.5 9.5h7M6.5 12.5h4" />,
+  down: <path d="M10 3v10M5.5 9.5 10 14l4.5-4.5M4 16.5h12" />,
+  chev: <path d="M7 4l6 6-6 6" />,
+};
+function PhoneStat({ k, size = 14 }) { return <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PP[k]}</svg>; }
+
+function phoneChip(p) {
+  const r = p.last_render;
+  if (r?.status === 'rendering') return { t: `${Math.round(r.progress)}%`, tone: 'violet' };
+  if (r?.status === 'queued') return { t: 'Queued', tone: 'violet' };
+  if (r?.status === 'done') return { t: 'Download', tone: 'accent', download: true };
+  if (r?.status === 'failed') return { t: 'Failed', tone: 'muted' };
+  if (p.status === 'planning') return { t: 'Continue', tone: 'violet' };
+  if (p.kind === 'flyer' && ['ready', 'rendered'].includes(p.status)) return { t: 'Open', tone: 'accent' };
+  return { t: 'Draft', tone: 'muted' };
+}
+const chipStyle = { accent: { background: 'var(--color-maccent)', color: 'var(--color-mink)' }, violet: { background: 'rgba(85,70,255,.32)', color: 'var(--color-mtext)' }, muted: { background: 'var(--color-mcard)', color: 'var(--color-mmute)', border: '1px solid var(--color-mborder)' } };
+
+function PhoneLibrary({ kind, projects, left, rendering, startNew, onFull }) {
+  const navigate = useNavigate();
+  const other = kind === 'flyer' ? 'video' : 'flyer';
+  const quickDownload = async (p) => {
+    try { const { render } = await api(`/renders/${p.last_render.id}`); if (render) await downloadVideo(render, p.title); else navigate(`/p/${p.id}/render?new=1&download=1`); }
+    catch { navigate(`/p/${p.id}/render`); }
+  };
+  const base = { background: 'var(--color-mdark)', color: 'var(--color-mtext)', fontFamily: 'var(--font-mbody)', minHeight: '100dvh' };
+  const disp = { fontFamily: 'var(--font-mdisplay)' };
+
+  if (!projects) {
+    return <div className="sm:hidden px-5 pt-[max(28px,env(safe-area-inset-top))] pb-28" style={base}><p style={{ color: 'var(--color-mmute)' }}>Loading…</p></div>;
+  }
+
+  if (projects.length === 0) {
+    return (
+      <div className="sm:hidden px-5 pt-[max(28px,env(safe-area-inset-top))] pb-28" style={base}>
+        <p className="text-2xl font-extrabold" style={disp}>animora<span style={{ color: 'var(--color-maccent)' }}>.</span></p>
+        <h1 className="mt-10 text-[2.5rem] font-extrabold leading-[1.02] tracking-[-0.04em]" style={disp}>Make it move.</h1>
+        <p className="mt-3 max-w-[30ch] text-[15px] leading-relaxed" style={{ color: 'var(--color-mmute)' }}>Videos and flyers for your business, ready to post in minutes.</p>
+        <button type="button" onClick={startNew} className="press mt-8 block w-full rounded-2xl py-4 text-center text-[16px] font-bold" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>Make a {kind}</button>
+        <Link to={newPath(other)} className="mt-4 block text-center text-[14.5px] font-semibold" style={{ color: 'var(--color-mviolet)' }}>or make a {other}</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="sm:hidden px-5 pt-[max(28px,env(safe-area-inset-top))] pb-28" style={base}>
+      <h1 className="text-3xl font-extrabold tracking-[-0.03em]" style={disp}>{kind === 'flyer' ? 'Flyers' : 'Videos'}</h1>
+      <p className="mt-1 text-sm" style={{ color: 'var(--color-mmute)' }}>
+        {projects.length} {kind}{projects.length === 1 ? '' : 's'}{left !== null ? ` · ${left} free left` : ''}
+      </p>
+
+      {rendering && (
+        <div className="mt-5 flex items-center gap-3.5 rounded-[24px] p-4" style={{ background: 'rgba(85,70,255,.22)' }}>
+          <span className="relative grid size-12 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--color-maccent) ${Math.round(rendering.last_render.progress) * 3.6}deg, rgba(255,255,255,.15) 0deg)` }}>
+            <span className="grid size-9 place-items-center rounded-full text-[11px] font-bold" style={{ background: 'var(--color-mdark)' }}>{Math.round(rendering.last_render.progress)}%</span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[15px]">Making {rendering.title}</b>
+            <span className="text-[13px]" style={{ color: 'var(--color-mviolet)' }}>Rendering…</span>
+          </span>
+        </div>
+      )}
+
+      <ul className="mt-5 flex flex-col gap-3">
+        {projects.map((p) => {
+          const chip = phoneChip(p);
+          const tile = p.aspect_ratio === '16:9' ? 'aspect-video w-20' : 'aspect-[9/14] w-[52px]';
+          return (
+            <li key={p.id}>
+              <Link to={nextStep(p)} className="press flex items-center gap-3.5 rounded-[22px] p-2.5" style={{ background: 'var(--color-mcard)', border: '1px solid var(--color-mborder)' }}>
+                <span className={`relative shrink-0 overflow-hidden rounded-[14px] ${tile}`} style={{ background: 'var(--color-mdark)' }}>
+                  {p.thumbnail_url
+                    ? <img src={p.thumbnail_url} alt="" className="size-full object-cover" loading="lazy" />
+                    : <span className="grid size-full place-items-center" style={{ color: 'var(--color-mmute)' }}><PhoneStat k={p.kind === 'flyer' ? 'flyer' : 'playFilled'} size={16} /></span>}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-[15px]">{p.title}</b>
+                  <span className="block text-[13px]" style={{ color: 'var(--color-mmute)' }}>{p.kind === 'flyer' ? 'Flyer' : duration(p.duration_seconds)} · {ago(p.updated_at)}</span>
+                </span>
+                {chip.download ? (
+                  <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); quickDownload(p); }} className="press shrink-0 rounded-full px-3.5 py-2 text-[13px] font-bold" style={chipStyle[chip.tone]}>{chip.t}</button>
+                ) : (
+                  <span className="shrink-0 rounded-full px-3.5 py-2 text-[13px] font-bold" style={chipStyle[chip.tone]}>{chip.t}</span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" onClick={startNew} className="press mt-5 block w-full rounded-2xl py-4 text-center text-[15px] font-bold" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>New {kind}</button>
+      {void onFull}
+    </div>
+  );
+}
+
 export default function Dashboard({ kind = 'video' }) {   // /videos shows videos, /flyers shows flyers
   const { user, refresh } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -280,9 +380,13 @@ export default function Dashboard({ kind = 'video' }) {   // /videos shows video
 
   if (!user) return <PageLoader />;
   const limit = pricing?.proVideosPerMonth || 30;
+  const left = creditsLeft(user);
+  const rendering = projects?.find((p) => ['queued', 'rendering'].includes(p.last_render?.status));
 
   return (
-    <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-10">
+    <>
+      <PhoneLibrary kind={kind} projects={projects} left={left} rendering={rendering} startNew={startNew} onFull={openFull} />
+      <div className="hidden sm:block mx-auto max-w-[1180px] px-5 py-8 sm:px-10 sm:py-10">
       <div className={`mb-6 h-1.5 w-16 rounded-full ${kind === 'flyer' ? 'bg-flyer' : 'bg-video'}`} aria-hidden="true" />
       {full && <FullView html={full.html} aspect={full.aspect} still onClose={() => setFull(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -352,6 +456,7 @@ export default function Dashboard({ kind = 'video' }) {   // /videos shows video
           })}
         </ul>
       )}
-    </div>
+      </div>
+    </>
   );
 }
