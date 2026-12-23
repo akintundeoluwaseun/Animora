@@ -11,7 +11,7 @@ import { geminiGenerate } from '../../engine/gemini.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'browser');
 let RUNTIME = null;
-const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'pieces3.js', 'pieces4.js', 'pieces5.js', 'pieces6.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
+const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'pieces3.js', 'pieces4.js', 'pieces5.js', 'pieces6.js', 'pieces7.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
 export const PIECES_ASPECTS = ['9:16'];   // the library is laid out for vertical video; other sizes use the Motion engine
 const SIZES = { '9:16': [1080, 1920], '4:5': [1080, 1350] };
 // the eight signature templates (recipes live in motion/browser/signature.js); they work at every size
@@ -26,16 +26,20 @@ const DUR = {
   'info-menu': 4.2, 'info-receipt': 4.2, 'info-tag': 3.6, 'info-calendar': 4.0, 'info-category': 3.6, 'info-call': 3.8, 'info-badges': 3.8, 'info-guarantee': 3.6, 'info-hours': 3.6, 'info-social': 3.4, 'info-delivery': 3.6, 'info-flash': 3.4,
   'end-particles': 4.2, 'end-press': 4.2, 'end-draw': 4.0, 'end-glass': 4.0, 'end-ticket': 4.2, 'end-card': 4.0, 'end-stamp': 4.0, 'end-sign': 4.2, 'end-receipt': 4.2, 'end-confetti': 4.2,
   'info-pin': 3.6, 'info-area': 3.6, 'info-faq': 3.8, 'info-whatsapp': 3.6,
+  'open-flare': 3.6, 'open-mesh': 3.8, 'open-rings': 3.6, 'open-mono': 3.6, 'open-blocks': 3.6, 'open-stripes': 3.6, 'open-orbit': 3.8, 'open-warp': 3.6,
+  'text-wave': 3.4, 'text-glitch': 3.2, 'text-mask': 3.4, 'text-bounce': 3.4, 'text-ribbon': 3.4, 'text-scramble': 3.6, 'text-flip': 3.4, 'text-underline': 3.4,
+  'photo-tilt': 3.8, 'photo-parallax': 4.0, 'photo-mosaic': 3.8, 'photo-circle': 3.8, 'photo-duotone': 3.8, 'photo-swipe': 3.6, 'photo-polaroid': 4.0, 'photo-glow': 3.8,
+  'end-burst': 4.0, 'end-fold': 4.0, 'end-ripple': 4.0, 'end-neon': 4.0, 'end-wave': 4.0, 'end-grid': 4.0, 'end-flag': 4.0, 'end-orbit': 4.0,
 };
 // end-sign's neon-glow look assumes a dark backdrop (its sub-line is a fixed near-white) -- on a light or
 // brand-colour background that would be unreadable, and a neon sign on a bright background makes no visual
 // sense anyway, so it always gets the same neutral dark background photo-depth/photo-cinema/open-light/end-glass do.
-const DARK_ONLY = new Set(['photo-depth', 'photo-cinema', 'open-light', 'end-glass', 'end-sign']);
+const DARK_ONLY = new Set(['photo-depth', 'photo-cinema', 'open-light', 'end-glass', 'end-sign', 'end-neon']);
 // these endings put the owner's phone number on screen (unlike end-particles/end-draw/end-stamp/end-confetti,
 // which never show it) -- so when the owner gave a phone, only pick from this list.
-const PHONE_ENDINGS = ['end-press', 'end-glass', 'end-ticket', 'end-card', 'end-sign', 'end-receipt'];
+const PHONE_ENDINGS = ['end-press', 'end-glass', 'end-ticket', 'end-card', 'end-sign', 'end-receipt', 'end-fold', 'end-neon'];
 // endings that never show a phone -- fine for a business with no phone to show, or that gave none.
-const NO_PHONE_ENDINGS = ['end-particles', 'end-draw', 'end-glass', 'end-stamp', 'end-confetti'];
+const NO_PHONE_ENDINGS = ['end-particles', 'end-draw', 'end-glass', 'end-stamp', 'end-confetti', 'end-burst', 'end-fold', 'end-ripple', 'end-neon', 'end-wave', 'end-grid', 'end-flag', 'end-orbit'];
 
 export const isPieces = (html) => /window\.PIECES_FILM = /.test(String(html || ''));
 export const readPieces = (html) => { const m = String(html || '').match(/window\.PIECES_FILM = (.*);\n/); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } };
@@ -72,8 +76,10 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   const norm = (s) => String(s || '').toLowerCase().replace(/\|/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const scenes = [];
   // every opener gets an equal shot — a style listed twice would quietly win the draw twice as often
-  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title']);
-  const plainOpeners = new Set(['open-sweep', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst']);
+  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title',
+    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp']);
+  const plainOpeners = new Set(['open-sweep', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst',
+    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp']);
   scenes.push({ piece: opener, data: plainOpeners.has(opener) ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : opener === 'open-paper' ? { headline: f.name, sub: f.category || f.sub, kicker: f.category } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
   // every headline/word already on screen, so a scene picked later can check before repeating one verbatim
   const used = new Set([norm(scenes[0].data.headline)]);
@@ -84,7 +90,8 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     // engine mostly serves, and the feed rows are decorative placeholders with no real content either way.
     // with a second photo in hand, a scene can show both at once (grid / stacked deck) instead of just
     // the one picture alone -- real extra variety for a business that sent in more than one shot.
-    const pool = i ? (f.photos.length >= 2 ? ['photo-pop', 'photo-split', 'photo-grid', 'photo-stack'] : ['photo-pop', 'photo-split']) : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-reveal', 'photo-frame'];
+    const newPhotos = ['photo-tilt', 'photo-parallax', 'photo-mosaic', 'photo-circle', 'photo-duotone', 'photo-swipe', 'photo-polaroid', 'photo-glow'];
+    const pool = i ? (f.photos.length >= 2 ? ['photo-pop', 'photo-split', 'photo-grid', 'photo-stack', ...newPhotos] : ['photo-pop', 'photo-split', ...newPhotos]) : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-reveal', 'photo-frame', ...newPhotos];
     const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : p === 'photo-reveal' ? { img, headline: f.sub || head } : p === 'photo-frame' ? { img, caption: f.sub || head } : (p === 'photo-grid' || p === 'photo-stack') ? { img: f.photos[0], img2: f.photos[1], headline: f.sub || head } : { img, kicker: f.category, headline: head };
     // prefer a piece whose headline text isn't already on screen; 'photo-pop' never repeats text, so it's always a safe fallback
     const fresh = pool.filter((p) => { const h = norm(dataFor(p).headline); return !h || !used.has(h); });
@@ -111,7 +118,24 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   if (f.category) middle.push({ piece: 'info-category', data: { name: f.name, category: f.category, sub: f.sub } });
   // 2+ priced items read well as a menu or a receipt -- a different way to show the same product list.
   if (f.products.filter((p) => p.price).length >= 2) { const items = f.products.filter((p) => p.price).slice(0, 4); middle.push(pick([{ piece: 'info-menu', data: { kicker: f.category || 'Menu', items } }, { piece: 'info-receipt', data: { name: f.name, category: f.category, items, total: f.priced?.price || items[items.length - 1].price } }])); }
-  if (words.length >= 2) middle.push(pick([{ piece: 'text-slot', data: { lead: 'Always', words } }, { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } }, { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } }, { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } }, { piece: 'text-typewriter', data: { headline: split2(head) } }, { piece: 'text-highlight', data: { headline: split2(head), key } }, { piece: 'text-split-color', data: { headline: (words[0] || f.name) + '|' + (words[1] || f.category || '') } }, { piece: 'text-confetti', data: { word: words[0] || f.name, tag: f.category } }]));
+  if (words.length >= 2) middle.push(pick([
+    { piece: 'text-slot', data: { lead: 'Always', words } },
+    { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } },
+    { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } },
+    { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } },
+    { piece: 'text-typewriter', data: { headline: split2(head) } },
+    { piece: 'text-highlight', data: { headline: split2(head), key } },
+    { piece: 'text-split-color', data: { headline: (words[0] || f.name) + '|' + (words[1] || f.category || '') } },
+    { piece: 'text-confetti', data: { word: words[0] || f.name, tag: f.category } },
+    { piece: 'text-wave', data: { headline: split2(head), sub: f.sub } },
+    { piece: 'text-glitch', data: { headline: split2(head), key } },
+    { piece: 'text-mask', data: { headline: split2(f.heads[1] || head), sub: f.sub } },
+    { piece: 'text-bounce', data: { headline: split2(head) } },
+    { piece: 'text-ribbon', data: { word: words[0] || f.name, tag: f.category || f.sub } },
+    { piece: 'text-scramble', data: { headline: split2(head), key } },
+    { piece: 'text-flip', data: { headline: split2(head), sub: f.sub } },
+    { piece: 'text-underline', data: { headline: split2(head), key } },
+  ]));
   // "how do I actually reach you" is three separate questions, not one slot to split between them — a
   // business can answer all three in the same film. Each still gets more than one look: a map pin isn't
   // the only way to show a place, a dial pad isn't the only way to show a phone number, and a business
@@ -158,6 +182,14 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     'end-sign': { cta: f.cta, phone: f.phone, name: f.name },
     'end-receipt': { name: f.name, where: [f.place, f.category].filter(Boolean).join(' · '), cta: f.cta || 'Thank you for your order', phone: f.phone },
     'end-confetti': { name: f.name, cta: f.cta },
+    'end-burst': { name: f.name, cta: f.cta },
+    'end-fold': { name: f.name, cta: f.cta, phone: f.phone },
+    'end-ripple': { name: f.name, cta: f.cta },
+    'end-neon': { name: f.name, cta: f.cta, phone: f.phone },
+    'end-wave': { name: f.name, cta: f.cta },
+    'end-grid': { name: f.name, cta: f.cta },
+    'end-flag': { name: f.name, cta: f.cta },
+    'end-orbit': { name: f.name, cta: f.cta },
   };
   const end = { piece: ending, data: endData[ending] || endData['end-press'] };
   // fit the length: keep the opener and the ending, take as many middle scenes as the duration allows
@@ -174,6 +206,9 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
       { piece: 'title', data: { kicker: f.name, headline: split2(f.heads[keep.length % Math.max(1, f.heads.length)] || head), key, sub: '' } },
       { piece: 'text-cascade', data: { headline: split2(head), key, sub: f.sub } },
       { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : (words[0] || f.name)), tag: f.category || f.sub || f.name } },
+      { piece: 'text-wave', data: { headline: split2(f.heads[(keep.length + 1) % Math.max(1, f.heads.length)] || head), sub: f.sub } },
+      { piece: 'text-flip', data: { headline: split2(head), sub: f.category } },
+      { piece: 'text-mask', data: { headline: split2(head), sub: f.sub } },
     ].filter((c) => !used.has(norm(c.data.headline || c.data.word)));
     if (!candidates.length) break;
     const t = pick(candidates);
