@@ -8,6 +8,7 @@ import path from 'node:path';
 import { GSAP_CDN } from '../../engine/prompts.js';
 import { lookFor, fontsUrl } from '../motion/looks.js';
 import { geminiGenerate } from '../../engine/gemini.js';
+import { config } from '../../config.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'browser');
 let RUNTIME = null;
@@ -64,9 +65,37 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   // Lagos/Abuja-area streets. The keyword list stays as a fallback for a plain phone number with no remainder.
   const remainder = contact.replace(phone, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '');
   const place = str(brief.address || (remainder.length > 3 ? remainder : (contact.split(/[·|,]/).find((x) => /street|road|way|avenue|lagos|abuja|ibadan|lekki|ikeja|island|close|estate|plaza|mall|area/i.test(x)) || '')), 60);
-  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), testimonial: brief.testimonial, stat: brief.stat, hours: str(brief.hours, 60), social: str(brief.social, 40), delivery: str(brief.delivery, 70), urgency: str(brief.urgency, 40) };
+  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), goal: str(brief.goal, 90), testimonial: brief.testimonial, stat: brief.stat, hours: str(brief.hours, 60), social: str(brief.social, 40), delivery: str(brief.delivery, 70), urgency: str(brief.urgency, 40) };
 }
 const split2 = (t) => { const w = String(t).split(/\s+/); if (w.length < 3) return w.join(' '); const k = Math.ceil(w.length / 2); return w.slice(0, k).join(' ') + '|' + w.slice(k).join(' '); };
+const withDeadline = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} took longer than ${Math.round(ms / 1000)}s`)), ms))]);
+
+/** The owner's raw words, turned into the kind of hook and selling copy a premium ad actually needs: a
+ * relatable question a real customer would ask themselves ("Are you hungry?"), answered by naming what
+ * this exact business lets them do ("Order food anywhere with this app") -- never a bare "download it"
+ * line. Also a short tagline, and the feature notes rewritten as punchy 2-5 word benefit phrases. Gemini
+ * only rephrases what the owner gave; it's told never to invent a fact. Off, or on any failure or timeout,
+ * this returns null and every piece uses the owner's own words exactly as typed -- today's behaviour. */
+async function writeHookCopy(f) {
+  if (!config.useGemini || !(f.features.length || f.goal || f.category)) return null;
+  try {
+    const { text } = await withDeadline(geminiGenerate({
+      system: 'You write the opening hook and short selling lines for a vertical video ad for a small business or app. Given its name, category, goal and raw feature notes, write JSON only: '
+        + '{ "q": a short, relatable question a real customer would ask themselves, under 9 words -- e.g. for a food app "Are you hungry right now?", for a shop-tracking app "Still logging stock on paper?"; '
+        + '"a": a short, confident answer naming what this business actually lets them do, under 12 words -- never a bare "download it" or "visit us" line; '
+        + '"pitch": one short tagline for under the business name, under 7 words; '
+        + '"features": the SAME NUMBER of items as the feature notes given, each rewritten as a punchy 2-5 word benefit phrase, same order, same facts. '
+        + 'Never invent a price, rating, count or claim that was not given. Keep every real name, number or fact exactly as given.',
+      messages: [{ role: 'user', text: `BUSINESS: ${JSON.stringify({ name: f.name, category: f.category, goal: f.goal || f.sub, features: f.features, offer: f.offer })}` }],
+      temperature: 0.8, maxOutputTokens: 500, json: true, timeoutMs: 9000, thinking: 'low',
+    }), 9000, 'The hook writer');
+    const j = JSON.parse(String(text).match(/\{[\s\S]*\}/)[0]);
+    const q = str(j.q, 60), a = str(j.a, 90), pitch = str(j.pitch, 44);
+    const features = Array.isArray(j.features) ? j.features.map((x) => str(x, 34)).filter(Boolean) : [];
+    if (!q || !a) return null;
+    return { q, a, pitch: pitch || null, features: features.length === f.features.length ? features : null };
+  } catch (e) { console.warn('[pieces] hook writer failed, using the owner\u2019s own words:', e.message); return null; }
+}
 
 /** Choose the pieces for this business and this seed, and fill each with the business's own words. */
 export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'medium' }) {
@@ -155,16 +184,18 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   // with no address or phone at all still gets a chance to answer the question every real customer asks
   // in the DMs ("is this available", "how much") before they ever call.
   {
-    // a "how much" question only makes sense when there's an actual price to quote -- a business that
+    // The AI hook writer's question is a real selling pitch ("Are you hungry? Order food anywhere with
+    // this app.") -- miles ahead of a generic price/free question, so it takes this slot whenever it wrote
+    // one. A "how much" question only makes sense when there's an actual price to quote -- a business that
     // advertises itself as free (an app, say) gets asked something a free thing is actually asked.
     const isFree = /\bfree\b/i.test(f.offer || '');
-    const q2 = f.priced ? `How much is the ${f.priced.title.toLowerCase()}?`
+    const q2 = f.hook?.q || (f.priced ? `How much is the ${f.priced.title.toLowerCase()}?`
       : f.products[0] ? `How much is the ${f.products[0].title.toLowerCase()}?`
       : isFree ? 'Is it really free?'
       : f.offer ? 'How do I get started?'
       : f.category ? `How much for ${f.category.toLowerCase()}?`
-      : 'How much is it?';
-    const a = f.priced ? `${f.priced.price} only — ${f.cta}` : isFree ? `Yes, 100% free — ${f.cta}` : f.cta;
+      : 'How much is it?');
+    const a = f.hook?.a || (f.priced ? `${f.priced.price} only — ${f.cta}` : isFree ? `Yes, 100% free — ${f.cta}` : f.cta);
     middle.push(pick([
       { piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } },
       { piece: 'info-faq', data: { q: q2, a } },
@@ -239,7 +270,7 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   return { scenes: [scenes[0], ...shuffle(keep), end], energy };
 }
 
-export function piecesFilm({ plan = {}, brief = {}, assets = [], style = null, themeColors = {}, salt = '' }) {
+export async function piecesFilm({ plan = {}, brief = {}, assets = [], style = null, themeColors = {}, salt = '' }) {
   if (isTemplateBrief(brief)) return templateFilm({ plan, brief, assets, themeColors, salt });
   const aspect = SIZES[plan.aspect_ratio] ? plan.aspect_ratio : '9:16', [W, H] = SIZES[aspect];
   const look0 = lookFor(style?.slug || style?.palette?.theme || '', { ...(style?.palette || {}), ...themeColors });
@@ -249,6 +280,11 @@ export function piecesFilm({ plan = {}, brief = {}, assets = [], style = null, t
   const q = (f) => `'${f}', 'Inter', system-ui, sans-serif`;
   const look = { display: q(look0.display || 'Inter'), dw: look0.dw || 800, ui: q(look0.ui || 'Inter'), upper: !!look0.upper, A, A2, dark: look0.theme !== 'light', bg: HEX.test(look0.bg || '') && lum(look0.bg) < 0.2 ? look0.bg : '#0E0D12', bgLight: HEX.test(look0.bg || '') && lum(look0.bg) > 0.6 ? look0.bg : '#F4F3F8' };
   const facts = factsOf(plan, brief, assets);
+  // a business's raw form answers ("Auto-categorize transactions", "Track spending") make a fine engine
+  // input but a flat ad -- when the AI is on, it writes a real hook and punchier lines from those same
+  // facts; off or on any failure, every piece falls straight back to the facts exactly as typed above.
+  const hook = await writeHookCopy(facts);
+  if (hook) { facts.hook = { q: hook.q, a: hook.a }; if (hook.pitch) facts.sub = hook.pitch; if (hook.features) facts.features = hook.features; }
   const seed = hashStr(`${facts.name}|${salt}`) % 2147483647 || 7;
   const duration = Math.max(10, Math.round(Number(plan.duration_seconds) || 24));
   const comp = composePieces({ facts, duration, seed, energy: look0.energy || 'medium' });

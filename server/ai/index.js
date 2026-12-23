@@ -135,7 +135,7 @@ export async function generateCode({ plan, style, assets, brief = null, previous
   if (pieces) {
     try {
       onStatus?.('Building your film');
-      const r = piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : '' });
+      const r = await piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : '' });
       return { html: r.html, source: 'template', problems: [] };
     } catch (e) { console.warn('[pieces] failed, using Motion:', e.message); }
   }
