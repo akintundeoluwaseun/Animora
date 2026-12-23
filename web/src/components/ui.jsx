@@ -60,7 +60,9 @@ export function Alert({ kind = 'error', children, onClose }) {
   );
 }
 
-export function Modal({ open, onClose, children, label, wide }) {
+// `dark` is for the phone app's own sheets (Shell.jsx's CreateSheet/MeSheet below 640px) -- everywhere
+// else (desktop, or any sheet opened from the still-light pages) keeps the ordinary white sheet.
+export function Modal({ open, onClose, children, label, wide, dark }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose?.();
@@ -72,7 +74,8 @@ export function Modal({ open, onClose, children, label, wide }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-0 backdrop-blur-sm sm:items-center sm:p-6" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}
-        className={`max-h-[92vh] w-full overflow-auto rounded-t-4xl bg-white p-6 text-ink shadow-2xl sm:rounded-4xl sm:p-8 ${wide === 'xl' ? 'sm:max-w-6xl' : wide ? 'sm:max-w-3xl' : 'sm:max-w-md'}`}>
+        style={dark ? { background: 'var(--color-mpanel)', color: 'var(--color-mtext)', fontFamily: 'var(--font-mbody)' } : undefined}
+        className={`max-h-[92vh] w-full overflow-auto rounded-t-4xl p-6 shadow-2xl sm:rounded-4xl sm:p-8 ${dark ? '' : 'bg-white text-ink'} ${wide === 'xl' ? 'sm:max-w-6xl' : wide ? 'sm:max-w-3xl' : 'sm:max-w-md'}`}>
         {children}
       </div>
     </div>

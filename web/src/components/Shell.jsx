@@ -30,14 +30,36 @@ const P = {
 };
 const Icon = ({ k, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{P[k]}</svg>;
 
-// "What do you want to make?" lives in one place, reachable from every screen.
+// "What do you want to make?" lives in one place, reachable from every screen. On a phone this opens
+// out of the new dark Create button, so it wears the same dark/yellow look as the rest of the phone app.
 function CreateSheet({ open, onClose }) {
   const navigate = useNavigate();
+  const phone = usePhone();
   const go = (kind) => { onClose(); navigate(newPath(kind)); };
   const items = [
     ['video', 'Video ad', 'Motion graphics as an MP4 for WhatsApp, TikTok and YouTube', 'videos'],
     ['flyer', 'Flyer', 'A still design: a picture to post or a PDF to print', 'flyers'],
   ];
+  if (phone) {
+    return (
+      <Modal open={open} onClose={onClose} label="Create" dark>
+        <div className="mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full" style={{ background: 'var(--color-mborder)' }} aria-hidden="true" />
+        <h2 className="text-2xl font-extrabold tracking-[-0.03em]" style={{ fontFamily: 'var(--font-mdisplay)' }}>What are we making?</h2>
+        <div className="mt-5 grid gap-3">
+          {items.map(([k, t, d, icon]) => {
+            const accent = k === 'flyer' ? 'var(--color-maccent)' : 'var(--color-danfo)';
+            return (
+              <button key={k} onClick={() => go(k)} className="press rounded-[22px] p-5 text-left" style={{ background: 'var(--color-mcard)', border: `1px solid ${k === 'flyer' ? 'var(--color-maccent)' : 'var(--color-danfo)'}` }}>
+                <span className="grid size-11 place-items-center rounded-xl" style={{ background: accent, color: k === 'flyer' ? 'var(--color-mink)' : '#fff' }}><Icon k={icon} /></span>
+                <span className="mt-4 block text-lg font-semibold tracking-[-0.02em]">{t}</span>
+                <span className="mt-1 block text-sm leading-snug" style={{ color: 'var(--color-mmute)' }}>{d}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal open={open} onClose={onClose} label="Create">
       <h2 className="text-2xl font-bold tracking-[-0.03em]">What are we making?</h2>
@@ -306,17 +328,26 @@ function BottomTabs({ onCreate }) {
 function MeSheet({ open, onClose }) {
   const { user } = useAuth();
   const inst = useInstall();
+  const phone = usePhone();
   const left = user ? creditsLeft(user) : null;
   const Row = ({ to, icon, children, sub }) => (
-    <Link to={to} onClick={onClose} className="press flex items-center gap-3.5 rounded-2xl px-3 py-3.5 hover:bg-ink/5">
-      <span className="grid size-10 place-items-center rounded-xl bg-ink/[0.05] text-ink-soft"><Icon k={icon} size={19} /></span>
-      <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px] font-semibold">{children}</b>{sub && <span className="block text-[13px] text-ink-mute">{sub}</span>}</span>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-ink-mute" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-    </Link>
+    phone ? (
+      <Link to={to} onClick={onClose} className="press flex items-center gap-3.5 rounded-2xl px-3 py-3.5" style={{ color: 'var(--color-mtext)' }}>
+        <span className="grid size-10 place-items-center rounded-xl" style={{ background: 'var(--color-mcard)', color: 'var(--color-mmute)' }}><Icon k={icon} size={19} /></span>
+        <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px] font-semibold">{children}</b>{sub && <span className="block text-[13px]" style={{ color: 'var(--color-mmute)' }}>{sub}</span>}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ color: 'var(--color-mmute)' }} aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </Link>
+    ) : (
+      <Link to={to} onClick={onClose} className="press flex items-center gap-3.5 rounded-2xl px-3 py-3.5 hover:bg-ink/5">
+        <span className="grid size-10 place-items-center rounded-xl bg-ink/[0.05] text-ink-soft"><Icon k={icon} size={19} /></span>
+        <span className="min-w-0 flex-1 leading-tight"><b className="block text-[15.5px] font-semibold">{children}</b>{sub && <span className="block text-[13px] text-ink-mute">{sub}</span>}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-ink-mute" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </Link>
+    )
   );
   return (
-    <Modal open={open} onClose={onClose} label="Me">
-      <div className="mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full bg-ink/12 sm:hidden" aria-hidden="true" />
+    <Modal open={open} onClose={onClose} label="Me" dark={phone}>
+      <div className={`mx-auto -mt-2 mb-4 h-1.5 w-10 rounded-full sm:hidden ${phone ? '' : 'bg-ink/12'}`} style={phone ? { background: 'var(--color-mborder)' } : undefined} aria-hidden="true" />
       {user && (
         <div className="flex items-center gap-3">
           <span className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-video to-flyer text-lg font-bold text-white">{String(user.name || 'You').trim().charAt(0).toUpperCase()}</span>
@@ -325,7 +356,10 @@ function MeSheet({ open, onClose }) {
       )}
       {left !== null && (
         <div className="mt-5 grid grid-cols-2 gap-2.5">
-          <Link to="/videos" onClick={onClose} className="rounded-2xl bg-video-soft p-4"><b className="block text-3xl tabular-nums tracking-[-0.04em] text-video">{left}</b><span className="text-[13px] font-semibold text-ink-soft">videos left</span></Link>
+          <Link to="/videos" onClick={onClose} className={phone ? 'rounded-2xl p-4' : 'rounded-2xl bg-video-soft p-4'} style={phone ? { background: 'rgba(85,70,255,.22)' } : undefined}>
+            <b className={phone ? 'block text-3xl tabular-nums tracking-[-0.04em]' : 'block text-3xl tabular-nums tracking-[-0.04em] text-video'} style={phone ? { color: 'var(--color-mviolet)' } : undefined}>{left}</b>
+            <span className={phone ? 'text-[13px] font-semibold' : 'text-[13px] font-semibold text-ink-soft'} style={phone ? { color: 'var(--color-mtext)' } : undefined}>videos left</span>
+          </Link>
           <Link to="/pricing" onClick={onClose} className="rounded-2xl bg-ink p-4 text-white"><b className="block text-[15px]">Get more</b><span className="text-[13px] text-white/65">Buy a pack or go Pro</span></Link>
         </div>
       )}
@@ -336,7 +370,7 @@ function MeSheet({ open, onClose }) {
         <Row to="/pricing" icon="pricing" sub="Plans and video packs">Pricing</Row>
         <Row to="/" icon="more" sub="What Animora does">About Animora</Row>
       </div>
-      {inst.can && <button onClick={() => { inst.install(); onClose(); }} className="press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-ink/12 py-3.5 text-[15px] font-semibold">Install the app on this phone</button>}
+      {inst.can && <button onClick={() => { inst.install(); onClose(); }} className={`press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-semibold ${phone ? '' : 'border border-ink/12'}`} style={phone ? { border: '1px solid var(--color-mborder)' } : undefined}>Install the app on this phone</button>}
       <div className="mt-4"><Account /></div>
       <div className="mt-4"><DeveloperCard /></div>
     </Modal>
