@@ -11,7 +11,7 @@ import { geminiGenerate } from '../../engine/gemini.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'browser');
 let RUNTIME = null;
-const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'pieces3.js', 'pieces4.js', 'pieces5.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
+const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'pieces3.js', 'pieces4.js', 'pieces5.js', 'pieces6.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
 export const PIECES_ASPECTS = ['9:16'];   // the library is laid out for vertical video; other sizes use the Motion engine
 const SIZES = { '9:16': [1080, 1920], '4:5': [1080, 1350] };
 // the eight signature templates (recipes live in motion/browser/signature.js); they work at every size
@@ -25,6 +25,7 @@ const DUR = {
   'info-price': 3.6, 'info-checks': 3.8, 'info-stat': 3.6, 'info-quote': 4.2, 'info-tiles': 3.8, 'info-countdown': 4.0, 'info-location': 3.8, 'info-chat': 4.4, 'info-compare': 3.8,
   'info-menu': 4.2, 'info-receipt': 4.2, 'info-tag': 3.6, 'info-calendar': 4.0, 'info-category': 3.6, 'info-call': 3.8, 'info-badges': 3.8, 'info-guarantee': 3.6, 'info-hours': 3.6, 'info-social': 3.4, 'info-delivery': 3.6, 'info-flash': 3.4,
   'end-particles': 4.2, 'end-press': 4.2, 'end-draw': 4.0, 'end-glass': 4.0, 'end-ticket': 4.2, 'end-card': 4.0, 'end-stamp': 4.0, 'end-sign': 4.2, 'end-receipt': 4.2, 'end-confetti': 4.2,
+  'info-pin': 3.6, 'info-area': 3.6, 'info-faq': 3.8, 'info-whatsapp': 3.6,
 };
 // end-sign's neon-glow look assumes a dark backdrop (its sub-line is a fixed near-white) -- on a light or
 // brand-colour background that would be unreadable, and a neon sign on a bright background makes no visual
@@ -70,7 +71,8 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   const words = (f.features.length ? f.features : f.products.map((p) => p.title)).map((w) => w.split(/\s+/).slice(0, 2).join(' ')).slice(0, 3);
   const norm = (s) => String(s || '').toLowerCase().replace(/\|/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const scenes = [];
-  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title', 'title']);
+  // every opener gets an equal shot — a style listed twice would quietly win the draw twice as often
+  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title']);
   const plainOpeners = new Set(['open-sweep', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst']);
   scenes.push({ piece: opener, data: plainOpeners.has(opener) ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : opener === 'open-paper' ? { headline: f.name, sub: f.category || f.sub, kicker: f.category } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
   // every headline/word already on screen, so a scene picked later can check before repeating one verbatim
@@ -110,16 +112,27 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   // 2+ priced items read well as a menu or a receipt -- a different way to show the same product list.
   if (f.products.filter((p) => p.price).length >= 2) { const items = f.products.filter((p) => p.price).slice(0, 4); middle.push(pick([{ piece: 'info-menu', data: { kicker: f.category || 'Menu', items } }, { piece: 'info-receipt', data: { name: f.name, category: f.category, items, total: f.priced?.price || items[items.length - 1].price } }])); }
   if (words.length >= 2) middle.push(pick([{ piece: 'text-slot', data: { lead: 'Always', words } }, { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } }, { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } }, { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } }, { piece: 'text-typewriter', data: { headline: split2(head) } }, { piece: 'text-highlight', data: { headline: split2(head), key } }, { piece: 'text-split-color', data: { headline: (words[0] || f.name) + '|' + (words[1] || f.category || '') } }, { piece: 'text-confetti', data: { word: words[0] || f.name, tag: f.category } }]));
-  // the "how do I actually reach you" moment deserves more than one look: a map pin isn't the only way
-  // to show it, and a business with no address at all still gets a chance to answer the question every
-  // real customer asks in the DMs ("is this available", "how much") before they ever call.
+  // "how do I actually reach you" is three separate questions, not one slot to split between them — a
+  // business can answer all three in the same film. Each still gets more than one look: a map pin isn't
+  // the only way to show a place, a dial pad isn't the only way to show a phone number, and a business
+  // with no address or phone at all still gets a chance to answer the question every real customer asks
+  // in the DMs ("is this available", "how much") before they ever call.
   {
     const q2 = f.priced ? `How much is the ${f.priced.title.toLowerCase()}?` : f.products[0] ? `How much is the ${f.products[0].title.toLowerCase()}?` : f.category ? `How much for ${f.category.toLowerCase()}?` : 'How much is it?';
     const a = f.priced ? `${f.priced.price} only — ${f.cta}` : f.cta;
-    const moments = [{ piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } }];
-    if (f.place) moments.push({ piece: 'info-location', data: { kicker: 'Find us', place: f.place, hours: '' } });
-    if (f.phone) moments.push({ piece: 'info-call', data: { kicker: f.cta, phone: f.phone, name: f.name } });
-    middle.push(pick(moments));
+    middle.push(pick([
+      { piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } },
+      { piece: 'info-faq', data: { q: q2, a } },
+    ]));
+    if (f.place) middle.push(pick([
+      { piece: 'info-location', data: { kicker: 'Find us', place: f.place, hours: '' } },
+      { piece: 'info-pin', data: { place: f.place, category: f.category } },
+      { piece: 'info-area', data: { place: f.place, category: f.category } },
+    ]));
+    if (f.phone) middle.push(pick([
+      { piece: 'info-call', data: { kicker: f.cta, phone: f.phone, name: f.name } },
+      { piece: 'info-whatsapp', data: { phone: f.phone, cta: f.cta } },
+    ]));
   }
   const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
   // the business's photo, its offer and its date always make the cut; the rest come in a different order each time
