@@ -134,27 +134,50 @@
     },
   };
 
-  // 17. Location: a little city map draws itself, the pin drops with a ripple, the address slides up.
+  // 17. Location: a little city map draws itself, the pin (or pins, for a business with more than one shop)
+  // drops with a ripple, and the address (or stacked list of every address given) slides up.
   P['info-location'] = {
     family: 'info', label: 'Map pin', tags: { energy: 'medium' }, dur: 3.8,
     build(ctx, L, t0, d) {
       const { W, H, U, look } = ctx, ink = inkOn(ctx, L.dataset.kind), dark = L.dataset.kind !== 'light';
+      // a business that gave more than one address (branches, multiple shops) gets every one of them pinned
+      // on the map and listed below -- never just the first, which used to be all this piece could show.
+      const places = (Array.isArray(d.places) ? d.places : [d.place]).filter(Boolean).slice(0, 4);
+      const multi = places.length > 1;
       const r = seeded(31 + (ctx.pick('map:seed' + salt(ctx), [1, 2, 3, 4]))), s = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: 'position:absolute;inset:0;' }, L);
       const roads = [];
       for (let i = 0; i < 9; i++) { const y = H * (0.12 + i * 0.09) + (r() - 0.5) * 60 * U; roads.push(sv('path', { d: `M${-50} ${y} C ${W * 0.3} ${y + (r() - 0.5) * 160 * U}, ${W * 0.7} ${y + (r() - 0.5) * 160 * U}, ${W + 50} ${y + (r() - 0.5) * 80 * U}`, fill: 'none', stroke: rgba(ink, i % 3 ? 0.12 : 0.22), 'stroke-width': (i % 3 ? 10 : 22) * U }, s)); }
       for (let i = 0; i < 6; i++) { const x = W * (0.08 + i * 0.18) + (r() - 0.5) * 60 * U; roads.push(sv('path', { d: `M${x} -50 L${x + (r() - 0.5) * 200 * U} ${H + 50}`, fill: 'none', stroke: rgba(ink, 0.1), 'stroke-width': 10 * U }, s)); }
       roads.forEach((p, i) => { const len = p.getTotalLength(); p.style.strokeDasharray = len; p.style.strokeDashoffset = len; ctx.tl.to(p.style, { strokeDashoffset: 0, duration: 1.2, ease: 'power2.inOut' }, t0 + i * 0.04); });
-      const route = sv('path', { d: `M${W * 0.1} ${H * 0.8} C ${W * 0.3} ${H * 0.6}, ${W * 0.35} ${H * 0.45}, ${W * 0.5} ${H * 0.42}`, fill: 'none', stroke: look.A, 'stroke-width': 12 * U, 'stroke-linecap': 'round', 'stroke-dasharray': `${1} ${26 * U}` }, s);
-      const rl = route.getTotalLength(); const mask = sv('path', { d: route.getAttribute('d'), fill: 'none', stroke: '#000' }, s); void mask; mask.remove();
-      ctx.tl.fromTo(route, { opacity: 0 }, { opacity: 1, duration: 0.6 }, t0 + 0.8); void rl;
-      const px = W * 0.5, py = H * 0.42;
-      const ripple = el('div', `position:absolute;left:${px}px;top:${py}px;width:${300 * U}px;height:${110 * U}px;margin:${-55 * U}px 0 0 ${-150 * U}px;border-radius:50%;border:${5 * U}px solid ${look.A};`, L);
-      const pin = el('div', `position:absolute;left:${px}px;top:${py}px;width:${150 * U}px;height:${200 * U}px;margin:${-200 * U}px 0 0 ${-75 * U}px;transform-origin:50% 100%;filter:drop-shadow(0 ${20 * U}px ${20 * U}px rgba(0,0,0,.4));`, L, `<svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M12 31s10-11 10-19A10 10 0 0 0 2 12c0 8 10 19 10 19z" fill="${look.A}"/><circle cx="12" cy="12" r="4.2" fill="${on(look.A)}"/></svg>`);
-      ctx.tl.fromTo(pin, { y: -H * 0.5, scaleY: 1.3 }, { y: 0, scaleY: 1, duration: 0.7, ease: 'bounce.out' }, t0 + 1.1);
-      ctx.tl.fromTo(ripple, { scale: 0.2, opacity: 1 }, { scale: 2.2, opacity: 0, duration: 1.1, ease: 'power2.out', repeat: 1 }, t0 + 1.55);
-      const card = el('div', `position:absolute;left:${80 * U}px;right:${80 * U}px;bottom:${H * 0.12}px;padding:${44 * U}px ${50 * U}px;border-radius:${40 * U}px;background:${dark ? '#FFFFFF' : '#15151A'};color:${dark ? '#111' : '#fff'};font-family:${look.ui};box-shadow:0 ${30 * U}px ${80 * U}px ${-20 * U}px rgba(0,0,0,.5);`, L, `<div style="font-size:${30 * U}px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:${look.A}">${esc(d.kicker || 'Find us')}</div><div style="margin-top:${12 * U}px;font-family:${look.display};font-weight:${look.dw};font-size:${68 * U}px;line-height:1.05;letter-spacing:-.02em">${esc(d.place || '')}</div>${d.hours ? `<div style="margin-top:${12 * U}px;font-size:${34 * U}px;opacity:.7">${esc(d.hours)}</div>` : ''}`);
+      if (!multi) {
+        // exactly the original single-pin treatment: one route line drawing in to one big pin.
+        const route = sv('path', { d: `M${W * 0.1} ${H * 0.8} C ${W * 0.3} ${H * 0.6}, ${W * 0.35} ${H * 0.45}, ${W * 0.5} ${H * 0.42}`, fill: 'none', stroke: look.A, 'stroke-width': 12 * U, 'stroke-linecap': 'round', 'stroke-dasharray': `${1} ${26 * U}` }, s);
+        const rl = route.getTotalLength(); const mask = sv('path', { d: route.getAttribute('d'), fill: 'none', stroke: '#000' }, s); void mask; mask.remove();
+        ctx.tl.fromTo(route, { opacity: 0 }, { opacity: 1, duration: 0.6 }, t0 + 0.8); void rl;
+        const px = W * 0.5, py = H * 0.42;
+        const ripple = el('div', `position:absolute;left:${px}px;top:${py}px;width:${300 * U}px;height:${110 * U}px;margin:${-55 * U}px 0 0 ${-150 * U}px;border-radius:50%;border:${5 * U}px solid ${look.A};`, L);
+        const pin = el('div', `position:absolute;left:${px}px;top:${py}px;width:${150 * U}px;height:${200 * U}px;margin:${-200 * U}px 0 0 ${-75 * U}px;transform-origin:50% 100%;filter:drop-shadow(0 ${20 * U}px ${20 * U}px rgba(0,0,0,.4));`, L, `<svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M12 31s10-11 10-19A10 10 0 0 0 2 12c0 8 10 19 10 19z" fill="${look.A}"/><circle cx="12" cy="12" r="4.2" fill="${on(look.A)}"/></svg>`);
+        ctx.tl.fromTo(pin, { y: -H * 0.5, scaleY: 1.3 }, { y: 0, scaleY: 1, duration: 0.7, ease: 'bounce.out' }, t0 + 1.1);
+        ctx.tl.fromTo(ripple, { scale: 0.2, opacity: 1 }, { scale: 2.2, opacity: 0, duration: 1.1, ease: 'power2.out', repeat: 1 }, t0 + 1.55);
+        ctx.sfx.push({ t: t0 + 1.4, k: 'pop', v: 0.7 });
+      } else {
+        // several shops: a small pin + ripple at a handful of scattered map spots instead of one giant pin.
+        const spots = [[0.28, 0.3], [0.68, 0.24], [0.42, 0.54], [0.78, 0.5]];
+        places.forEach((_, i) => {
+          const px = W * spots[i][0] + (r() - 0.5) * 40 * U, py = H * spots[i][1] + (r() - 0.5) * 40 * U;
+          const ripple = el('div', `position:absolute;left:${px}px;top:${py}px;width:${170 * U}px;height:${64 * U}px;margin:${-32 * U}px 0 0 ${-85 * U}px;border-radius:50%;border:${4 * U}px solid ${look.A};`, L);
+          const pin = el('div', `position:absolute;left:${px}px;top:${py}px;width:${84 * U}px;height:${112 * U}px;margin:${-112 * U}px 0 0 ${-42 * U}px;transform-origin:50% 100%;filter:drop-shadow(0 ${12 * U}px ${12 * U}px rgba(0,0,0,.4));`, L, `<svg viewBox="0 0 24 32" width="100%" height="100%"><path d="M12 31s10-11 10-19A10 10 0 0 0 2 12c0 8 10 19 10 19z" fill="${look.A}"/><circle cx="12" cy="12" r="4.2" fill="${on(look.A)}"/></svg>`);
+          ctx.tl.fromTo(pin, { y: -H * 0.3, scaleY: 1.3, opacity: 0 }, { y: 0, scaleY: 1, opacity: 1, duration: 0.6, ease: 'bounce.out' }, t0 + 0.8 + i * 0.18);
+          ctx.tl.fromTo(ripple, { scale: 0.2, opacity: 1 }, { scale: 2, opacity: 0, duration: 1.0, ease: 'power2.out', repeat: 1 }, t0 + 1.2 + i * 0.18);
+          ctx.sfx.push({ t: t0 + 1.1 + i * 0.18, k: 'pop', v: 0.55 });
+        });
+      }
+      const listRows = multi
+        ? places.map((p, i) => `<div style="display:flex;align-items:center;gap:${16 * U}px;${i ? `margin-top:${14 * U}px;` : ''}"><span style="flex:none;width:${10 * U}px;height:${10 * U}px;border-radius:50%;background:${look.A};"></span><span style="font-family:${look.display};font-weight:${look.dw};font-size:${40 * U}px;line-height:1.15;letter-spacing:-.01em;">${esc(p)}</span></div>`).join('')
+        : `<div style="margin-top:${12 * U}px;font-family:${look.display};font-weight:${look.dw};font-size:${68 * U}px;line-height:1.05;letter-spacing:-.02em">${esc(places[0] || '')}</div>${d.hours ? `<div style="margin-top:${12 * U}px;font-size:${34 * U}px;opacity:.7">${esc(d.hours)}</div>` : ''}`;
+      const card = el('div', `position:absolute;left:${80 * U}px;right:${80 * U}px;bottom:${H * 0.12}px;padding:${44 * U}px ${50 * U}px;border-radius:${40 * U}px;background:${dark ? '#FFFFFF' : '#15151A'};color:${dark ? '#111' : '#fff'};font-family:${look.ui};box-shadow:0 ${30 * U}px ${80 * U}px ${-20 * U}px rgba(0,0,0,.5);`, L, `<div style="font-size:${30 * U}px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:${look.A}">${esc(d.kicker || (multi ? 'Find us at' : 'Find us'))}</div>${multi ? `<div style="margin-top:${18 * U}px;">${listRows}</div>` : listRows}`);
       ctx.tl.fromTo(card, { y: 300 * U, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'expo.out' }, t0 + 1.8);
-      ctx.sfx.push({ t: t0 + 1.4, k: 'pop', v: 0.7 }, { t: t0 + 1.8, k: 'whoosh', v: 0.4 });
+      ctx.sfx.push({ t: t0 + 1.8, k: 'whoosh', v: 0.4 });
       return t0 + this.dur;
     },
   };

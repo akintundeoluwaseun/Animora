@@ -29,7 +29,7 @@ const DUR = {
   'info-pin': 3.6, 'info-area': 3.6, 'info-faq': 3.8, 'info-whatsapp': 3.6,
   'open-flare': 3.6, 'open-mesh': 3.8, 'open-rings': 3.6, 'open-mono': 3.6, 'open-blocks': 3.6, 'open-stripes': 3.6, 'open-orbit': 3.8, 'open-warp': 3.6,
   'text-wave': 3.4, 'text-glitch': 3.2, 'text-mask': 3.4, 'text-bounce': 3.4, 'text-ribbon': 3.4, 'text-scramble': 3.6, 'text-flip': 3.4, 'text-underline': 3.4,
-  'photo-tilt': 3.8, 'photo-parallax': 4.0, 'photo-mosaic': 3.8, 'photo-circle': 3.8, 'photo-duotone': 3.8, 'photo-swipe': 3.6, 'photo-polaroid': 4.0, 'photo-glow': 3.8,
+  'photo-tilt': 3.8, 'photo-parallax': 4.0, 'photo-mosaic': 3.8, 'photo-circle': 3.8, 'photo-duotone': 3.8, 'photo-swipe': 3.6, 'photo-polaroid': 4.0, 'photo-glow': 3.8, 'photo-variants': 4.2,
   'end-burst': 4.0, 'end-fold': 4.0, 'end-ripple': 4.0, 'end-neon': 4.0, 'end-wave': 4.0, 'end-grid': 4.0, 'end-flag': 4.0, 'end-orbit': 4.0,
 };
 // end-sign's neon-glow look assumes a dark backdrop (its sub-line is a fixed near-white) -- on a light or
@@ -64,8 +64,14 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   // whatever's left of "contact" once the phone number is stripped out is the place, wherever it is — not just
   // Lagos/Abuja-area streets. The keyword list stays as a fallback for a plain phone number with no remainder.
   const remainder = contact.replace(phone, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '');
-  const place = str(brief.address || (remainder.length > 3 ? remainder : (contact.split(/[·|,]/).find((x) => /street|road|way|avenue|lagos|abuja|ibadan|lekki|ikeja|island|close|estate|plaza|mall|area/i.test(x)) || '')), 60);
-  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), goal: str(brief.goal, 90), testimonial: brief.testimonial, stat: brief.stat, hours: str(brief.hours, 60), social: str(brief.social, 40), delivery: str(brief.delivery, 70), urgency: str(brief.urgency, 40) };
+  const placeRaw = brief.address || (remainder.length > 3 ? remainder : (contact.split(/[·|,]/).find((x) => /street|road|way|avenue|lagos|abuja|ibadan|lekki|ikeja|island|close|estate|plaza|mall|area/i.test(x)) || ''));
+  // a business with more than one shop types them all into the one address field, one per line or split by
+  // ";" -- each becomes its own stop instead of being squashed into a single run-on line. One plain address
+  // (the overwhelmingly common case) still yields a single-entry list, so every other call site that only
+  // ever reads `place` (the first one) keeps behaving exactly as before.
+  const places = String(placeRaw || '').split(/\s*;\s*|\n+/).map((p) => str(p, 60)).filter(Boolean).slice(0, 4);
+  const place = places[0] || '';
+  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, places, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), goal: str(brief.goal, 90), testimonial: brief.testimonial, stat: brief.stat, hours: str(brief.hours, 60), social: str(brief.social, 40), delivery: str(brief.delivery, 70), urgency: str(brief.urgency, 40) };
 }
 const split2 = (t) => { const w = String(t).split(/\s+/); if (w.length < 3) return w.join(' '); const k = Math.ceil(w.length / 2); return w.slice(0, k).join(' ') + '|' + w.slice(k).join(' '); };
 const withDeadline = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} took longer than ${Math.round(ms / 1000)}s`)), ms))]);
@@ -128,6 +134,16 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     const data = dataFor(p); if (data.headline) used.add(norm(data.headline));
     middle.push({ piece: p, data });
   });
+  // 3+ photos is a business showing off a *range*, not just extra shots of one thing -- a perfume seller's
+  // different scents, a shop's different colourways. The pair above only ever touches the first two, so a
+  // business that sent more than that still had the rest go completely unused; this scene is additive and
+  // puts every one of them (up to 6) on screen at once, labelled with the owner's own product names only
+  // when there's exactly one name per photo -- never a guessed "Style 1 / Style 2".
+  if (f.photos.length >= 3) {
+    const photos = f.photos.slice(0, 6);
+    const labels = f.products.length === photos.length ? f.products.map((p) => p.title) : null;
+    middle.push({ piece: 'photo-variants', data: { photos, labels, kicker: 'More to choose from', headline: f.sub || head } });
+  }
   if (f.offer || f.priced) {
     // a real figure to show -- an actual price, or an offer that itself contains a number ("50% off").
     // Without one ("Free forever", "Buy more, save more"), there's no digit to animate, so info-price
@@ -201,7 +217,9 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
       { piece: 'info-faq', data: { q: q2, a } },
     ]));
     if (f.place) middle.push(pick([
-      { piece: 'info-location', data: { kicker: 'Find us', place: f.place, hours: '' } },
+      // only info-location is a real map -- the one piece that can show every shop at once -- so it's the
+      // only one handed the full list; info-pin/info-area are single-spot looks and keep showing the first.
+      { piece: 'info-location', data: { kicker: 'Find us', place: f.place, places: f.places, hours: '' } },
       { piece: 'info-pin', data: { place: f.place, category: f.category } },
       { piece: 'info-area', data: { place: f.place, category: f.category } },
     ]));

@@ -418,6 +418,41 @@
     },
   };
 
+  // A business selling more than one version of the same thing -- a perfume seller's different scents, a
+  // shop's different colourways -- gave more than two photos for a reason: it wants them all shown, not
+  // just the first two the rest of the engine ever touches. A row of 3-6 small cards, each photo labelled
+  // with its own name when the owner gave one for every photo (never a guessed or generic name otherwise).
+  P['photo-variants'] = {
+    family: 'photo', label: 'Style variety', tags: { energy: 'medium' }, dur: 4.2,
+    build(ctx, L, t0, d) {
+      const { W, H, U, look } = ctx, ink = inkOn(ctx, L.dataset.kind);
+      const imgs = (d.photos || []).filter(Boolean).slice(0, 6);
+      const labels = Array.isArray(d.labels) && d.labels.length === imgs.length ? d.labels : null;
+      // this kicker sits directly on the bare host background (no card under it), so -- same fix as
+      // info-area's "NOW SERVING" -- it must use ink, not look.A, which on kind:'brand' IS that background
+      // and would be invisible against itself.
+      if (d.kicker) { const k = el('div', `position:absolute;left:0;right:0;top:${H * 0.1}px;text-align:center;font-family:${look.ui};font-weight:800;font-size:${28 * U}px;letter-spacing:.2em;text-transform:uppercase;color:${rgba(ink, 0.65)};`, L, esc(d.kicker)); ctx.tl.fromTo(k, { opacity: 0, y: -10 * U }, { opacity: 1, y: 0, duration: 0.5 }, t0); }
+      const headline = el('div', `position:absolute;left:${70 * U}px;right:${70 * U}px;top:${H * 0.17}px;text-align:center;font-family:${look.display};font-weight:${look.dw};font-size:${62 * U}px;line-height:1.05;letter-spacing:-.02em;color:${ink};`, L, esc(d.headline || ''));
+      fit(headline, W - 140 * U, 62 * U, 34 * U);
+      ctx.tl.fromTo(headline, { opacity: 0, y: 24 * U }, { opacity: 1, y: 0, duration: 0.6, ease: 'expo.out' }, t0 + 0.1);
+      // fit as many cards as there are photos (3 to 6) into one row, each a touch narrower as the count grows.
+      const n = Math.max(imgs.length, 1), gap = 18 * U, side = 60 * U;
+      const cw = (W - 2 * side - gap * (n - 1)) / n, ch = Math.min(cw * 1.3, H * 0.38), top = H * 0.32;
+      imgs.forEach((img, i) => {
+        const x = side + i * (cw + gap);
+        const card = el('div', `position:absolute;left:${x}px;top:${top}px;width:${cw}px;height:${ch}px;border-radius:${22 * U}px;overflow:hidden;box-shadow:0 ${20 * U}px ${44 * U}px ${-16 * U}px rgba(0,0,0,.45);`, L);
+        el('div', `position:absolute;inset:-8%;background:url("${img}") center/cover;`, card);
+        ctx.tl.fromTo(card, { y: 70 * U, opacity: 0, scale: 0.9 }, { y: 0, opacity: 1, scale: 1, duration: 0.55, ease: 'back.out(1.8)' }, t0 + 0.35 + i * 0.1);
+        if (labels) {
+          const tag = el('div', `position:absolute;left:${x}px;width:${cw}px;top:${top + ch + 16 * U}px;text-align:center;font-family:${look.ui};font-weight:700;font-size:${24 * U}px;color:${ink};opacity:0;`, L, esc(labels[i]));
+          ctx.tl.to(tag, { opacity: 1, duration: 0.4 }, t0 + 0.6 + i * 0.1);
+        }
+      });
+      ctx.sfx.push({ t: t0 + 0.35, k: 'whoosh', v: 0.5 });
+      return t0 + this.dur;
+    },
+  };
+
   // ============================================================= ENDINGS (8) -- unified {name, cta, phone, place} shape
   P['end-burst'] = {
     family: 'ending', label: 'Particle burst CTA', tags: { energy: 'high' }, dur: 4.0,
