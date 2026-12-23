@@ -443,7 +443,7 @@
         const card = el('div', `position:absolute;left:${x}px;top:${top}px;width:${cw}px;height:${ch}px;border-radius:${22 * U}px;overflow:hidden;box-shadow:0 ${20 * U}px ${44 * U}px ${-16 * U}px rgba(0,0,0,.45);`, L);
         el('div', `position:absolute;inset:-8%;background:url("${img}") center/cover;`, card);
         ctx.tl.fromTo(card, { y: 70 * U, opacity: 0, scale: 0.9 }, { y: 0, opacity: 1, scale: 1, duration: 0.55, ease: 'back.out(1.8)' }, t0 + 0.35 + i * 0.1);
-        if (labels) {
+        if (labels && labels[i]) {
           const tag = el('div', `position:absolute;left:${x}px;width:${cw}px;top:${top + ch + 16 * U}px;text-align:center;font-family:${look.ui};font-weight:700;font-size:${24 * U}px;color:${ink};opacity:0;`, L, esc(labels[i]));
           ctx.tl.to(tag, { opacity: 1, duration: 0.4 }, t0 + 0.6 + i * 0.1);
         }

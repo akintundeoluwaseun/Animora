@@ -138,7 +138,14 @@ export function sanitizeLook(look) {
   return Object.keys(out).length ? out : null;
 }
 
-const str = (v, max = 90) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, max));
+// Same word-safe truncation as pieces/index.js: never bisect a word, mark a real cut with an ellipsis.
+const str = (v, max = 90) => {
+  const s = v == null ? '' : String(v).replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > 0 ? cut.slice(0, sp) : cut).replace(/[.,;:!?-]+$/, '') + '…';
+};
 const num = (v) => {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   const p = priceOf(String(v ?? ''));

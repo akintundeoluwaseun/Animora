@@ -50,7 +50,17 @@ const NO_PHONE_ENDINGS = ['end-particles', 'end-draw', 'end-glass', 'end-stamp',
 export const isPieces = (html) => /window\.PIECES_FILM = /.test(String(html || ''));
 export const readPieces = (html) => { const m = String(html || '').match(/window\.PIECES_FILM = (.*);\n/); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } };
 const esc = (s) => String(s).replace(/</g, '\\u003c');
-const str = (v, n = 80) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, n));
+// A hard slice(0, n) used to cut words in half mid-string (e.g. "Mango" -> "Mang") whenever an owner's
+// text happened to land near the limit -- common across names, categories, features, products, CTAs,
+// headlines... every field here. Now it backs off to the last whole word before the limit and marks the
+// cut with an ellipsis, so no word is ever shown missing a letter.
+const str = (v, n = 80) => {
+  const s = v == null ? '' : String(v).replace(/\s+/g, ' ').trim();
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > 0 ? cut.slice(0, sp) : cut).replace(/[.,;:!?-]+$/, '') + '…';
+};
 const hashStr = (t) => { let h = 2166136261; for (const c of String(t)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const lum = (h) => { const n = parseInt(String(h || '#777777').slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -58,7 +68,15 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 // the facts a video may use, taken from the owner's answers (never invented)
 function factsOf(plan = {}, brief = {}, assets = []) {
-  const photos = assets.filter((a) => (a.kind || 'image') === 'image' && a.role !== 'logo' && !/logo/i.test(a.name || '')).map((a) => a.url);
+  const photoAssets = assets.filter((a) => (a.kind || 'image') === 'image' && a.role !== 'logo' && !/logo/i.test(a.name || ''));
+  const photos = photoAssets.map((a) => a.url);
+  // each photo's OWN real caption, when there is one -- the AI's actual look at that picture (its Gemini
+  // `description`) or a name the owner actually typed for it -- never guessed from an unrelated typed
+  // product list. Pairing photos with products by array position (what this used to do) assumes the owner
+  // uploaded images in the same order they typed the product list, which is never guaranteed, and was the
+  // cause of captions landing under the wrong photo (a Milo photo showing a "rice" label, etc).
+  const genericPhotoName = /^(photo|image|img|picture|pic)\s*\d*$/i;
+  const photoLabels = photoAssets.map((a) => str(a.description || (a.name && !genericPhotoName.test(a.name) ? a.name : ''), 34));
   const logo = assets.find((a) => (a.kind || 'image') === 'image' && (a.role === 'logo' || /logo/i.test(a.name || '')))?.url || null;
   const name = str(brief.name || plan.business?.name || 'Your business', 40);
   const heads = [].concat(brief.headlines || [], brief.headline || []).map((h) => str(h, 60)).filter(Boolean);
@@ -76,7 +94,12 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   // ever reads `place` (the first one) keeps behaving exactly as before.
   const places = String(placeRaw || '').split(/\s*;\s*|\n+/).map((p) => str(p, 60)).filter(Boolean).slice(0, 4);
   const place = places[0] || '';
-  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, places, photos, logo, category: str(brief.category, 40), sub: str(heads[1] || brief.goal || '', 90), goal: str(brief.goal, 90), testimonial: brief.testimonial, stat: brief.stat, hours: str(brief.hours, 60), social: str(brief.social, 40), delivery: str(brief.delivery, 70), urgency: str(brief.urgency, 40) };
+  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, places, photos, photoLabels, logo, category: str(brief.category, 40), // `goal` is the owner's campaign objective ("sell more mangoes", "make a cool video") -- a signal for what
+// kind of ad to build, never a line to print. It used to be the fallback for `sub` whenever a second
+// headline was missing, so any freeform instruction typed there (rather than an actual second headline)
+// got painted across several on-screen captions verbatim. `sub` now only ever holds real owner-written
+// headline text; every call site already falls back further to `head`/`category` when it's empty.
+sub: str(heads[1] || '', 90), goal: str(brief.goal, 90), testimonial: brief.testimonial, stat: brief.stat, hours: str(brief.hours, 60), social: str(brief.social, 40), delivery: str(brief.delivery, 70), urgency: str(brief.urgency, 40) };
 }
 const split2 = (t) => { const w = String(t).split(/\s+/); if (w.length < 3) return w.join(' '); const k = Math.ceil(w.length / 2); return w.slice(0, k).join(' ') + '|' + w.slice(k).join(' '); };
 const withDeadline = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} took longer than ${Math.round(ms / 1000)}s`)), ms))]);
@@ -158,12 +181,13 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   // 3+ photos is a business showing off a *range*, not just extra shots of one thing -- a perfume seller's
   // different scents, a shop's different colourways. The pair above only ever touches the first two, so a
   // business that sent more than that still had the rest go completely unused; this scene is additive and
-  // puts every one of them (up to 6) on screen at once, labelled with the owner's own product names only
-  // when there's exactly one name per photo -- never a guessed "Style 1 / Style 2".
+  // puts every one of them (up to 6) on screen at once, labelled with each photo's OWN real caption --
+  // never a product-list name guessed by matching array position, which has no guaranteed relationship to
+  // which photo is which (that's what put a "rice" label under a Milo photo and vice versa).
   if (f.photos.length >= 3) {
     const photos = f.photos.slice(0, 6);
-    const labels = f.products.length === photos.length ? f.products.map((p) => p.title) : null;
-    middle.push({ piece: 'photo-variants', data: { photos, labels, kicker: 'More to choose from', headline: f.sub || head }, pri: 4 });
+    const labels = f.photoLabels.slice(0, 6);
+    middle.push({ piece: 'photo-variants', data: { photos, labels: labels.some(Boolean) ? labels : null, kicker: 'More to choose from', headline: f.sub || head }, pri: 4 });
   }
   if (f.offer || f.priced) {
     // a real figure to show -- an actual price, or an offer that itself contains a number ("50% off").

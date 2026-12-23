@@ -13,7 +13,14 @@ import { TEMPLATE_IDS } from './pieces/index.js';
 
 const PHONE_RE = /(\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
 const URL_RE = /\b((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.(?:com|ng|com\.ng|space|app|io|co|org|net|store|shop)(?:\/\S*)?)\b/i;
-const str = (v, max = 200) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, max));
+// Same word-safe truncation as pieces/index.js: never bisect a word, mark a real cut with an ellipsis.
+const str = (v, max = 200) => {
+  const s = v == null ? '' : String(v).replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > 0 ? cut.slice(0, sp) : cut).replace(/[.,;:!?-]+$/, '') + '…';
+};
 const list = (v) => (Array.isArray(v) ? v : String(v || '').split(/\n|;/)).map((x) => str(x, 80)).filter(Boolean);
 
 /** Keep only known fields, trimmed. */

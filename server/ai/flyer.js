@@ -10,7 +10,14 @@ import { lookFor } from './motion/looks.js';
 
 export const FLYER_LAYOUTS = ['hero', 'grid', 'split', 'type'];
 const PHONE_RE = /(\+?234[\s-]?|0)[789][01]\d[\s-]?\d{3}[\s-]?\d{4}/;
-const str = (v, max = 120) => (v == null ? '' : String(v).replace(/\s+/g, ' ').trim().slice(0, max));
+// Same word-safe truncation as pieces/index.js: never bisect a word, mark a real cut with an ellipsis.
+const str = (v, max = 120) => {
+  const s = v == null ? '' : String(v).replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > 0 ? cut.slice(0, sp) : cut).replace(/[.,;:!?-]+$/, '') + '…';
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 function luminance(hex) {
   const n = parseInt(String(hex || '#000000').slice(1), 16);
