@@ -1,4 +1,4 @@
-import { announceKind } from '../components/Shell.jsx';
+import { announceKind, usePhone } from '../components/Shell.jsx';
 import { publicMessage } from '../lib/errors.js';
 // Page 3: watch an ad if needed, render with our engine, then download.
 import { useEffect, useRef, useState } from 'react';
@@ -108,8 +108,102 @@ async function shareVideo(render, title) {
   return false;
 }
 
+// Phone-dark progress ring, matching the design's circular countdown around the video/flyer thumbnail.
+function PhoneProgress({ project, render, onCancel }) {
+  const pct = Math.round(Number(render.progress) || 0);
+  const queued = render.status === 'queued';
+  const [since] = useState(() => Date.now());
+  const [, tick] = useState(0);
+  useEffect(() => { if (!queued) return undefined; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [queued]);
+  const waited = Math.round((Date.now() - since) / 1000);
+  const ringPct = queued ? Math.min(12, 2 + waited / 4) : pct;
+  const eta = !queued && render.etaSeconds > 0 ? clock(render.etaSeconds) : null;
+  return (
+    <div className="relative mx-auto flex max-w-sm flex-col items-center px-6 text-center" style={{ color: 'var(--color-mtext)' }}>
+      <div className="relative mt-6 grid place-items-center">
+        <div className="absolute size-[300px] rounded-full" style={{ background: 'rgba(255,194,26,.16)', filter: 'blur(80px)' }} aria-hidden="true" />
+        <div className="relative grid size-[260px] place-items-center rounded-full transition-[background] duration-700"
+          style={{ background: `conic-gradient(var(--color-maccent) 0 ${ringPct}%, var(--color-mborder) 0)` }}>
+          <div className="grid size-[236px] place-items-center overflow-hidden rounded-full" style={{ background: 'var(--color-mdark)' }}>
+            {project.thumbnailUrl
+              ? <img src={project.thumbnailUrl} alt="" className="size-full object-cover opacity-70" />
+              : <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--color-mmute)" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="5" width="14" height="14" rx="3" /><path d="M17 9l4-2v10l-4-2" /></svg>}
+          </div>
+        </div>
+      </div>
+      <p className="mt-7 font-display text-6xl font-extrabold tabular-nums" aria-live="polite">{queued ? '…' : `${pct}%`}</p>
+      <p className="mt-2 text-lg font-bold">{queued ? (render.queuePosition ? `In the queue · ${render.queuePosition} ahead of yours` : 'Making your video') : pct >= 98 ? 'Finishing and saving your MP4' : 'Making your video'}</p>
+      <p className="mt-1 text-[15px]" style={{ color: 'var(--color-mmute)' }}>
+        {queued ? `Starting the video server · ${waited}s` : eta ? `About ${eta} left` : 'Just a moment…'}
+      </p>
+      <p className="mt-9 text-[15px] leading-relaxed" style={{ color: 'var(--color-mmute)' }}>You can leave. We'll tell you when it's ready.</p>
+      <button onClick={onCancel} className="mt-10 text-[16px] font-semibold" style={{ color: '#FF8A8A' }}>Cancel</button>
+    </div>
+  );
+}
+
+// Phone-dark "make my MP4" ask + finished-video download, same data/handlers as the desktop flow.
+function PhoneRender({ project, check, render, tooLong, lastDone, script, scriptError, canShare, busy, begin, retry, loadRender, downloadScript, setCanShare, navigate, id }) {
+  const user = check.user;
+  if (render?.status === 'done') {
+    return (
+      <div className="px-5 pb-10 pt-6" style={{ color: 'var(--color-mtext)' }}>
+        {render.stale && (
+          <div className="mb-5 rounded-2xl p-4" style={{ background: 'rgba(85,70,255,.14)', border: '1px solid var(--color-mborder)' }}>
+            <p className="font-semibold">You changed this video after this MP4 was made.</p>
+            <Button size="lg" className="mt-3 w-full" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }} onClick={() => { loadRender(null); begin(); }} loading={busy}>Render video again</Button>
+          </div>
+        )}
+        <div className="mx-auto max-w-[280px] rounded-[28px] p-5" style={{ background: 'var(--color-mcard)', border: '1px solid var(--color-mborder)' }}>
+          <VideoPhone src={render.videoUrl} poster={render.thumbnailUrl} aspect={render.aspectRatio} maxWidth={240} />
+        </div>
+        <p className="mt-6 text-center text-[15px] font-semibold" style={{ color: 'var(--color-mviolet)' }}>{render.stale ? 'Your last MP4' : 'Your video is ready'}</p>
+        <h2 className="mt-1 text-center text-2xl font-extrabold">Download and post it</h2>
+        <p className="mt-2 text-center text-[14px]" style={{ color: 'var(--color-mmute)' }}>{duration(render.durationSeconds)} · {ASPECTS[render.aspectRatio]?.w}×{ASPECTS[render.aspectRatio]?.h} · {(render.fileSize / 1e6).toFixed(1)} MB</p>
+        <div className="mt-6 flex flex-col gap-2.5">
+          <DownloadButton render={render} title={project.title} />
+          {project.plan?.voiceover?.enabled && (script
+            ? <Button variant="outline" size="lg" onClick={downloadScript}>Download narration script</Button>
+            : <Button as={Link} to={`/p/${id}/studio`} variant="outline" size="lg">Open narration script</Button>)}
+          {canShare && <Button variant="outline" size="lg" onClick={async () => setCanShare(await shareVideo(render, project.title))}>Share to WhatsApp</Button>}
+        </div>
+        {scriptError && <p className="mt-2 text-sm" style={{ color: '#FF8A8A' }}>Could not load the narration script: {scriptError}</p>}
+        {!canShare && <p className="mt-2 text-[13px]" style={{ color: 'var(--color-mmute)' }}>Sharing isn't supported on this device. Download the MP4, then post it from your gallery.</p>}
+        <div className="mt-8 flex justify-center gap-5 border-t pt-5" style={{ borderColor: 'var(--color-mborder)' }}>
+          <Link to={`/p/${id}/studio`} className="text-[14px] font-semibold" style={{ color: 'var(--color-mmute)' }}>Edit and render again</Link>
+          <Link to="/new/video" className="text-[14px] font-semibold" style={{ color: 'var(--color-mmute)' }}>Make another video</Link>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="px-5 pb-10 pt-6" style={{ color: 'var(--color-mtext)' }}>
+      {render?.status === 'failed' && <div className="mb-4 rounded-2xl p-3 text-[14px]" style={{ background: 'rgba(255,138,138,.12)', border: '1px solid var(--color-mborder)', color: '#FF8A8A' }}>{publicMessage(render.error)}</div>}
+      <h2 className="text-2xl font-extrabold">Make your MP4</h2>
+      <dl className="mt-5 space-y-3 text-[15px]">
+        <div className="flex justify-between"><dt style={{ color: 'var(--color-mmute)' }}>Length</dt><dd className="font-semibold">{duration(project.durationSeconds)}</dd></div>
+        <div className="flex justify-between gap-3"><dt style={{ color: 'var(--color-mmute)' }}>Audio</dt><dd className="text-right font-semibold">{project.sfx === false ? 'None (sound is off)' : 'Included, as in the preview'}</dd></div>
+        <div className="flex justify-between"><dt style={{ color: 'var(--color-mmute)' }}>Format</dt><dd className="font-semibold">{ASPECTS[project.aspectRatio]?.label} · {project.aspectRatio}</dd></div>
+        <div className="flex justify-between"><dt style={{ color: 'var(--color-mmute)' }}>Frames</dt><dd className="font-semibold tabular-nums">{(project.durationSeconds * 30).toLocaleString()} at 30 fps</dd></div>
+      </dl>
+      <div className="mt-6 rounded-2xl p-4 text-[14px]" style={{ background: 'var(--color-mcard)', border: '1px solid var(--color-mborder)' }}>
+        {tooLong ? <p style={{ color: '#FF8A8A' }}>{check.error}</p>
+          : check.needsAd
+            ? <p style={{ color: 'var(--color-mmute)' }}>{user.plan === 'pro' ? `You've used all your Pro videos this month. ` : ''}Watch a 15-second ad to unlock this video. <Link to="/checkout" className="font-semibold underline" style={{ color: 'var(--color-mtext)' }}>Go Pro</Link> to skip ads.</p>
+            : user.testMode ? <p style={{ color: 'var(--color-mmute)' }}>Test mode: no ad, no limit. Your video starts rendering straight away.</p>
+            : <p style={{ color: 'var(--color-mmute)' }}>Ad-free · uses 1 of your Pro videos ({user.proVideosRemaining} left this month).</p>}
+      </div>
+      {tooLong
+        ? <Button as={Link} to="/checkout" size="lg" className="mt-5 w-full" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>Upgrade to Pro — {naira(5000)}/month</Button>
+        : <Button size="lg" className="mt-5 w-full" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }} onClick={render?.status === 'failed' ? retry : begin} loading={busy}>{check.needsAd ? 'Watch ad & ' : ''}{lastDone ? 'Render video again' : 'Generate Video'}</Button>}
+      {lastDone && !tooLong && <button className="mt-3 w-full text-[14px] font-semibold" style={{ color: 'var(--color-mmute)' }} onClick={() => loadRender(lastDone.id)}>See my last video</button>}
+    </div>
+  );
+}
+
 export default function Render() {
   const { id } = useParams();
+  const phone = usePhone();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { refresh } = useAuth();
@@ -191,6 +285,21 @@ export default function Render() {
   if (!project || !check) return error ? <div className="mx-auto max-w-xl p-8"><Alert>{error}</Alert></div> : <PageLoader />;
   const user = check.user;
   const tooLong = check.ok === false;
+
+  if (phone) {
+    return (
+      <div className="min-h-screen pt-2" style={{ background: 'var(--color-mdark)', fontFamily: 'var(--font-mbody)' }}>
+        {error && <div className="px-5 pt-3"><Alert onClose={() => setError('')}>{error}</Alert></div>}
+        <div className="mt-2">
+          {active
+            ? <PhoneProgress project={project} render={render} onCancel={cancel} />
+            : <PhoneRender project={project} check={check} render={render} tooLong={tooLong} lastDone={lastDone} script={script} scriptError={scriptError}
+                canShare={canShare} busy={busy} begin={begin} retry={retry} loadRender={loadRender} downloadScript={downloadScript} setCanShare={setCanShare} navigate={navigate} id={id} />}
+        </div>
+        <AdGate open={adOpen} projectId={id} onDone={(viewId) => start(viewId)} onCancel={() => setAdOpen(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5">
