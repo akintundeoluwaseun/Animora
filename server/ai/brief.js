@@ -235,7 +235,11 @@ export async function suggest(kind, brief) {
     const { text } = await geminiGenerate({
       system: 'You write copy for short video ads for Nigerian small businesses. Return JSON only: { "options": ["...", "..."] }. Use the business name naturally; never invent prices or numbers.',
       messages: [{ role: 'user', text: `${ask}\nBusiness: ${b.name} (${b.category || 'business'}). Goal: ${b.goal || 'more customers'}.${b.headlines?.length ? ` Messages: ${b.headlines.join(' / ')}.` : ''}` }],
-      json: true, temperature: 1, timeoutMs: 30000, maxOutputTokens: 4096, thinking: 'low',
+      // A suggestion is low-stakes and there's already a perfectly good instant fallback below,
+      // so this is kept short: better to show a decent suggestion in a few seconds than to make
+      // someone wait up to a minute for a great one. (The real director's calls, elsewhere, keep
+      // their own longer timeouts -- those have to succeed, there's no shortcut for them.)
+      json: true, temperature: 1, timeoutMs: 9000, maxOutputTokens: 1024, thinking: 'low',
     });
     const opts = (JSON.parse(text).options || []).map((x) => str(x, 70)).filter(Boolean).slice(0, kind === 'features' ? 8 : 5);
     return opts.length >= 2 ? opts : fallback;

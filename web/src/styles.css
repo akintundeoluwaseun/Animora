@@ -224,6 +224,12 @@ button:disabled { cursor: not-allowed; }
 .wiz-input::placeholder { color: color-mix(in srgb, var(--color-ink-mute) 75%, transparent); }
 .wiz-mic { width: 2.6rem !important; height: 2.6rem !important; margin-top: .3rem; border-radius: 999px !important; border: 0 !important; background: transparent !important; flex-shrink: 0; }
 .wiz-mic:hover { background: rgba(20,17,43,.06) !important; }
+
+/* "+": turns whatever is typed into its own chip, next to the AI's suggestions, without ending the question */
+.wiz-add { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-top: .3rem; border-radius: 999px; flex-shrink: 0; background: var(--color-danfo); color: #fff; }
+.wiz-add:disabled { background: rgba(20,17,43,.08); color: var(--color-ink-mute); }
+.wiz-add:not(:disabled):hover { background: var(--color-danfo-deep); }
+.wiz.is-phone .wiz-add:disabled { background: var(--color-mborder); color: var(--color-mmute); }
 .wiz-foot { margin-top: .55rem; font-size: .78rem; color: var(--color-ink-mute); }
 .wiz-drop { border: 1.5px dashed rgba(20,17,43,.2); background: #FAF9FE; border-radius: 20px; padding: 1.1rem; }
 .wiz-actions { display: flex; align-items: center; gap: .75rem; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid rgba(20,17,43,.07); }

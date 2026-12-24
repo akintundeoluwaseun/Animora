@@ -8,6 +8,7 @@ import { api, ASPECTS, duration, shrinkImage, imageLook } from '../lib.jsx';
 import { Alert, Button, PageLoader, Spinner } from '../components/ui.jsx';
 import MicButton from '../components/MicButton.jsx';
 import { StylePicker } from './Dashboard.jsx';
+import { Icon } from '../components/icons.jsx';
 
 // Which kinds of scenes the owner can ask for (ids match server/ai/motion/compose.js MOTION_WANTS)
 const SCENE_OPTIONS = [
@@ -478,6 +479,15 @@ export default function Plan() {
   const isFirst = shownQs.length ? shownQs[0].i === step : true;
   const typedKind = !finished && q && ['text', 'long', 'single', 'multi'].includes(q.type) && (q.typed || q.type === 'text' || q.type === 'long' || q.type === 'multi');
   const needsContinue = typedKind || q?.type === 'scenes' || q?.type === 'upload';
+  // For a "pick several or add your own" question: typing one of your own and pressing Enter (or
+  // the + button) adds it as its own chip, same as an AI suggestion -- it doesn't end the question.
+  // You can add as many of your own as you like, then press Continue when you're ready.
+  const addCustom = () => {
+    const v = text.trim();
+    if (!v || multi.includes(v) || multi.length >= (q.max || 9)) return;
+    setMulti((m) => [...m, v]);
+    setText('');
+  };
   const submitText = (e) => {
     e?.preventDefault();
     const v = text.trim();
@@ -574,16 +584,22 @@ export default function Plan() {
 
                 {typedKind && (
                   <div className="wiz-field mt-6">
-                    <label className="wiz-label" htmlFor="wiz-in">{q.type === 'long' ? 'Your answer' : q.typed ? 'Or write your own' : 'Your answer'}</label>
+                    <label className="wiz-label" htmlFor="wiz-in">{q.type === 'long' ? 'Your answer' : q.type === 'multi' ? 'Add your own' : q.typed ? 'Or write your own' : 'Your answer'}</label>
                     <div className="wiz-box">
                       {q.type === 'long' ? (
                         <textarea id="wiz-in" value={text} onChange={(e) => setText(e.target.value)} rows={q.id === 'paste' ? 8 : 4} placeholder={q.placeholder} className="wiz-input resize-none" />
                       ) : (
-                        <input id="wiz-in" value={text} onChange={(e) => setText(e.target.value)} autoFocus placeholder={q.placeholder || (q.typed ? 'Type your own answer…' : 'Type your answer…')} className="wiz-input" />
+                        <input id="wiz-in" value={text} onChange={(e) => setText(e.target.value)}
+                          onKeyDown={(e) => { if (q.type === 'multi' && e.key === 'Enter') { e.preventDefault(); addCustom(); } }}
+                          autoFocus placeholder={q.placeholder || (q.typed ? 'Type your own answer…' : 'Type your answer…')} className="wiz-input" />
+                      )}
+                      {q.type === 'multi' && (
+                        <button type="button" onClick={addCustom} disabled={!text.trim() || multi.length >= (q.max || 9)}
+                          className="press wiz-add" aria-label="Add this as its own item"><Icon k="plus" size={18} strokeWidth={2.2} /></button>
                       )}
                       <MicButton onText={(t) => setText((x) => (x.trim() ? `${x.trim()} ${t}` : t))} onError={setError} className="wiz-mic" />
                     </div>
-                    <p className="wiz-foot">{q.type === 'long' ? 'Press Continue when you are done' : 'Press Enter to continue'} · or tap the mic and say it</p>
+                    <p className="wiz-foot">{q.type === 'long' ? 'Press Continue when you are done' : q.type === 'multi' ? 'Press Enter or tap + to add it as its own item, then add another if you like' : 'Press Enter to continue'} · or tap the mic and say it</p>
                   </div>
                 )}
 
