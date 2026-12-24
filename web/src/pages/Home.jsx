@@ -51,7 +51,7 @@ export default function Home() {
               <StartCard kind="video" />
               <StartCard kind="flyer" />
             </div>
-            <Link to="/styles" className="mt-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-white/60 hover:text-white">Browse all the styles <span aria-hidden="true">→</span></Link>
+            <Link to="/examples" className="mt-5 inline-flex items-center gap-1.5 text-[15px] font-semibold text-white/60 hover:text-white">See more examples <span aria-hidden="true">→</span></Link>
           </div>
           <figure className="mx-auto w-full max-w-[380px]" aria-label="Frames from videos made with Animora">
             <div className="ring-stage" aria-hidden="true">
@@ -85,8 +85,8 @@ export default function Home() {
       {more.length > 0 && (
         <section className="mx-auto max-w-[1180px] px-6 pb-16 sm:px-10" aria-labelledby="looks">
           <div className="flex items-end justify-between gap-4">
-            <h2 id="looks" className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">A few of the looks</h2>
-            <Link to="/styles" className="font-semibold text-ink-soft hover:text-ink">All {styles.length} styles</Link>
+            <h2 id="looks" className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">A few videos we've made</h2>
+            <Link to="/examples" className="font-semibold text-ink-soft hover:text-ink">All {styles.length} examples</Link>
           </div>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {more.map((s) => (

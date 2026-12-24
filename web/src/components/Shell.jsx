@@ -21,7 +21,7 @@ export const newPath = (kind) => `/new/${kind === 'flyer' ? 'flyer' : 'video'}`;
 const P = {
   videos: <path d="M4 5h16v14H4zM10 9l5 3-5 3z" />,
   flyers: <path d="M5 3h14v18H5zM8 15l3-3 2 2 3-3M9 7.5h.01" />,
-  styles: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />,
+  examples: <path d="M4 5h7v7H4zM13 5h7v7h-7zM4 15h7v4H4zM13 15h7v4h-7z" />,
   pricing: <path d="M4 7h16v10H4zM4 11h16M8 15h3" />,
   plus: <path d="M12 5v14M5 12h14" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
@@ -96,7 +96,7 @@ function SiteBar({ onCreate }) {
       <div className="mx-auto flex h-16 max-w-[1180px] items-center gap-2 px-6 sm:px-10">
         <Logo light />
         <nav className="ml-8 hidden items-center gap-1 sm:flex" aria-label="Main">
-          <NavLink to="/styles" className={link}>Styles</NavLink>
+          <NavLink to="/examples" className={link}>Examples</NavLink>
           <NavLink to="/pricing" className={link}>Pricing</NavLink>
           {!user && <NavLink to="/videos" className={link}>My work</NavLink>}
         </nav>
@@ -119,7 +119,7 @@ function SiteFooter() {
         </div>
         <nav aria-label="Footer" className="flex flex-col gap-2 text-sm">
           <span className="font-semibold">Product</span>
-          <Link to="/styles" className="text-ink-soft hover:text-ink">Styles</Link>
+          <Link to="/examples" className="text-ink-soft hover:text-ink">Examples</Link>
           <Link to="/pricing" className="text-ink-soft hover:text-ink">Pricing</Link>
           <Link to="/videos" className="text-ink-soft hover:text-ink">My videos</Link>
           <Link to="/flyers" className="text-ink-soft hover:text-ink">My flyers</Link>
@@ -132,7 +132,7 @@ function SiteFooter() {
 
 // ---------------------------------------------------------------- app (library)
 const RAIL_LINKS = [
-  ['Explore', [['/styles', 'Styles', 'styles'], ['/pricing', 'Pricing', 'pricing']]],
+  ['Explore', [['/examples', 'Examples', 'examples'], ['/pricing', 'Pricing', 'pricing']]],
 ];
 const railCls = ({ isActive }) => `group flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14.5px] font-medium transition-colors ${isActive ? 'bg-ink text-white' : 'text-ink-soft hover:bg-ink/5 hover:text-ink'}`;
 
@@ -240,7 +240,7 @@ export function usePhone() {
 const MP = {   // the phone nav's own icon set, drawn exactly as in the design (not the lighter P/Icon set above)
   videos: <path d="M3 6h13v12H3zM16 10.5l5-3v9l-5-3" />,
   flyers: <path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3" />,
-  styles: <path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z" />,
+  examples: <path d="M4 5h7v7H4zM13 5h7v7h-7zM4 15h7v4H4zM13 15h7v4h-7z" />,
   plus: <path d="M12 5v14M5 12h14" />,
   user: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />,
 };
@@ -274,7 +274,7 @@ function PhoneNav({ onCreate }) {
         <button type="button" onClick={onCreate} aria-label="Create" className="press grid shrink-0" style={{ width: 60, height: 60, marginTop: -26, borderRadius: 22, background: 'var(--color-maccent)', color: 'var(--color-mink)', placeItems: 'center', boxShadow: '0 10px 28px rgba(255,194,26,.35)' }}>
           <MIcon2 k="plus" size={30} sw={2.6} />
         </button>
-        <Tab to="/styles" label="Styles" icon="styles" active={on('/styles')} />
+        <Tab to="/examples" label="Examples" icon="examples" active={on('/examples')} />
         <Tab label="Me" icon="user" active={me} onClick={() => setMe(true)} />
       </nav>
       <MeSheet open={me} onClose={() => setMe(false)} />
@@ -315,7 +315,7 @@ function BottomTabs({ onCreate }) {
             <span className="dock-create -mt-6 grid size-14 place-items-center rounded-full text-white ring-4 ring-white"><Icon k="plus" size={26} /></span>
             <span className="text-[11.5px] font-bold leading-none text-ink">Create</span>
           </button>
-          <Slot to="/styles" label="Styles" icon="styles" tone={T.plain} active={on('/styles')} />
+          <Slot to="/examples" label="Examples" icon="examples" tone={T.plain} active={on('/examples')} />
           <Slot label="Me" icon="user" tone={T.plain} active={me} onClick={() => setMe(true)} />
         </div>
       </nav>
@@ -366,7 +366,7 @@ function MeSheet({ open, onClose }) {
       <div className="mt-4 flex flex-col">
         <Row to="/videos" icon="videos" sub="Motion ads you made">My videos</Row>
         <Row to="/flyers" icon="flyers" sub="Posters and still designs">My flyers</Row>
-        <Row to="/styles" icon="styles" sub="Looks to start from">Styles</Row>
+        <Row to="/examples" icon="examples" sub="Videos we've made before">Examples</Row>
         <Row to="/pricing" icon="pricing" sub="Plans and video packs">Pricing</Row>
         <Row to="/" icon="more" sub="What Animora does">About Animora</Row>
         {user?.role === 'admin' && <Row to="/admin" icon="more" sub="People, MP4s and money">Admin</Row>}

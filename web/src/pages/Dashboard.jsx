@@ -32,6 +32,43 @@ export function StyleCard({ s, selected, onPick }) {
   );
 }
 
+// An example card: a finished video to watch, nothing to pick. Hover plays it on a pointer; a tap
+// (no hover) toggles play, since a phone has no hover to rely on.
+export function ExampleCard({ s }) {
+  const ref = useRef(null);
+  const [on, setOn] = useState(false);
+  const play = () => { const v = ref.current; if (v) { v.currentTime = 0; v.play().catch(() => {}); } };
+  const stop = () => { const v = ref.current; if (v) v.pause(); };
+  const tap = () => { setOn((p) => { const next = !p; next ? play() : stop(); return next; }); };
+  return (
+    <button type="button" onClick={tap} onMouseEnter={play} onMouseLeave={() => { stop(); setOn(false); }} onFocus={play} onBlur={() => { stop(); setOn(false); }}
+      aria-label={on ? `Stop the ${s.name} video` : `Play the ${s.name} video`}
+      className="group overflow-hidden rounded-3xl bg-white text-left ring-1 ring-ink/8">
+      <div className="relative aspect-[9/14] overflow-hidden" style={{ background: s.palette?.background || '#1B1446' }}>
+        {s.poster_url && <img src={s.poster_url} alt="" className="absolute inset-0 size-full object-cover" loading="lazy" />}
+        {s.preview_url && <video ref={ref} src={s.preview_url} className={`absolute inset-0 size-full object-cover transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 ${on ? 'opacity-100' : 'opacity-0'}`} muted loop playsInline preload="none" />}
+        {!on && (
+          <span className="absolute inset-0 grid place-items-center transition-opacity duration-300 group-hover:opacity-0">
+            <span className="grid size-11 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></span>
+          </span>
+        )}
+      </div>
+      <div className="p-3.5">
+        <p className="font-display text-[17px] font-extrabold leading-tight">{s.name}</p>
+        <p className="mt-1 line-clamp-2 text-xs leading-snug text-ink-mute">{s.description}</p>
+      </div>
+    </button>
+  );
+}
+
+export function ExampleGrid({ items }) {
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {items.map((s) => <ExampleCard key={s.id} s={s} />)}
+    </div>
+  );
+}
+
 export function StylePicker({ value, onPick }) {
   const [styles, setStyles] = useState(null);
   const [cat, setCat] = useState('All');

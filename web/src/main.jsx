@@ -13,7 +13,7 @@ function Keyed({ el: Page }) { const { id } = useParams(); return <Page key={id}
 
 
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
-const Styles = lazy(() => import('./pages/Styles.jsx'));
+const Examples = lazy(() => import('./pages/Examples.jsx'));
 const Plan = lazy(() => import('./pages/Plan.jsx'));
 const NewProject = lazy(() => import('./pages/NewProject.jsx'));
 const Studio = lazy(() => import('./pages/Studio.jsx'));
@@ -78,7 +78,8 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<Navigate to="/" replace />} />
-              <Route path="/styles" element={<Private><Styles /></Private>} />
+              <Route path="/examples" element={<Private><Examples /></Private>} />
+              <Route path="/styles" element={<Navigate to="/examples" replace />} />
               <Route path="/videos" element={<Private><Dashboard key="video" kind="video" /></Private>} />
               <Route path="/flyers" element={<Private><Dashboard key="flyer" kind="flyer" /></Private>} />
               <Route path="/login" element={<Navigate to="/videos" replace />} />
