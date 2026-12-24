@@ -16,15 +16,15 @@ const withDeadline = (p, ms, what) => Promise.race([p, new Promise((_, rej) => s
 export const SIZES = { '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080], '4:5': [1080, 1350] };
 const GLYPHS = ['check', 'bolt', 'heart', 'star', 'bag', 'clock', 'pin', 'chat', 'phone', 'card', 'gift', 'sparkle', 'leaf', 'shield', 'truck', 'cake', 'cup', 'scissors', 'home', 'book', 'chart', 'search', 'tag', 'wifi', 'smile', 'car', 'dumbbell', 'shirt', 'tooth', 'globe', 'money'];
 const BGS = ['light', 'dark', 'brand'];
-const OUTS = ['push', 'whip', 'zoom', 'rise', 'drop', 'fade'];
+const OUTS = ['push', 'whip', 'zoom', 'rise', 'drop', 'fade', 'spin'];
 const clip = (s, n) => fixPrices(String(s == null ? '' : s).replace(/\s+/g, ' ').trim()).slice(0, n).trim();
 const num = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : d; };
 const idx = (a, n = 4) => (Array.isArray(a) ? a.filter(Number.isInteger).filter((x) => x >= 0 && x < 40).slice(0, n) : []);
 const glyph = (g, fb = 'check') => (GLYPHS.includes(g) ? g : fb);
 
-export const BEAT_GUIDE = `BEAT LIBRARY. Every beat: { "type", "dur" (seconds), "bg": "light"|"dark"|"brand", "out": "push"|"whip"|"zoom"|"rise"|"drop"|"fade", ...fields }.
+export const BEAT_GUIDE = `BEAT LIBRARY. Every beat: { "type", "dur" (seconds), "bg": "light"|"dark"|"brand", "out": "push"|"whip"|"zoom"|"rise"|"drop"|"fade"|"spin" (spin is a 3D card-flip cut -- use it sparingly, for a punchier moment, never twice in a row), ...fields }.
 Glyph names: ${GLYPHS.join(', ')}.
-- words: lines [1-3 strings, max 24 chars each], accent [word indexes counted across all lines: the 1-2 words that matter, shown in the brand colour], mode "build" (default: a sentence written word by word) | "slam" (1-5 short words, one huge word at a time) | "glow" (a quiet glowing statement; bg must be "dark"), sub? (a small grey line under it, max 40).
+- words: lines [1-3 strings, max 24 chars each], accent [word indexes counted across all lines: the 1-2 words that matter, shown in the brand colour], mode "build" (default: a sentence written word by word) | "slam" (1-5 short words, one huge word at a time) | "glow" (a quiet glowing statement; bg must be "dark") | "glitch" (a digital red/cyan channel-split snap right as the line lands -- for tech/app/software brands, use sparingly), sub? (a small grey line under it, max 40).
 - icon: the brand's app icon (their logo when they gave one). mode "wordmark" (icon slides aside and the name appears) | "welcome" (prefix words then the icon: prefix "Welcome to" / "Meet" / "Say hello to") | "solo"; tagline? (max 34), accent? [word idx of the tagline].
 - photos: urls [1-5 EXACT photo urls from the asset list], lines [1-2 short lines], accent?. Their photos floating in depth; the camera glides through. USE THEIR PHOTOS when they have any.
 - grid: urls [4-9 exact photo urls], text? (max 30). A tidy photo grid that tilts away in 3D.
@@ -85,7 +85,7 @@ export function sanitizeBeats(raw, { duration, assets = [] } = {}) {
     const t = String(b?.type || '');
     if (!(t in BEAT_MIN)) continue;
     const o = { type: t, bg: BGS.includes(b.bg) ? b.bg : 'light', out: OUTS.includes(b.out) ? b.out : 'push', dur: num(b.dur, BEAT_MIN[t], BEAT_MAX[t] * 1.5, BEAT_MIN[t] + 0.4) };
-    if (t === 'words') { o.lines = strs(b.lines, 3, 26); if (!o.lines.length) continue; o.accent = idx(b.accent, 3); o.mode = ['build', 'slam', 'glow'].includes(b.mode) ? b.mode : 'build'; if (o.mode === 'glow') o.bg = 'dark'; if (b.sub) o.sub = clip(b.sub, 44); }
+    if (t === 'words') { o.lines = strs(b.lines, 3, 26); if (!o.lines.length) continue; o.accent = idx(b.accent, 3); o.mode = ['build', 'slam', 'glow', 'glitch'].includes(b.mode) ? b.mode : 'build'; if (o.mode === 'glow') o.bg = 'dark'; if (b.sub) o.sub = clip(b.sub, 44); }
     else if (t === 'icon') { o.mode = ['wordmark', 'welcome', 'solo'].includes(b.mode) ? b.mode : 'wordmark'; if (b.prefix) o.prefix = clip(b.prefix, 16); if (b.tagline) o.tagline = clip(b.tagline, 36); o.accent = idx(b.accent, 2); }
     else if (t === 'photos') { o.urls = (b.urls || []).filter((u) => urls.has(u)).slice(0, 5).map(withSize); if (!o.urls.length) continue; o.lines = strs(b.lines, 2, 30); o.accent = idx(b.accent, 2); }
     else if (t === 'grid') { o.urls = (b.urls || []).filter((u) => urls.has(u)).slice(0, 9).map(withSize); if (o.urls.length < 4) continue; if (b.text) o.text = clip(b.text, 32); }

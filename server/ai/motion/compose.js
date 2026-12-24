@@ -159,6 +159,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const fresh = (...ts) => ts.filter(Boolean).every((t) => !used.has(key(t)));
   B.hookBuild = () => { const ls = balance(H0, 22); const acc = accentOf(ls[ls.length - 1], ls.length > 1 ? words(ls[0]).length : 0); return { type: 'words', bg: base, lines: ls, accent: acc }; };
   B.hookGlow = () => ({ type: 'words', mode: 'glow', bg: 'dark', lines: balance(H0, 20), accent: [] });
+  B.hookGlitch = () => ({ type: 'words', mode: 'glitch', bg: pick(['dark', base]), lines: balance(H0, 20), accent: accentOf(H0) });
   B.hookSlam = () => (words(H0).length <= 5 ? { type: 'words', mode: 'slam', bg: pick(['dark', base]), lines: [H0.replace(/[.!]+$/, '')], accent: [words(H0).length - 1] } : null);
   B.countdown = () => (event ? { type: 'countdown', bg: 'dark', reveal: /open/i.test(text) ? 'Now open' : /launch|new/i.test(`${brief.goal || ''} ${text}`) ? 'It\'s here' : /party|concert|show|night|festival|event/i.test(text) ? 'It\'s on' : 'Today', sub: f.brand } : null);
   B.brand = () => {
@@ -195,6 +196,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   B.heads = () => heads.slice(1, 3).map((h, i) => {
     if (words(h).length >= 4 && i === 1 && !avoidSet.has('highlight')) { const w = words(h); const a = accentOf(h)[0]; return { type: 'highlight', bg: base, text: h, hot: a > 0 ? [a - 1, a] : [a] }; }
     if (chance(0.35)) return { type: 'words', mode: 'glow', bg: 'dark', lines: balance(h, 20) };
+    if (chance(tech ? 0.22 : 0.1)) return { type: 'words', mode: 'glitch', bg: pick(['dark', base]), lines: balance(h, 20), accent: accentOf(h) };
     const ls = balance(h, 22); return { type: 'words', bg: base, lines: ls, accent: accentOf(ls[ls.length - 1], ls.length > 1 ? words(ls[0]).length : 0) };
   });
   B.stat = () => (nums.stats[0] ? { _src: nums.stats[0].src, _num: nums.stats[0].value.replace(/\D/g, ''), type: 'stat', bg: base, value: nums.stats[0].value, label: titleish(nums.stats[0].label), lead: pick(['And counting', 'Trusted by many', '']) || undefined, accent: [1] } : null);
@@ -231,7 +233,8 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   // ---- order: hook, brand, the owner's picks, then the proof the facts support ----
   const energy = look?.energy || 'medium';
   const slamP = energy === 'high' ? 0.55 : energy === 'calm' ? 0.05 : 0.3, glowP = energy === 'calm' ? 0.5 : 0.3;
-  const opener = (event && !avoidSet.has('countdown') && chance(0.5) ? B.countdown() : null) || (chance(slamP) ? B.hookSlam() : null) || (chance(glowP) ? B.hookGlow() : B.hookBuild());
+  const glitchP = tech ? (energy === 'calm' ? 0.14 : 0.3) : (energy === 'calm' ? 0.05 : 0.16);
+  const opener = (event && !avoidSet.has('countdown') && chance(0.5) ? B.countdown() : null) || (chance(glitchP) ? B.hookGlitch() : null) || (chance(slamP) ? B.hookSlam() : null) || (chance(glowP) ? B.hookGlow() : B.hookBuild());
   const brandBeat = (tech && chance(0.5) ? B.phone() : null) || B.brand();
   const pool = [
     B.photos(), B.price(), B.menu(), B.receipt(), B.features(), ...B.heads(), B.stat(), B.ring(), B.calendar(), B.grid(), B.notif(), B.search(), B.map(),
@@ -314,7 +317,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
     const k = duration / tot; for (let i = 0; i < durs.length; i++) durs[i] *= k;
   }
   // ---- transitions: varied, never the same twice in a row ----
-  const outs = energy === 'high' ? ['whip', 'zoom', 'drop', 'whip', 'push', 'rise'] : energy === 'calm' ? ['push', 'fade', 'rise', 'push', 'fade'] : ['push', 'whip', 'zoom', 'rise', 'push', 'drop'];
+  const outs = energy === 'high' ? ['whip', 'zoom', 'drop', 'whip', 'push', 'rise', 'spin'] : energy === 'calm' ? ['push', 'fade', 'rise', 'push', 'fade'] : ['push', 'whip', 'zoom', 'rise', 'push', 'drop', 'spin'];
   let last = '';
   beats = beats.map((b, i) => {
     let out = 'push';

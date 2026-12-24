@@ -286,6 +286,25 @@
         r.row.style.textShadow = `0 0 ${N(18)}px rgba(255,255,255,.55), 0 0 ${N(60)}px ${rgba(A_D, 0.55)}`;
         r.items.forEach((it, i) => tl.fromTo(it, { opacity: 0, filter: blur(22), letterSpacing: '0.12em' }, { opacity: 1, filter: blur(0), letterSpacing: '-0.035em', duration: 1.1, ease: 'expo.out' }, at + i * per * 0.8));
         at += r.items.length * per * 0.8;
+      } else if (o.mode === 'glitch') {
+        // Clone the row BEFORE it's wired up to animate -- buildRow's tweens bake opacity:0 onto each
+        // word the moment they're created (immediateRender), so a clone taken afterwards would be
+        // invisible no matter what we do to it. Taken now, the clone is just the plain static text.
+        r.row.style.position = 'relative';
+        const ghost = (color) => { const g = r.row.cloneNode(true); Object.assign(g.style, { position: 'absolute', left: 0, top: 0, right: 0, color, mixBlendMode: 'screen', pointerEvents: 'none', opacity: 0 }); r.row.appendChild(g); return g; };
+        const red = ghost('#ff2b4a'), cyan = ghost('#00e5ff');
+        const landed = buildRow(r.row, r.items, at, per) - 0.7 + per;
+        // a red/cyan channel-split copy of the finished line snaps through a few jittery offsets, then
+        // locks into place -- a quick "digital" accent right as the line lands, not during the build.
+        const burst = landed - 0.22, dur = 0.42;
+        [[red, 1], [cyan, -1]].forEach(([g, dir]) => {
+          const steps = [[N(24) * dir, -N(3)], [N(13) * dir, N(4)], [N(6) * dir, -N(2)], [0, 0]];
+          let tt = burst;
+          steps.forEach(([x, y], i) => { tl.set(g, { x, y, opacity: i === steps.length - 1 ? 0 : 0.8 }, tt); tt += dur / steps.length; });
+        });
+        tl.fromTo(r.row, { skewX: 0 }, { skewX: 7, duration: 0.035, ease: 'none', repeat: 5, yoyo: true }, burst);
+        sfx(burst, 'tick', 0.4);
+        at = landed;
       } else at = buildRow(r.row, r.items, at, per) - 0.7 + per;
     });
     if (o.mode === 'glow') {   // a scan line passing through the glow
@@ -722,16 +741,44 @@
     const ww = wrap.offsetWidth, wh = wrap.offsetHeight;
     const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('width', ww); svg.setAttribute('height', wh); Object.assign(svg.style, { position: 'absolute', left: 0, top: 0, zIndex: 1, overflow: 'visible' }); wrap.insertBefore(svg, wrap.firstChild);
     const pts = cards.map(({ c }) => [c.offsetLeft + c.offsetWidth / 2, c.offsetTop + c.offsetHeight / 2]);
-    let d = `M ${pts[0][0]} ${pts[0][1]}`; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; d += vertical ? ` C ${x0 + N(420)} ${y0}, ${x1 - N(420)} ${y1}, ${x1} ${y1}` : ` C ${x0} ${y0 + N(240)}, ${x1} ${y1 - N(240)}, ${x1} ${y1}`; }
-    const path = document.createElementNS(svgNS, 'path'); Object.entries({ d, fill: 'none', stroke: dark ? A_D : ACC, 'stroke-width': N(6), 'stroke-linecap': 'round' }).forEach(([k, v]) => path.setAttribute(k, v)); if (dark) path.style.filter = `drop-shadow(0 0 ${N(10)}px ${A_D})`; svg.appendChild(path);
-    const len = path.getTotalLength(); path.setAttribute('stroke-dasharray', len); path.setAttribute('stroke-dashoffset', len);
+    // one arrow per gap (not a single line through everything), each pointing into the next card --
+    // reads as an actual process flow rather than a decorative line. The arrowhead is its own element
+    // (not an SVG marker -- markers ignore stroke-dasharray, so they'd show up before the line has drawn).
+    const segs = [];
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+      const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      const pullS = Math.min(L * 0.42, N(90)), pullE = Math.min(L * 0.3, N(70));   // stop short of the card so the arrowhead doesn't sit under it
+      const sx = x0 + ux * pullS, sy = y0 + uy * pullS, ex = x1 - ux * pullE, ey = y1 - uy * pullE;
+      const mx = vertical ? sx + N(420) : sx, my = vertical ? sy : sy + N(240);
+      const mx2 = vertical ? ex - N(420) : ex, my2 = vertical ? ey : ey - N(240);
+      const path = document.createElementNS(svgNS, 'path');
+      Object.entries({ d: `M ${sx} ${sy} C ${mx} ${my}, ${mx2} ${my2}, ${ex} ${ey}`, fill: 'none', stroke: dark ? A_D : ACC, 'stroke-width': N(6), 'stroke-linecap': 'round' }).forEach(([k, v]) => path.setAttribute(k, v));
+      if (dark) path.style.filter = `drop-shadow(0 0 ${N(10)}px ${A_D})`;
+      svg.appendChild(path);
+      const len = path.getTotalLength(); path.setAttribute('stroke-dasharray', len); path.setAttribute('stroke-dashoffset', len);
+      // the arrowhead: a tiny triangle, pointed along the curve's own end direction, hidden until the line arrives
+      const tip = path.getPointAtLength(len), back = path.getPointAtLength(Math.max(0, len - 1));
+      const ang = Math.atan2(tip.y - back.y, tip.x - back.x) * 180 / Math.PI;
+      const head = el('div', '', wrap, `<svg viewBox="0 0 10 10" width="100%" height="100%"><path d="M0,0 L10,5 L0,10 z" fill="${dark ? A_D : ACC}"/></svg>`, { position: 'absolute', left: px(tip.x - 15), top: px(tip.y - 15), width: px(30), height: px(30), zIndex: 2, transform: `rotate(${ang}deg) scale(0.3)`, transformOrigin: '50% 50%', opacity: 0 });
+      segs.push({ path, len, head, ang });
+    }
     const span = Math.max(1.2, t1 - t0 - 1.6);
-    tl.fromTo(path, { attr: { 'stroke-dashoffset': len } }, { attr: { 'stroke-dashoffset': 0 }, duration: span, ease: 'power1.inOut' }, t0 + 0.5);
     cards.forEach(({ c, g }, i) => {
       const a = t0 + 0.4 + (span * i) / Math.max(1, cards.length - 1) * 0.92;
       tl.fromTo(c, { opacity: 0, scale: 0.85, y: N(40), filter: blur(14) }, { opacity: 1, scale: 1, y: 0, filter: blur(0), duration: 0.8, ease: 'back.out(1.4)' }, a);
       tl.fromTo(g, { scale: 0.4, rotation: -20 }, { scale: 1, rotation: 0, duration: 0.7, ease: 'back.out(2.2)' }, a + 0.15);
       sfx(a, 'pop', 0.45);
+      const seg = segs[i - 1];   // the arrow INTO this card: draws just before it lands, a travelling dot riding along with it
+      if (seg) {
+        const drawAt = Math.max(t0, a - 0.38), drawDur = 0.5;
+        tl.fromTo(seg.path, { attr: { 'stroke-dashoffset': seg.len } }, { attr: { 'stroke-dashoffset': 0 }, duration: drawDur, ease: 'power2.inOut' }, drawAt);
+        const dot = el('div', '', wrap, '', { position: 'absolute', left: 0, top: 0, zIndex: 3, width: px(22), height: px(22), borderRadius: '50%', background: dark ? A_D : ACC, boxShadow: `0 0 ${N(18)}px ${dark ? A_D : ACC}`, opacity: 0 });
+        const prox = { t: 0 };
+        tl.fromTo(prox, { t: 0 }, { t: 1, duration: drawDur, ease: 'power2.inOut', onUpdate: () => { const p = seg.path.getPointAtLength(prox.t * seg.len); gsap.set(dot, { x: p.x - N(11), y: p.y - N(11), opacity: prox.t > 0.02 && prox.t < 0.98 ? 1 : 0 }); } }, drawAt);
+        tl.to(dot, { opacity: 0, duration: 0.1 }, drawAt + drawDur - 0.08);
+        tl.fromTo(seg.head, { opacity: 0, rotation: seg.ang, scale: 0.3 }, { opacity: 1, rotation: seg.ang, scale: 1, duration: 0.3, ease: 'back.out(2.4)' }, drawAt + drawDur - 0.06);
+      }
     });
   };
 
@@ -1117,6 +1164,7 @@
       else if (prevOut === 'zoom') tl.fromTo(wrap, { scale: 0.72, opacity: 0, filter: blur(16) }, { scale: 1, opacity: 1, filter: blur(0), duration: 0.6, ease: 'expo.out', immediateRender: false }, t0 - 0.12);
       else if (prevOut === 'drop') tl.fromTo(wrap, { y: -H * 0.35, filter: blur(22) }, { y: 0, filter: blur(0), duration: 0.6, ease: 'expo.out', immediateRender: false }, t0 - 0.1);
       else if (prevOut === 'rise') tl.fromTo(wrap, { y: H * 0.35, filter: blur(22) }, { y: 0, filter: blur(0), duration: 0.6, ease: 'expo.out', immediateRender: false }, t0 - 0.1);
+      else if (prevOut === 'spin') tl.fromTo(wrap, { rotationY: -100, scale: 0.8, opacity: 0, filter: blur(20), transformPerspective: N(1600) }, { rotationY: 0, scale: 1, opacity: 1, filter: blur(0), duration: 0.55, ease: 'expo.out', immediateRender: false }, t0 - 0.12);
       // the camera breathes
       tl.fromTo(camEl, { scale: 1 }, { scale: 1 + (b.push == null ? 0.035 : b.push), duration: b.dur, ease: 'sine.inOut', immediateRender: false }, t0);
       try { B[b.type](camEl, b, t0, t1, bg); } catch (e) { console.error('beat ' + b.type + ' failed: ' + e.message); }
@@ -1128,6 +1176,7 @@
       else if (out === 'zoom') { tl.to(wrap, { scale: 2.8, opacity: 0, filter: blur(14), duration: 0.38, ease: 'power3.in' }, ot - 0.06); sfx(ot - 0.06, 'whoosh', 0.45); }
       else if (out === 'drop') { tl.to(wrap, { y: H * 0.5, filter: blur(24), duration: 0.32, ease: 'power3.in' }, ot); sfx(ot, 'whoosh', 0.4); }
       else if (out === 'rise') { tl.to(wrap, { y: -H * 0.5, filter: blur(24), duration: 0.32, ease: 'power3.in' }, ot); sfx(ot, 'whoosh', 0.4); }
+      else if (out === 'spin') { tl.to(wrap, { rotationY: 100, scale: 0.8, opacity: 0, filter: blur(20), transformPerspective: N(1600), duration: 0.4, ease: 'power3.in' }, ot); sfx(ot, 'whoosh', 0.45); }
       else if (out === 'fade') tl.to(wrap, { opacity: 0, duration: 0.3, ease: 'power1.in' }, ot);
       if (!last) tl.set(wrap, { visibility: 'hidden' }, t1 + 0.02);
       prevOut = last ? null : out;
