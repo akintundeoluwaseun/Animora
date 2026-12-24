@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth, api, DEVELOPER } from '../lib.jsx';
 import { useInstall } from './InstallApp.jsx';
+import { Icon as SharedIcon } from './icons.jsx';
 
 export function Logo({ light = false }) {
   return (
@@ -89,15 +90,7 @@ export function PlanBadge({ plan }) {
 }
 
 // App shell navigation: a dark side rail on desktop (like an editing suite), a slim top bar + sheet on phones.
-const I = {
-  home: <path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6" />,
-  videos: <path d="M4 5h16v14H4zM10 9l5 3-5 3z" />,
-  flyers: <path d="M5 3h14v18H5zM8 15l3-3 2 2 3-3M9 7.5h.01" />,
-  examples: <path d="M4 5h7v7H4zM13 5h7v7h-7zM4 15h7v4H4zM13 15h7v4h-7z" />,
-  pricing: <path d="M4 7h16v10H4zM4 11h16M8 15h3" />,
-  about: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01" />,
-};
-const Icon = ({ k }) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I[k]}</svg>;
+const Icon = ({ k }) => <SharedIcon k={k} size={20} />;
 
 export function Nav() {
   const { user, logout } = useAuth();
@@ -116,10 +109,10 @@ export function Nav() {
         <div className="px-5 pt-6"><Logo light /></div>
         <div className="px-4 pt-7">
           <button onClick={newVideo} className="press flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-danfo font-semibold text-white hover:bg-danfo-deep">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I.videos}</svg>New video
+            <SharedIcon k="videos" size={18} strokeWidth={2} />New video
           </button>
           <button onClick={newFlyer} className="press mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-white/15 font-semibold text-white hover:bg-white/10">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I.flyers}</svg>New flyer
+            <SharedIcon k="flyers" size={18} strokeWidth={2} />New flyer
           </button>
         </div>
         <nav className="mt-6 flex flex-col gap-1 px-3">
@@ -141,8 +134,8 @@ export function Nav() {
       <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-white/8 bg-[#0B0A12] px-4 lg:hidden">
         <Logo light />
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={newVideo} className="press flex h-9 items-center gap-1.5 rounded-[9px] bg-danfo px-3 text-sm font-semibold text-white"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I.videos}</svg>Video</button>
-          <button onClick={newFlyer} className="press flex h-9 items-center gap-1.5 rounded-[9px] border border-white/20 px-3 text-sm font-semibold text-white"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I.flyers}</svg>Flyer</button>
+          <button onClick={newVideo} className="press flex h-9 items-center gap-1.5 rounded-[9px] bg-danfo px-3 text-sm font-semibold text-white"><SharedIcon k="videos" size={15} strokeWidth={2} />Video</button>
+          <button onClick={newFlyer} className="press flex h-9 items-center gap-1.5 rounded-[9px] border border-white/20 px-3 text-sm font-semibold text-white"><SharedIcon k="flyers" size={15} strokeWidth={2} />Flyer</button>
           <button className="press grid size-10 place-items-center rounded-xl text-white hover:bg-white/10" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={open ? 'M6 6l12 12M18 6 6 18' : 'M4 7h16M4 12h16M4 17h16'} /></svg>
           </button>

@@ -40,6 +40,8 @@
 
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--font-body); color: var(--color-ink); -webkit-font-smoothing: antialiased; background: #F7F7F9; min-height: 100vh; font-feature-settings: 'ss01'; }
+/* Kill the default grey/blue tap flash everywhere: .press below is the only touch feedback we want. */
+a, button, [role="button"], input, textarea, select { -webkit-tap-highlight-color: transparent; }
 
 /* App shell: see components/Shell.jsx (site / app / focus modes) */
 .app { min-height: 100vh; }
@@ -81,9 +83,14 @@ button:disabled { cursor: not-allowed; }
 .segmented > button { flex: 1; border-radius: 7px; padding: .55rem .75rem; font-size: .875rem; font-weight: 600; color: var(--color-ink-soft); }
 .segmented > button[aria-selected="true"] { background: #fff; color: var(--color-ink); box-shadow: 0 0 0 1px rgba(27, 20, 70, .1); }
 
-/* Gentle press feedback for every button-like control */
-.press { transition: transform .12s ease, background-color .15s ease, box-shadow .15s ease, border-color .15s ease; }
-.press:active:not(:disabled) { transform: scale(.96); }
+/* Touch feedback for every button-like control: a quick, snappy squish down, then a soft
+   spring back past full size on release -- the overshoot is what makes it feel alive. */
+.press {
+  transition: transform .34s cubic-bezier(.34, 1.56, .64, 1), filter .2s ease,
+    background-color .15s ease, box-shadow .15s ease, border-color .15s ease;
+  will-change: transform;
+}
+.press:active:not(:disabled) { transition: transform .08s cubic-bezier(.3, 0, .6, 1), filter .08s ease; transform: scale(.94); filter: brightness(.95); }
 
 /* Style card: video plays on hover/focus, lifts slightly */
 .style-card { transition: transform .2s ease, box-shadow .2s ease; }

@@ -8,6 +8,7 @@ import { useAuth, api, naira } from '../lib.jsx';
 import { useInstall } from './InstallApp.jsx';
 import { Logo, Modal, PlanBadge, DeveloperCard, DeveloperSignature } from './ui.jsx';
 import { creditsLeft } from './BuyCredits.jsx';
+import { Icon } from './icons.jsx';
 
 export function modeFor(pathname, signedIn = false) {
   if (pathname === '/') return 'site';
@@ -17,18 +18,6 @@ export function modeFor(pathname, signedIn = false) {
 }
 /** The one place that starts a video or a flyer. */
 export const newPath = (kind) => `/new/${kind === 'flyer' ? 'flyer' : 'video'}`;
-
-const P = {
-  videos: <path d="M4 5h16v14H4zM10 9l5 3-5 3z" />,
-  flyers: <path d="M5 3h14v18H5zM8 15l3-3 2 2 3-3M9 7.5h.01" />,
-  examples: <path d="M4 5h7v7H4zM13 5h7v7h-7zM4 15h7v4H4zM13 15h7v4h-7z" />,
-  pricing: <path d="M4 7h16v10H4zM4 11h16M8 15h3" />,
-  plus: <path d="M12 5v14M5 12h14" />,
-  more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
-  back: <path d="M15 5l-7 7 7 7" />,
-  user: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />,
-};
-const Icon = ({ k, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{P[k]}</svg>;
 
 // "What do you want to make?" lives in one place, reachable from every screen. On a phone this opens
 // out of the new dark Create button, so it wears the same dark/yellow look as the rest of the phone app.
@@ -237,14 +226,9 @@ export function usePhone() {
   return phone;
 }
 
-const MP = {   // the phone nav's own icon set, drawn exactly as in the design (not the lighter P/Icon set above)
-  videos: <path d="M3 6h13v12H3zM16 10.5l5-3v9l-5-3" />,
-  flyers: <path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3" />,
-  examples: <path d="M4 5h7v7H4zM13 5h7v7h-7zM4 15h7v4H4zM13 15h7v4h-7z" />,
-  plus: <path d="M12 5v14M5 12h14" />,
-  user: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />,
-};
-function MIcon2({ k, size = 23, sw = 1.9 }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MP[k]}</svg>; }
+// The phone nav draws the same shared icon set as the rest of the app, just bolder --
+// a touch heavier stroke reads better at the small, high-contrast size the design calls for.
+function MIcon2({ k, size = 23, sw = 1.9 }) { return <Icon k={k} size={size} strokeWidth={sw} />; }
 
 // The phone app's bottom bar: a plain dark panel the full width of the screen, not a floating island --
 // matches the "Animora mobile app screens" design exactly. Videos/Flyers light up with the same violet
