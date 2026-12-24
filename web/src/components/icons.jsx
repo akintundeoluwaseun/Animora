@@ -4,7 +4,7 @@
 // updates everywhere at once.
 import {
   Clapperboard, Image, LayoutGrid, Tag, Plus, MoreHorizontal, ArrowLeft,
-  CircleUserRound, Home, Info,
+  CircleUserRound, Home, Info, Download,
 } from 'lucide-react';
 
 const GLYPHS = {
@@ -18,6 +18,7 @@ const GLYPHS = {
   user: CircleUserRound,
   home: Home,
   about: Info,
+  download: Download,
 };
 
 export function Icon({ k, size = 20, strokeWidth = 1.8, className }) {

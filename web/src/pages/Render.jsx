@@ -7,6 +7,7 @@ import { api, ASPECTS, clock, duration, naira, useAuth, usePolling } from '../li
 import { Alert, Button, Modal, PageLoader, Spinner } from '../components/ui.jsx';
 import { VideoPhone } from '../components/Preview.jsx';
 import { downloadVideo, fetchVideo } from '../lib/videoFile.js';
+import { Icon } from '../components/icons.jsx';
 
 function AdGate({ open, projectId, onDone, onCancel }) {
   const [ad, setAd] = useState(null);
@@ -94,6 +95,7 @@ function DownloadButton({ render, title }) {
   const [pct, setPct] = useState(null);
   return (
     <Button size="lg" loading={pct != null} onClick={async () => { setPct(0); try { await downloadVideo(render, title, setPct); } finally { setPct(null); } }}>
+      {pct == null && <Icon k="download" size={19} strokeWidth={2.2} />}
       {pct != null ? `Saving ${Math.round(pct * 100)}%` : 'Download MP4'}
     </Button>
   );
