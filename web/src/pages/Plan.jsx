@@ -1,7 +1,7 @@
 // Page 1: the guided question flow. One question at a time, like a chat with a director:
 // pick an option (or several), or type your own answer. Every answer is saved once, so nothing is asked twice.
 // Pictures can be uploaded or pasted (Ctrl+V) anywhere on the page, up to 10. Special instructions come last.
-import { announceKind } from '../components/Shell.jsx';
+import { announceKind, usePhone } from '../components/Shell.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, ASPECTS, duration, shrinkImage, imageLook } from '../lib.jsx';
@@ -282,6 +282,7 @@ function ScenePicker({ value, onChange, hasPhotos }) {
 
 export default function Plan() {
   useVisibleHeight();
+  const phone = usePhone();
   const { id } = useParams();
   const navigate = useNavigate();
   const [project, setProject] = useState(null);
@@ -495,7 +496,7 @@ export default function Plan() {
   };
 
   return (
-    <div className="wiz">
+    <div className={`wiz${phone ? ' is-phone' : ''}`} style={phone ? { background: 'var(--color-mdark)', fontFamily: 'var(--font-mbody)' } : undefined}>
 
       <div className="wiz-grid">
         {/* left: where you are */}

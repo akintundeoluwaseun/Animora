@@ -259,3 +259,60 @@ button:disabled { cursor: not-allowed; }
 .wiz-kind-switch { flex: none; font-size: .8rem; font-weight: 700; padding: .5rem .8rem; border-radius: 999px; background: #fff; border: 1px solid rgba(20,17,43,.12); color: var(--color-ink-soft); }
 .wiz-kind-switch:hover { color: var(--color-ink); border-color: rgba(20,17,43,.3); }
 @media (max-width: 420px) { .wiz-kind { flex-wrap: wrap; } .wiz-kind-switch { width: 100%; } }
+
+/* ---------------------------------------------------------------------------------------------
+   Phone wizard (Create/Plan.jsx below 640px): the question flow itself is untouched -- same
+   state, same server calls -- this only recolors the existing .wiz-*/.option/.scene-* classes
+   to the dark/yellow phone look, the same tokens Shell.jsx's PhoneNav and Dashboard.jsx's
+   PhoneLibrary use. Tablet and desktop (>=640px) are unaffected. */
+.focus-bar.is-phone-dark .text-ink { color: var(--color-mtext) !important; }
+.focus-bar.is-phone-dark .text-ink-mute { color: var(--color-mmute) !important; }
+.focus-bar.is-phone-dark .bg-ink\/8, .focus-bar.is-phone-dark .bg-ink\/10 { background: var(--color-mborder) !important; }
+
+.wiz.is-phone .wiz-track { background: rgba(255,255,255,.08); }
+.wiz.is-phone .wiz-track > div { background: linear-gradient(90deg, var(--color-danfo), #8B7CFF); }
+.wiz.is-phone .wiz-meta p { color: var(--color-mmute); }
+
+.wiz.is-phone .wiz-card { background: var(--color-mcard); border-color: var(--color-mborder); box-shadow: none; }
+.wiz.is-phone .wiz-q { color: var(--color-mtext); font-family: var(--font-mdisplay); font-weight: 800; }
+.wiz.is-phone .wiz-hint, .wiz.is-phone .wiz-foot, .wiz.is-phone .wiz-sub { color: var(--color-mmute); }
+.wiz.is-phone .wiz-label { color: var(--color-mmute); }
+
+.wiz.is-phone .option { background: var(--color-mdark) !important; border-color: var(--color-mborder) !important; color: var(--color-mtext); }
+.wiz.is-phone .option:hover { border-color: var(--color-mmute) !important; }
+.wiz.is-phone .option[aria-pressed="true"] { border-color: var(--color-danfo) !important; background: rgba(85,70,255,.18) !important; }
+.wiz.is-phone .option-check { border-color: var(--color-mborder); }
+.wiz.is-phone .option .text-ink-mute { color: var(--color-mmute) !important; }
+
+.wiz.is-phone .scene-card { background: var(--color-mdark); border-color: var(--color-mborder); color: var(--color-mtext); }
+.wiz.is-phone .scene-card:hover { border-color: var(--color-mmute); }
+.wiz.is-phone .scene-card[aria-pressed="true"] { border-color: var(--color-danfo); background: rgba(85,70,255,.18); }
+.wiz.is-phone .scene-ico { background: rgba(85,70,255,.22); color: var(--color-mviolet); }
+.wiz.is-phone .scene-tick { border-color: var(--color-mborder); }
+.wiz.is-phone .scene-card .text-ink-mute, .wiz.is-phone .scene-card .text-ink-soft\/80 { color: var(--color-mmute) !important; }
+
+.wiz.is-phone .wiz-box { background: var(--color-mdark); border-color: var(--color-mborder); }
+.wiz.is-phone .wiz-box:focus-within { background: var(--color-mdark); border-color: var(--color-danfo); }
+.wiz.is-phone .wiz-input { color: var(--color-mtext); }
+.wiz.is-phone .wiz-input::placeholder { color: var(--color-mmute); }
+.wiz.is-phone .wiz-drop { background: var(--color-mdark); border-color: var(--color-mborder); }
+
+.wiz.is-phone .wiz-actions { border-top-color: var(--color-mborder); }
+.wiz.is-phone .wiz-back, .wiz.is-phone .wiz-skip { color: var(--color-mmute); }
+.wiz.is-phone .wiz-back:hover:not(:disabled), .wiz.is-phone .wiz-skip:hover { background: var(--color-mborder); color: var(--color-mtext); }
+
+.wiz.is-phone .wiz-kind.is-video, .wiz.is-phone .wiz-kind.is-flyer { background: var(--color-mcard); border-color: var(--color-mborder); }
+.wiz.is-phone .wiz-kind small { color: var(--color-mmute); }
+.wiz.is-phone .wiz-kind-switch { background: var(--color-mdark); border-color: var(--color-mborder); color: var(--color-mtext); }
+
+.wiz.is-phone .bubble-ai { background: var(--color-mcard); color: var(--color-mtext); border-color: var(--color-mborder); }
+
+/* the one primary action per question: yellow, like the rest of the phone app's CTAs */
+.wiz.is-phone .wiz-actions button[type="submit"] { background: var(--color-maccent) !important; color: var(--color-mink) !important; }
+.wiz.is-phone .wiz-actions button[type="submit"]:hover { background: var(--color-maccent) !important; filter: brightness(1.05); }
+
+.wiz.is-phone .toast, .wiz.is-phone [role="status"].fixed { background: var(--color-mcard) !important; color: var(--color-mtext) !important; border: 1px solid var(--color-mborder); }
+
+/* catch-all: any leftover light-theme ink text inside the dark card reads as this card's muted tone */
+.wiz.is-phone .wiz-card .text-ink-mute, .wiz.is-phone .wiz-card .text-ink-soft { color: var(--color-mmute) !important; }
+.wiz.is-phone .wiz-card [role="alert"].border-amber-300 { background: rgba(255,194,26,.12) !important; border-color: rgba(255,194,26,.4) !important; color: var(--color-mtext) !important; }

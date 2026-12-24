@@ -226,7 +226,7 @@ const lastLib = () => { try { return sessionStorage.getItem(LIB_KEY) || '/videos
 
 // True on a phone-width screen (not a tablet or desktop) -- this is the one place that decides whether
 // the phone app screens (dark, Bricolage/DM Sans) or the existing light rail/dock show up.
-function usePhone() {
+export function usePhone() {
   const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches);
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
@@ -403,6 +403,7 @@ function AppTopBar() {   // phones only: logo, the library you're in, videos lef
 // ---------------------------------------------------------------- focus (editing a project)
 function FocusBar() {
   const navigate = useNavigate();
+  const phone = usePhone();
   const { pathname } = useLocation();
   const [back, setBack] = useState(lastLib);
   const [proj, setProj] = useState(lastProject);
@@ -418,7 +419,7 @@ function FocusBar() {
   const at = steps.findIndex(([k]) => k === here);
   const tone = flyer ? { text: 'text-flyer', soft: 'hover:bg-flyer-soft', solid: 'bg-flyer', chip: 'bg-flyer-soft text-flyer', bar: 'bg-flyer' } : { text: 'text-video', soft: 'hover:bg-video-soft', solid: 'bg-video', chip: 'bg-video-soft text-video', bar: 'bg-video' };
   return (
-    <header className="focus-bar sticky top-0 z-30 border-b border-ink/8 bg-white/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+    <header className={`focus-bar sticky top-0 z-30 border-b border-ink/8 bg-white/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl ${phone ? 'is-phone-dark' : ''}`} style={phone ? { fontFamily: 'var(--font-mbody)', background: 'var(--color-mpanel)', borderColor: 'var(--color-mborder)' } : undefined}>
       <div className={`h-[3px] ${tone.bar}`} aria-hidden="true" />
       <div className="flex h-14 items-center gap-2 px-2 sm:gap-3 sm:px-5">
         <button onClick={() => navigate(flyer ? '/flyers' : '/videos')} className={`press flex h-10 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-3 text-[14px] font-semibold ${tone.text} ${tone.soft}`} aria-label={flyer ? 'Back to my flyers' : 'Back to my videos'}>
@@ -427,7 +428,7 @@ function FocusBar() {
         <span className="h-6 w-px shrink-0 bg-ink/10" aria-hidden="true" />
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className={`flex shrink-0 items-center gap-1 rounded-full p-1.5 text-[11.5px] font-bold sm:px-2 sm:py-1 ${tone.chip}`} title={flyer ? 'Flyer' : 'Video ad'}><Icon k={flyer ? 'flyers' : 'videos'} size={14} /><span className="hidden sm:inline">{flyer ? 'Flyer' : 'Video ad'}</span></span>
-          <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{starting ? (flyer ? 'New flyer' : 'New video') : p?.title || ' '}</b>
+          <b className="truncate text-[15px] font-semibold tracking-[-0.01em]" style={phone ? { color: 'var(--color-mtext)' } : undefined}>{starting ? (flyer ? 'New flyer' : 'New video') : p?.title || ' '}</b>
         </div>
         {!starting && (
           <ol className="flex shrink-0 items-center gap-1" aria-label="Steps">
