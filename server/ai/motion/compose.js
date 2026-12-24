@@ -130,7 +130,9 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const priced = prods.filter((p) => p.price);
   const offer = sentence(brief.offer || '', 24);
   const when = parseWhen(brief.when || '') || parseWhen(heads.join(' '));
-  const photos = (f.photos || []).map((a) => a.url).filter(Boolean);
+  // Keep each photo's own shape (width/height), not just its url -- the browser-side renderer uses it to
+  // place the photo without cropping away parts a plain center-crop would lose.
+  const photos = (f.photos || []).filter((a) => a?.url).map((a) => ({ url: a.url, w: a.width || 0, h: a.height || 0 }));
   const contact = cleanText(brief.contact || plan.business?.phone || f.phone || '', 160, { keepCase: true });
   const handle = (contact.match(/@[\w.]{2,30}/) || [])[0] || '';
   const site = (contact.match(/\b[\w-]+\.(?:com|ng|co|io|app|store|shop|net|org)(?:\/\S*)?/i) || [])[0] || '';

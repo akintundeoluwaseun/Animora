@@ -76,6 +76,10 @@ const strs = (a, n, len) => (Array.isArray(a) ? a : []).map((x) => clip(x, len))
 /** Clean beats from the AI (or a hand edit). Returns beats or null. */
 export function sanitizeBeats(raw, { duration, assets = [] } = {}) {
   const urls = new Set((assets || []).map((a) => a.url));
+  const byUrl = new Map((assets || []).map((a) => [a.url, a]));
+  // Carries each photo's own width/height along with its url, so the browser-side renderer can place it
+  // without cropping away parts a plain center-crop would lose.
+  const withSize = (u) => { const a = byUrl.get(u); return { url: u, w: a?.width || 0, h: a?.height || 0 }; };
   const out = [];
   for (const b of Array.isArray(raw) ? raw : []) {
     const t = String(b?.type || '');
@@ -83,8 +87,8 @@ export function sanitizeBeats(raw, { duration, assets = [] } = {}) {
     const o = { type: t, bg: BGS.includes(b.bg) ? b.bg : 'light', out: OUTS.includes(b.out) ? b.out : 'push', dur: num(b.dur, BEAT_MIN[t], BEAT_MAX[t] * 1.5, BEAT_MIN[t] + 0.4) };
     if (t === 'words') { o.lines = strs(b.lines, 3, 26); if (!o.lines.length) continue; o.accent = idx(b.accent, 3); o.mode = ['build', 'slam', 'glow'].includes(b.mode) ? b.mode : 'build'; if (o.mode === 'glow') o.bg = 'dark'; if (b.sub) o.sub = clip(b.sub, 44); }
     else if (t === 'icon') { o.mode = ['wordmark', 'welcome', 'solo'].includes(b.mode) ? b.mode : 'wordmark'; if (b.prefix) o.prefix = clip(b.prefix, 16); if (b.tagline) o.tagline = clip(b.tagline, 36); o.accent = idx(b.accent, 2); }
-    else if (t === 'photos') { o.urls = (b.urls || []).filter((u) => urls.has(u)).slice(0, 5); if (!o.urls.length) continue; o.lines = strs(b.lines, 2, 30); o.accent = idx(b.accent, 2); }
-    else if (t === 'grid') { o.urls = (b.urls || []).filter((u) => urls.has(u)).slice(0, 9); if (o.urls.length < 4) continue; if (b.text) o.text = clip(b.text, 32); }
+    else if (t === 'photos') { o.urls = (b.urls || []).filter((u) => urls.has(u)).slice(0, 5).map(withSize); if (!o.urls.length) continue; o.lines = strs(b.lines, 2, 30); o.accent = idx(b.accent, 2); }
+    else if (t === 'grid') { o.urls = (b.urls || []).filter((u) => urls.has(u)).slice(0, 9).map(withSize); if (o.urls.length < 4) continue; if (b.text) o.text = clip(b.text, 32); }
     else if (t === 'price') { o.value = clip(b.value, 14); if (!/\d|free/i.test(o.value)) continue; ['label', 'sub', 'old'].forEach((k) => { if (b[k]) o[k] = clip(b[k], k === 'sub' ? 34 : 14); }); }
     else if (t === 'receipt') { o.items = (b.items || []).filter((x) => x && typeof x === 'object').map((x) => ({ name: clip(x.name, 28), price: clip(x.price, 14) })).filter((x) => x.name).slice(0, 5); if (o.items.length < 2) continue; ['title', 'total', 'button'].forEach((k) => { if (b[k]) o[k] = clip(b[k], 28); }); }
     else if (t === 'stack' || t === 'steps') { o.items = (b.items || []).map((x) => (typeof x === 'string' ? { t: x } : x && typeof x === 'object' ? x : {})).map((x) => ({ t: clip(x.t ?? x.title ?? '', 26), s: clip(x.s ?? x.sub ?? '', 30), glyph: glyph(x.glyph) })).filter((x) => x.t).slice(0, t === 'steps' ? 3 : 4); if (o.items.length < (t === 'steps' ? 3 : 2)) continue; if (b.title) o.title = clip(b.title, 26); o.accent = idx(b.accent, 2); }

@@ -28,6 +28,28 @@
   const el = (tag, cls, parent, html, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (css) Object.assign(e.style, css); if (parent) parent.appendChild(e); return e; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // A photo slot has a fixed shape (a card, a grid tile). When the photo's own shape is close to that,
+  // a plain edge-to-edge crop barely touches the subject and looks best. When it's very different --
+  // a landscape photo into a tall card, say -- cropping to fill would cut off real parts of the picture.
+  // So there, show the whole photo (never cropped) with a softly blurred, cropped copy of the same photo
+  // behind it filling the slot, instead of hiding part of what the owner uploaded.
+  const placePhoto = (container, photo, slotW, slotH) => {
+    const url = (photo && photo.url) || photo || '';
+    const w = (photo && photo.w) || 0, h = (photo && photo.h) || 0;
+    const mismatched = w > 0 && h > 0 && slotW > 0 && slotH > 0 &&
+      Math.max(w / h, slotW / slotH) / Math.min(w / h, slotW / slotH) > 1.35;
+    if (mismatched) {
+      container.style.position = container.style.position || 'relative';
+      const bg = el('img', '', container, null, { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: `blur(${N(28)}px) brightness(.72) saturate(1.15)`, transform: 'scale(1.25)' });
+      bg.src = url;
+      const img = el('img', '', container, null, { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' });
+      img.src = url;
+      return img;
+    }
+    const img = el('img', '', container, null, { width: '100%', height: '100%', objectFit: 'cover' });
+    img.src = url;
+    return img;
+  };
 
   // ------------------------------------------------------------ colour
   const hex = (h) => { h = String(h || '').replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); const n = parseInt(h, 16); return isNaN(n) ? [85, 70, 255] : [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -540,7 +562,7 @@
     urls.map((u, i) => [u, spots[i]]).reverse().forEach(([u, [fx, fy, sc, depth]], ri) => {
       const i = urls.length - 1 - ri;
       const c = el('div', '', s, '', { position: 'absolute', left: '50%', top: '50%', width: mw * sc + 'px', height: mh * sc + 'px', marginLeft: -mw * sc / 2 + 'px', marginTop: -mh * sc / 2 + lift + 'px', borderRadius: px(i === 0 ? 54 : 36), overflow: 'hidden', boxShadow: shadow(i === 0 ? 1.5 : 1), background: '#ddd' });
-      const img = el('img', '', c, null, { width: '100%', height: '100%', objectFit: 'cover' }); img.src = u;
+      const img = placePhoto(c, u, mw * sc, mh * sc);
       const x = fx * W, y = fy * H;
       const a = t0 + 0.1 + (i === 0 ? 0 : 0.18 + i * 0.1);
       tl.fromTo(c, { x: x * 1.25, y: y * 1.25 + N(i === 0 ? 120 : 0), opacity: 0, scale: 0.8, filter: blur(depth ? 18 : 16) }, { x, y, opacity: depth ? 0.9 : 1, scale: 1, filter: blur(depth * 2.2), duration: 1.1, ease: 'expo.out' }, a);
@@ -721,7 +743,8 @@
     const cw = Math.min(W * 0.86, N(PORTRAIT ? 940 : 1100)) / cols - N(18);
     const persp = el('div', '', s, '', { perspective: N(2400) + 'px' });
     const g = el('div', '', persp, '', { display: 'grid', gridTemplateColumns: `repeat(${cols}, ${cw}px)`, gap: px(22), transformStyle: 'preserve-3d' });
-    const tiles = urls.map((u) => { const c = el('div', '', g, '', { width: cw + 'px', height: cw * (PORTRAIT && rows <= 2 ? 1.25 : 1) + 'px', borderRadius: px(34), overflow: 'hidden', boxShadow: shadow(0.9), background: '#ddd' }); const im = el('img', '', c, null, { width: '100%', height: '100%', objectFit: 'cover' }); im.src = u; return c; });
+    const ch = cw * (PORTRAIT && rows <= 2 ? 1.25 : 1);
+    const tiles = urls.map((u) => { const c = el('div', '', g, '', { width: cw + 'px', height: ch + 'px', borderRadius: px(34), overflow: 'hidden', boxShadow: shadow(0.9), background: '#ddd' }); placePhoto(c, u, cw, ch); return c; });
     const order = tiles.map((t, i) => [t, ((i * 7) % tiles.length)]).sort((a, b) => a[1] - b[1]);
     order.forEach(([t], k) => { const a = t0 + 0.15 + k * 0.09; tl.fromTo(t, { opacity: 0, scale: 0.4, z: -N(400), filter: blur(14) }, { opacity: 1, scale: 1, z: 0, filter: blur(0), duration: 0.8, ease: 'back.out(1.5)' }, a); });
     sfx(t0 + 0.2, 'pop', 0.5);
