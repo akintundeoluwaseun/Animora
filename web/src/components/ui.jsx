@@ -207,64 +207,26 @@ export function DeveloperMark({ size = 40 }) {
   );
 }
 
-// One classic, premium signature for the foot of the site (replaces the old double card).
-export function DeveloperSignature() {
+const CODE_ICON = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6" /></svg>;
+
+// The maker credit: the same small "Built by Oluwaseun" pill used on all his sites.
+// dark = for light backgrounds (site footer); otherwise a light pill for the dark menu.
+export function BuiltByBadge({ dark = false }) {
   return (
-    <div className="dev-sign">
-      <div className="dev-sign-inner flex flex-col gap-7 p-7 sm:flex-row sm:items-center sm:justify-between sm:gap-10 sm:p-9">
-        <div className="flex items-center gap-5">
-          <span className="dev-sign-mark grid shrink-0 place-items-center rounded-full" aria-hidden="true">OJ</span>
-          <div className="min-w-0">
-            <p className="dev-sign-eyebrow">Designed &amp; developed by</p>
-            <a href={DEVELOPER.website} target="_blank" rel="noopener" className="dev-sign-name mt-1.5 inline-flex items-center gap-2 hover:underline">{DEVELOPER.name.replace(/\.$/, '')}<span className="shrink-0">{VERIFIED}</span></a>
-            <p className="dev-sign-tag mt-1.5">Websites, software and apps for businesses. Animora is one of them.</p>
-          </div>
-        </div>
-        <div className="flex flex-col gap-2.5 sm:items-end">
-          <div className="flex flex-wrap gap-2.5">
-            <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="dev-sign-btn dev-sign-btn-gold press">{WA_ICON}Chat on WhatsApp</a>
-            <a href={DEVELOPER.website} target="_blank" rel="noopener" className="dev-sign-btn dev-sign-btn-line press">{GLOBE_ICON}Visit website</a>
-          </div>
-          <p className="dev-sign-phone tabular-nums">{DEVELOPER.phone}</p>
-        </div>
-      </div>
-    </div>
+    <a href={DEVELOPER.website} target="_blank" rel="noopener"
+      className={'press inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-xs font-semibold shadow-[0_10px_24px_-10px_rgba(0,0,0,0.5)] transition-transform hover:-translate-y-0.5 ' + (dark ? 'bg-[#0F0D22] text-white/85' : 'bg-white text-[#0F0D22]')}>
+      <span className="grid h-6 w-6 place-items-center rounded-full bg-[#5546FF] text-white">{CODE_ICON}</span>
+      Built by <b className="font-bold">Oluwaseun</b>
+    </a>
   );
 }
 
-export function DeveloperCard({ wide = false }) {
-  if (wide) {
-    return (
-      <div className="dev-card flex flex-col gap-6 rounded-[22px] p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <DeveloperMark size={60} />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/50">The developer</p>
-            <a href={DEVELOPER.website} target="_blank" rel="noopener" className="mt-1 inline-flex items-center gap-1.5 text-2xl font-bold tracking-[-0.03em] hover:underline">{DEVELOPER.name}<span className="shrink-0">{VERIFIED}</span></a>
-            <p className="mt-1 text-white/65">Websites, software and apps for businesses. Animora is one of them.</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="press flex h-11 items-center gap-2 rounded-full bg-[#25D366] px-5 font-semibold text-[#06351B] hover:brightness-105">{WA_ICON}WhatsApp {DEVELOPER.phone}</a>
-          <a href={DEVELOPER.website} target="_blank" rel="noopener" className="press flex h-11 items-center gap-2 rounded-full border border-white/20 px-5 font-semibold text-white hover:bg-white/10">{GLOBE_ICON}Visit website</a>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="dev-card rounded-[14px] p-3.5 text-white">
-      <div className="flex items-center gap-3">
-        <DeveloperMark size={36} />
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">Developer</p>
-          <a href={DEVELOPER.website} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-[13.5px] font-semibold leading-tight hover:underline">{DEVELOPER.name}<span className="shrink-0">{VERIFIED}</span></a>
-        </div>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-1.5">
-        <a href={DEVELOPER.whatsapp} target="_blank" rel="noopener" className="press flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[#25D366] text-[13px] font-semibold text-[#06351B] hover:brightness-105" aria-label={`WhatsApp ${DEVELOPER.phone}`}>{WA_ICON}Chat</a>
-        <a href={DEVELOPER.website} target="_blank" rel="noopener" className="press flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-white/10 text-[13px] font-semibold text-white hover:bg-white/15">{GLOBE_ICON}Website</a>
-      </div>
-      <p className="mt-2 text-center text-[11px] tabular-nums text-white/45">{DEVELOPER.phone}</p>
-    </div>
-  );
+// Foot of the site.
+export function DeveloperSignature() {
+  return <div className="flex justify-center"><BuiltByBadge dark /></div>;
+}
+
+// Menu and side rail.
+export function DeveloperCard() {
+  return <div className="flex justify-center"><BuiltByBadge /></div>;
 }
