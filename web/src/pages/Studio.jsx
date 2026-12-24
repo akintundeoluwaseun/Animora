@@ -1,4 +1,4 @@
-import { announceKind } from '../components/Shell.jsx';
+import { announceKind, usePhone } from '../components/Shell.jsx';
 import { publicMessage } from '../lib/errors.js';
 // Page 2: live preview + edit by prompt + code view.
 import { useEffect, useRef, useState } from 'react';
@@ -80,7 +80,7 @@ function Feedback({ open, project, onClose, onUpdate, onHappy }) {
   );
 }
 
-function EditPanel({ project, onUpdate }) {
+function EditPanel({ project, onUpdate, dark }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -114,25 +114,29 @@ function EditPanel({ project, onUpdate }) {
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" style={dark ? { color: 'var(--color-mtext)' } : undefined}>
       <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-        {history.length === 0 && <p className="text-ink-soft">Tell me what to change, in your own words. {project.kind === 'flyer' ? "I'll update the flyer" : "I'll update the video"} and you'll see it straight away.</p>}
+        {history.length === 0 && <p className={dark ? 'text-[var(--color-mmute)]' : 'text-ink-soft'}>Tell me what to change, in your own words. {project.kind === 'flyer' ? "I'll update the flyer" : "I'll update the video"} and you'll see it straight away.</p>}
         {history.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : ''}`}>
-            <div className={`max-w-[88%] px-4 py-2.5 text-[15px] ${m.role === 'user' ? 'bubble-user' : 'bubble-ai'}`}>{m.text}</div>
+            <div className={`max-w-[88%] px-4 py-2.5 text-[15px] ${m.role === 'user' ? 'bubble-user' : 'bubble-ai'}`} style={dark && m.role !== 'user' ? { background: 'var(--color-mcard)', color: 'var(--color-mtext)', border: '1px solid var(--color-mborder)' } : undefined}>{m.text}</div>
           </div>
         ))}
-        {busy && <div className="flex"><div className="bubble-ai typing px-4 py-3.5"><span /><span /><span /></div></div>}
+        {busy && <div className="flex"><div className="bubble-ai typing px-4 py-3.5" style={dark ? { background: 'var(--color-mcard)', border: '1px solid var(--color-mborder)' } : undefined}><span /><span /><span /></div></div>}
         <div ref={endRef} />
       </div>
-      <div className="border-t border-ink/8 bg-lilac/40 p-3">
+      <div className={dark ? 'p-3' : 'border-t border-ink/8 bg-lilac/40 p-3'} style={dark ? { background: 'var(--color-mpanel)', borderTop: '1px solid var(--color-mborder)' } : undefined}>
         {error && <div className="mb-2"><Alert onClose={() => setError('')}>{error}</Alert></div>}
         <div className="mb-2 flex flex-wrap gap-1.5">
-          {(project.kind === 'flyer' ? FLYER_SUGGESTIONS : SUGGESTIONS).map((s) => <button key={s} disabled={busy} onClick={() => send(s)} className="chip press !px-3 !py-1.5 !text-xs">{s}</button>)}
+          {(project.kind === 'flyer' ? FLYER_SUGGESTIONS : SUGGESTIONS).map((s) => (
+            <button key={s} disabled={busy} onClick={() => send(s)} className={dark ? 'press rounded-full px-3 py-1.5 text-xs font-semibold' : 'chip press !px-3 !py-1.5 !text-xs'}
+              style={dark ? { background: 'var(--color-mcard)', border: '1px solid var(--color-mborder)', color: 'var(--color-mtext)' } : undefined}>{s}</button>
+          ))}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2">
-          <input value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} placeholder={pasting ? 'Adding your picture…' : 'e.g. "Zoom into the logo first" (you can paste a picture)'} aria-label="Describe a change"
-            className="h-12 flex-1 rounded-[10px] border border-ink/15 bg-white px-4 text-[15px] focus:border-ink focus:outline-none" />
+          <input value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste} placeholder={pasting ? 'Adding your picture…' : 'Say what to change…'} aria-label="Describe a change"
+            className={dark ? 'h-[52px] flex-1 rounded-[18px] px-4 text-[16px] focus:outline-none' : 'h-12 flex-1 rounded-[10px] border border-ink/15 bg-white px-4 text-[15px] focus:border-ink focus:outline-none'}
+            style={dark ? { background: 'var(--color-mcard)', border: '1px solid var(--color-mborder)', color: 'var(--color-mtext)' } : undefined} />
           <MicButton onText={(t) => setText((x) => (x.trim() ? `${x.trim()} ${t}` : t))} onError={setError} />
           <Button type="submit" variant="dark" className="h-12" loading={busy} disabled={!text.trim()}>Apply</Button>
         </form>
@@ -267,7 +271,207 @@ function AdjustPanel({ project, onUpdate }) {
   );
 }
 
+// --- Phone Studio (dark/yellow mobile look, from the pre-existing design): same project state, same
+// /adjust, /edit and /look calls as AdjustPanel/EditPanel above -- only the chrome is new.
+function DarkSheet({ open, onClose, title, children }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0" style={{ background: 'rgba(5,4,10,.66)' }} onClick={onClose} />
+      <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-[30px] px-6 pb-8 pt-2.5"
+        style={{ background: 'var(--color-mcard)', borderTop: '1px solid var(--color-mborder)', color: 'var(--color-mtext)', fontFamily: 'var(--font-mbody)' }}>
+        <div className="mx-auto mb-4 h-[5px] w-10 rounded-full" style={{ background: 'var(--color-mborder)' }} />
+        <h2 className="mb-4 text-[28px] font-extrabold" style={{ fontFamily: 'var(--font-mdisplay)', letterSpacing: '-.04em' }}>{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function LookSheet({ open, onClose, project, onUpdate }) {
+  const flyer = project.kind === 'flyer';
+  const [look, setLook] = useState(null);
+  const [busy, setBusy] = useState('');
+  useEffect(() => { if (open) api(`/projects/${project.id}/look`).then(setLook).catch(() => setLook({})); }, [open, project.id]);
+  const apply = async (key, changes) => {
+    setBusy(key);
+    try { const r = await api(`/projects/${project.id}/adjust`, { method: 'POST', body: changes }); onUpdate(r.project); }
+    catch { /* shown via the main error banner on next interaction */ } finally { setBusy(''); }
+  };
+  return (
+    <DarkSheet open={open} onClose={onClose} title="Look">
+      <b className="text-sm" style={{ color: 'var(--color-mmute)' }}>Shape</b>
+      <div className="my-2 mb-5 grid grid-cols-4 gap-2">
+        {(flyer ? SIZES_FLYER : SIZES_VIDEO).map(([v]) => {
+          const on = project.aspectRatio === v;
+          return (
+            <button key={v} type="button" disabled={!!busy || on} onClick={() => apply('size', { aspect: v })}
+              className="flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-2xl"
+              style={{ border: on ? '2px solid var(--color-danfo)' : '1px solid var(--color-mborder)', background: on ? 'rgba(85,70,255,.22)' : 'var(--color-ink2, #211D2D)' }} aria-pressed={on}>
+              <span className="block h-5 w-5 rounded border-2" style={{ borderColor: on ? 'var(--color-mviolet)' : 'var(--color-mmute)' }} />
+              <span className="text-xs font-bold">{busy === 'size' ? '…' : v}</span>
+            </button>
+          );
+        })}
+      </div>
+      {look?.themes?.length > 0 && (
+        <>
+          <b className="text-sm" style={{ color: 'var(--color-mmute)' }}>Style</b>
+          <div className="my-2 mb-5 grid grid-cols-3 gap-2">
+            {look.themes.map((t) => {
+              const on = look.theme === t.key;
+              return (
+                <button key={t.key} type="button" disabled={!!busy || on} onClick={() => apply('theme', { theme: t.key })} className="overflow-hidden rounded-2xl text-left" aria-pressed={on}
+                  style={{ border: on ? '2px solid var(--color-maccent)' : '1px solid var(--color-mborder)' }}>
+                  <div className="flex h-[62px] items-end p-2.5 text-2xl font-extrabold" style={{ background: `linear-gradient(150deg, ${t.colors?.background || '#1B1446'}, ${t.colors?.primary || '#0D0B14'})`, color: t.colors?.secondary || '#FFC21A', fontFamily: 'var(--font-mdisplay)', letterSpacing: '-.04em' }}>Aa</div>
+                  <div className="px-2.5 py-2 text-[13px] font-bold" style={{ background: 'var(--color-ink2, #211D2D)' }}>{busy === 'theme' ? '…' : t.label}</div>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <button type="button" onClick={onClose} className="min-h-14 w-full rounded-[20px] text-[17px] font-bold" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>Done</button>
+    </DarkSheet>
+  );
+}
+
+function SoundSheet({ open, onClose, project, onUpdate, onSoundChange }) {
+  const flyer = project.kind === 'flyer';
+  const [look, setLook] = useState(null);
+  const [busy, setBusy] = useState('');
+  useEffect(() => { if (open) api(`/projects/${project.id}/look`).then(setLook).catch(() => setLook({})); }, [open, project.id]);
+  const apply = async (key, changes) => {
+    setBusy(key);
+    try { const r = await api(`/projects/${project.id}/adjust`, { method: 'POST', body: changes }); onUpdate(r.project); }
+    catch { /* best-effort */ } finally { setBusy(''); }
+  };
+  return (
+    <DarkSheet open={open} onClose={onClose} title="Sound">
+      {!flyer && (
+        <label className="mb-5 flex items-center justify-between rounded-2xl px-4 py-3.5" style={{ background: 'var(--color-ink2, #211D2D)' }}>
+          <span className="font-semibold">Sound effects</span>
+          <input type="checkbox" checked={project.sfx !== false} onChange={(e) => onSoundChange(e.target.checked)} className="size-5" />
+        </label>
+      )}
+      {!flyer && (
+        <>
+          <b className="text-sm" style={{ color: 'var(--color-mmute)' }}>Background music</b>
+          <div className="my-2 mb-5 grid grid-cols-3 gap-2">
+            {[['none', 'None'], ['piano', 'Soft piano'], ['soft', 'Soft music']].map(([v, l]) => {
+              const on = (look?.music || 'none') === v;
+              return (
+                <button key={v} type="button" disabled={!!busy || !look || on} onClick={() => apply('music', { music: v })}
+                  className="min-h-[56px] rounded-2xl text-sm font-bold" aria-pressed={on}
+                  style={{ border: on ? '2px solid var(--color-danfo)' : '1px solid var(--color-mborder)', background: on ? 'rgba(85,70,255,.22)' : 'var(--color-ink2, #211D2D)' }}>{busy === 'music' ? '…' : l}</button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <button type="button" onClick={onClose} className="min-h-14 w-full rounded-[20px] text-[17px] font-bold" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>Done</button>
+    </DarkSheet>
+  );
+}
+
+function MoreSheet({ open, onClose, project, onFull, onUndo, onRegenerate, onMakeFlyer, onRender, canRender }) {
+  const flyer = project.kind === 'flyer';
+  const [page, setPage] = useState('menu'); // 'menu' | 'scenes' | 'script'
+  const close = () => { onClose(); setPage('menu'); };
+  const row = (label, onClick, disabled) => (
+    <button type="button" disabled={disabled} onClick={onClick} className="flex min-h-14 w-full items-center justify-between rounded-2xl px-4 text-left font-semibold disabled:opacity-40"
+      style={{ background: 'var(--color-ink2, #211D2D)' }}>{label}<span style={{ color: 'var(--color-mmute)' }}>›</span></button>
+  );
+  if (page === 'scenes') {
+    return (
+      <DarkSheet open={open} onClose={close} title="Scenes">
+        <ol className="space-y-2 pb-1">
+          {project.plan.scenes.map((s) => (
+            <li key={s.id} className="rounded-2xl p-3.5 text-sm" style={{ background: 'var(--color-ink2, #211D2D)' }}>
+              <p className="tabular-nums" style={{ color: 'var(--color-mmute)' }}>{s.start}–{s.end}s · {s.purpose}</p>
+              <p className="mt-0.5 font-semibold">{[].concat(s.on_screen_text).filter(Boolean).join(' · ')}</p>
+            </li>
+          ))}
+        </ol>
+        <button type="button" onClick={() => setPage('menu')} className="mt-4 text-sm font-semibold" style={{ color: 'var(--color-mmute)' }}>← Back</button>
+      </DarkSheet>
+    );
+  }
+  if (page === 'script') {
+    return (
+      <DarkSheet open={open} onClose={close} title="Script">
+        <VoicePanel project={project} />
+        <button type="button" onClick={() => setPage('menu')} className="mt-4 text-sm font-semibold" style={{ color: 'var(--color-mmute)' }}>← Back</button>
+      </DarkSheet>
+    );
+  }
+  return (
+    <DarkSheet open={open} onClose={close} title="More">
+      <div className="space-y-2.5 pb-1">
+        {row('Full screen', () => { onFull(); close(); })}
+        {row('Undo last change', () => { onUndo(); close(); }, !project.versions)}
+        {row(flyer ? 'Design again' : 'Regenerate', () => { onRegenerate(); close(); })}
+        {!flyer && row('Make a flyer from this', () => { onMakeFlyer(); close(); })}
+        {flyer ? <FlyerDownload project={project} size="lg" className="w-full" /> : canRender ? row(project.status === 'rendered' ? 'Render video again' : 'Generate video', () => { onRender(); close(); }) : <DownloadVideo project={project} size="lg" className="w-full" />}
+        {!flyer && row('Script', () => setPage('script'))}
+        {row('Scenes', () => setPage('scenes'))}
+      </div>
+    </DarkSheet>
+  );
+}
+
+function PhoneStudio({ project, flyer, canRender, navigate, id, undo, generate, makeFlyer, setFull, setProject }) {
+  const [sheet, setSheet] = useState(null); // 'look' | 'sound' | 'more' | null
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col" style={{ background: 'var(--color-mdark)', color: 'var(--color-mtext)', fontFamily: 'var(--font-mbody)' }}>
+      <div className="h-[3px]" style={{ background: 'var(--color-danfo)' }} />
+      <div className="flex items-center gap-1 px-2 pt-[env(safe-area-inset-top)]">
+        <button onClick={() => navigate(flyer ? '/flyers' : '/videos')} aria-label="Back" className="grid size-12 shrink-0 place-items-center">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <b className="min-w-0 flex-1 truncate text-[17px]">{project.title}</b>
+        {!project.code && (
+          <button onClick={generate} className="mr-2 min-h-11 shrink-0 rounded-full px-4 text-[15px] font-bold" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>{flyer ? 'Make flyer' : 'Make video'}</button>
+        )}
+      </div>
+
+      {project.code ? (
+        <>
+          <div className="relative mt-2 flex justify-center px-6" style={{ minHeight: 280 }}>
+            <div className="absolute left-1/2 top-6 size-[200px] -translate-x-1/2 rounded-full" style={{ background: 'rgba(255,194,26,.18)', filter: 'blur(60px)' }} />
+            <div className="relative" style={{ boxShadow: '0 24px 54px rgba(0,0,0,.6)', borderRadius: 22 }}>
+              <LivePreview html={project.code} aspect={project.aspectRatio} maxWidth={project.aspectRatio === '16:9' ? 260 : flyer ? 230 : 190} still={flyer}
+                sound={project.sfx !== false}
+                onSoundChange={async (on) => { setProject((p) => ({ ...p, sfx: on })); try { const r = await api(`/projects/${id}`, { method: 'PATCH', body: { sfx: on } }); setProject((p) => ({ ...p, code: r.project.code, sfx: r.project.sfx })); } catch { /* keep local */ } }} />
+            </div>
+          </div>
+          <div className="flex justify-center gap-2 px-4 py-3">
+            {[['Look', 'look'], ['Sound', 'sound'], ['More', 'more']].map(([l, k]) => (
+              <button key={k} type="button" onClick={() => setSheet(k)} className="inline-flex min-h-12 items-center gap-2 rounded-full px-[18px] text-[15px] font-semibold" style={{ background: 'var(--color-ink2, #211D2D)' }}>{l}</button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1">
+            <EditPanel project={project} onUpdate={setProject} dark />
+          </div>
+          <LookSheet open={sheet === 'look'} onClose={() => setSheet(null)} project={project} onUpdate={setProject} />
+          <SoundSheet open={sheet === 'sound'} onClose={() => setSheet(null)} project={project} onUpdate={setProject}
+            onSoundChange={async (on) => { setProject((p) => ({ ...p, sfx: on })); try { const r = await api(`/projects/${id}`, { method: 'PATCH', body: { sfx: on } }); setProject((p) => ({ ...p, code: r.project.code, sfx: r.project.sfx })); } catch { /* keep local */ } }} />
+          <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} project={project} canRender={canRender}
+            onFull={() => { goFull(project.aspectRatio); setFull(true); }}
+            onUndo={undo}
+            onRegenerate={() => { if (confirm(flyer ? 'Design the flyer again? You get a new layout and words (you can undo).' : 'Write the animation again from the plan? Your edits will be replaced (you can undo).')) generate(); }}
+            onMakeFlyer={makeFlyer}
+            onRender={() => navigate(`/p/${id}/render?new=1`)} />
+        </>
+      ) : (
+        <div className="mt-16 text-center"><Button onClick={generate}>{flyer ? 'Make my flyer' : 'Make my video'}</Button></div>
+      )}
+    </div>
+  );
+}
+
 export default function Studio() {
+  const phone = usePhone();
   const [full, setFull] = useState(false);   // full-screen view of the flyer / video
   const { id } = useParams();
   const navigate = useNavigate();
@@ -363,6 +567,20 @@ export default function Studio() {
     try { enablePush().then(setPushOn); const r = await api(`/projects/${id}/flyer`, { method: 'POST', body: {} }); navigate(`/p/${r.project.id}/studio`); }
     catch (e) { if (e.data?.code === 'NEED_CREDITS') setNeedBuy(true); else setError(e.message); }
   };
+
+  if (phone) {
+    return (
+      <>
+        <BuyCredits open={needBuy} onClose={() => setNeedBuy(false)} reason="You've used your free videos" />
+        <Feedback open={askOpen} project={project} onClose={() => setAskOpen(false)}
+          onUpdate={(p) => { setProject(p); setNotice('Done. Your change is in the preview.'); }}
+          onHappy={() => { setAskOpen(false); if (!flyer && canRender) navigate(`/p/${id}/render?new=1`); }} />
+        {full && project.code && <FullView html={project.code} aspect={project.aspectRatio} still={flyer} onClose={() => setFull(false)} />}
+        <PhoneStudio project={project} flyer={flyer} canRender={canRender} navigate={navigate} id={id}
+          undo={undo} generate={generate} makeFlyer={makeFlyer} setFull={setFull} setProject={setProject} />
+      </>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5">

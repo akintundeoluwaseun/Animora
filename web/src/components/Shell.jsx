@@ -436,10 +436,11 @@ function FocusBar() {
               const cur = i === at, done = i < at;
               const inner = <><span className={`grid size-6 place-items-center rounded-full text-[11px] font-bold ${cur ? `${tone.solid} text-white` : done ? 'bg-ink text-white' : 'bg-ink/8 text-ink-mute'}`}>{done ? '✓' : i + 1}</span><span className={cur ? 'hidden min-[420px]:inline' : 'hidden md:inline'}>{label}</span></>;
               const cls = `flex items-center gap-1.5 rounded-full px-1.5 py-1 text-[13px] font-semibold sm:px-2 ${cur ? 'text-ink' : 'text-ink-mute'}`;
+              const stepStyle = phone ? { color: cur ? 'var(--color-mtext)' : 'var(--color-mmute)' } : undefined;
               return (
                 <li key={k} className="flex items-center gap-1">
                   {i > 0 && <span className={`h-0.5 w-2 rounded-full sm:w-4 ${i <= at ? 'bg-ink/50' : 'bg-ink/12'}`} aria-hidden="true" />}
-                  {ok && !cur ? <Link to={`/p/${id}/${k}`} className={`${cls} hover:bg-ink/5 hover:text-ink`}>{inner}</Link> : <span className={cls} aria-current={cur ? 'step' : undefined}>{inner}</span>}
+                  {ok && !cur ? <Link to={`/p/${id}/${k}`} className={`${cls} hover:bg-ink/5 hover:text-ink`} style={stepStyle}>{inner}</Link> : <span className={cls} aria-current={cur ? 'step' : undefined} style={stepStyle}>{inner}</span>}
                 </li>
               );
             })}
