@@ -369,6 +369,7 @@ function MeSheet({ open, onClose }) {
         <Row to="/styles" icon="styles" sub="Looks to start from">Styles</Row>
         <Row to="/pricing" icon="pricing" sub="Plans and video packs">Pricing</Row>
         <Row to="/" icon="more" sub="What Animora does">About Animora</Row>
+        {user?.role === 'admin' && <Row to="/admin" icon="more" sub="People, MP4s and money">Admin</Row>}
       </div>
       {inst.can && <button onClick={() => { inst.install(); onClose(); }} className={`press mt-3 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-semibold ${phone ? '' : 'border border-ink/12'}`} style={phone ? { border: '1px solid var(--color-mborder)' } : undefined}>Install the app on this phone</button>}
       <div className="mt-4"><Account /></div>
@@ -383,8 +384,8 @@ function AppTopBar() {   // phones only: logo, the library you're in, videos lef
   const phone = usePhone();
   const left = user ? creditsLeft(user) : null;
   const kind = pathname.startsWith('/flyers') ? 'flyer' : pathname.startsWith('/videos') ? 'video' : null;
-  // On a phone, /videos and /flyers now draw their own dark header (title + count) -- this bar would duplicate it.
-  if (phone && kind) return null;
+  // On a phone, /videos, /flyers and /admin now draw their own dark header -- this bar would duplicate it.
+  if (phone && (kind || pathname === '/admin')) return null;
   return (
     <header className="sticky top-0 z-30 border-b border-ink/8 bg-white/88 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
       <div className="flex h-14 items-center gap-2 px-4">
