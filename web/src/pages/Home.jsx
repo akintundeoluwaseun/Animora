@@ -1,7 +1,7 @@
 // Home: what Animora is, one real video, how it works. Nothing else.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, naira } from '../lib.jsx';
+import { api } from '../lib.jsx';
 import { Button } from '../components/ui.jsx';
 
 const STEPS = [
@@ -29,10 +29,8 @@ function StartCard({ kind }) {
 
 export default function Home() {
   const [styles, setStyles] = useState([]);
-  const [pricing, setPricing] = useState(null);
   useEffect(() => {
     api('/styles').then((r) => setStyles(r.styles)).catch(() => {});
-    api('/pricing').then((r) => setPricing(r.pricing)).catch(() => {});
   }, []);
   const reel = ['studio-white', 'naija-bold', 'midnight-glow', 'owambe-party', 'fintech-blue', 'neon-nights'].map((k) => styles.find((s) => s.slug === k)).filter((s) => s?.preview_url);
   const [hero, ...more] = reel;
@@ -110,9 +108,8 @@ export default function Home() {
 
       <section className="border-t border-ink/10">
         <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-6 px-6 py-12 sm:px-10">
-          <p className="max-w-[40ch] text-lg text-ink-soft">Free with a short ad before each video, or {naira(pricing?.proPriceNgn || 5000)} a month for {pricing?.proVideosPerMonth || 30} ad-free videos.</p>
+          <p className="max-w-[40ch] text-lg text-ink-soft">Answer a few questions and get your first video or flyer in minutes.</p>
           <div className="flex gap-3">
-            <Button as={Link} to="/pricing" variant="outline">See pricing</Button>
             <Button as={Link} to="/new/flyer" variant="outline">Make a flyer</Button>
             <Button as={Link} to="/new/video" variant="dark">Make a video</Button>
           </div>

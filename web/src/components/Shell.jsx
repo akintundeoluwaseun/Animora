@@ -86,7 +86,6 @@ function SiteBar({ onCreate }) {
         <Logo light />
         <nav className="ml-8 hidden items-center gap-1 sm:flex" aria-label="Main">
           <NavLink to="/examples" className={link}>Examples</NavLink>
-          <NavLink to="/pricing" className={link}>Pricing</NavLink>
           {!user && <NavLink to="/videos" className={link}>My work</NavLink>}
         </nav>
         <div className="ml-auto flex items-center gap-2">
@@ -109,7 +108,6 @@ function SiteFooter() {
         <nav aria-label="Footer" className="flex flex-col gap-2 text-sm">
           <span className="font-semibold">Product</span>
           <Link to="/examples" className="text-ink-soft hover:text-ink">Examples</Link>
-          <Link to="/pricing" className="text-ink-soft hover:text-ink">Pricing</Link>
           <Link to="/videos" className="text-ink-soft hover:text-ink">My videos</Link>
           <Link to="/flyers" className="text-ink-soft hover:text-ink">My flyers</Link>
         </nav>
@@ -121,7 +119,7 @@ function SiteFooter() {
 
 // ---------------------------------------------------------------- app (library)
 const RAIL_LINKS = [
-  ['Explore', [['/examples', 'Examples', 'examples'], ['/pricing', 'Pricing', 'pricing']]],
+  ['Explore', [['/examples', 'Examples', 'examples']]],
 ];
 const railCls = ({ isActive }) => `group flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14.5px] font-medium transition-colors ${isActive ? 'bg-ink text-white' : 'text-ink-soft hover:bg-ink/5 hover:text-ink'}`;
 
@@ -351,7 +349,6 @@ function MeSheet({ open, onClose }) {
         <Row to="/videos" icon="videos" sub="Motion ads you made">My videos</Row>
         <Row to="/flyers" icon="flyers" sub="Posters and still designs">My flyers</Row>
         <Row to="/examples" icon="examples" sub="Videos we've made before">Examples</Row>
-        <Row to="/pricing" icon="pricing" sub="Plans and video packs">Pricing</Row>
         <Row to="/" icon="more" sub="What Animora does">About Animora</Row>
         {user?.role === 'admin' && <Row to="/admin" icon="more" sub="People, MP4s and money">Admin</Row>}
       </div>
