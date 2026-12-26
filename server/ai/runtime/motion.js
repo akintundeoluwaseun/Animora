@@ -17,9 +17,11 @@
   const ENERGY = TH.energy || 2;
   const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
   // Sound effects: every movement that deserves a sound records a cue { t, k (sound name), v (volume) }.
-  // The preview plays them live; the renderer mixes them into the MP4. look.sound: 'off' | 'soft' | 'punchy'.
+  // The preview plays them live; the renderer mixes them into the MP4. Sound effects are always on --
+  // the owner can only ever turn the background music off, resolved separately server-side -- so there
+  // is no 'off' level here any more, just how loud: 'soft' or 'punchy'.
   const SFX = [];
-  const SND = TH.sound === 'off' ? 'off' : 'soft';   // sounds are always soft; 'off' adds none at all
+  const SND = 'soft';
   // Signature sounds by look: glitchy logo sting for tech / loud looks, a clean melodic sting for light calm looks,
   // a soft opening swell for cinematic and glowing looks.
   const LOOK_TECH = () => ['tech', 'creator', 'studio', 'kinetic', 'hype'].includes(TH.preset) || (TH.chroma || 0) > 0;

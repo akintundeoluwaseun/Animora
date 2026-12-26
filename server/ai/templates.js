@@ -905,7 +905,9 @@ export function templateFromPlan(plan, { themeKey = 'bold', assets = plan.assets
   const data = {
     W, H, duration, seed, brand,
     logo: logoAsset ? { url: logoAsset.url, transparent: !!(logoAsset.transparent ?? logoAsset.has_alpha), light: logoAsset.light ?? logoAsset.is_light ?? null, ratio: logoAsset.width && logoAsset.height ? Math.round((logoAsset.width / logoAsset.height) * 100) / 100 : null } : null,
-    theme: { key, energy: theme.energy, accentStyle: theme.accentStyle, textIn: theme.textIn, textScale: theme.textScale || 1, drift: theme.drift || 0, calm: !!theme.calm, ...defaultLook(theme, c), ...(look || {}), ambient: cleanAmbient((look && look.ambient) || theme.ambient), ...(sound === 'none' ? { sound: 'off' } : {}) },
+    // sound effects are always on (sound: 'none' only ever turns off the background music, handled
+    // above by resolveMusic), so the theme itself no longer carries a sound level
+    theme: { key, energy: theme.energy, accentStyle: theme.accentStyle, textIn: theme.textIn, textScale: theme.textScale || 1, drift: theme.drift || 0, calm: !!theme.calm, ...defaultLook(theme, c), ...(look || {}), ambient: cleanAmbient((look && look.ambient) || theme.ambient) },
     music,
     beats: finalBeats.map((b) => { const o = { ...b }; delete o.scene; return o; }),
     captions,

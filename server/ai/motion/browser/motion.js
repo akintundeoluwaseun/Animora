@@ -1185,8 +1185,10 @@
       t = t1;
     });
     tl.set({}, {}, total);
+    // sound effects are always on -- D.sound only ever controls the background music, resolved
+    // separately before this HTML was built; there is no "fully silent" option
     const SFXMAP = window.ADFLASH_SFXMAP || { alias: {}, sfx: {} };
-    window.__sfx = D.sound === 'none' ? [] : SFX.filter((x) => x.t < total - 0.05).sort((a, b) => a.t - b.t)
+    window.__sfx = SFX.filter((x) => x.t < total - 0.05).sort((a, b) => a.t - b.t)
       .filter((x, i, arr) => !arr.slice(Math.max(0, i - 3), i).some((y) => y.k === x.k && x.t - y.t < 0.06))
       .map((x) => {
         const cat = SFXMAP.alias[x.k] || x.k, list = SFXMAP.sfx[cat];

@@ -505,9 +505,10 @@
   window.TEMPLATE_FILM = function (cfg, stageEl) {
     const rec = window.TEMPLATE_RECIPE(cfg);
     const res = window.PIECE_SEQUENCE(Object.assign({ noGlobal: !!cfg.noGlobal }, rec, { _ctxExtra: { intensity: rec.intensity, quality: rec.quality } }), stageEl);
+    // sound effects are always on -- rec.sound only ever shapes which cues play ('ambient'/'cinematic'/
+    // 'beat'), it never turns them off; music (the only thing a user can mute) is resolved separately
     let sfx = res.sfx;
-    if (rec.sound === 'none') sfx = [];
-    else if (rec.sound === 'ambient') sfx = sfx.filter((x) => x.k === 'chime' || x.k === 'whoosh').map((x) => ({ ...x, v: +(x.v * 0.6).toFixed(2) }));
+    if (rec.sound === 'ambient') sfx = sfx.filter((x) => x.k === 'chime' || x.k === 'whoosh').map((x) => ({ ...x, v: +(x.v * 0.6).toFixed(2) }));
     else if (rec.sound === 'cinematic') sfx = sfx.filter((x) => x.k !== 'tick');
     else if (rec.sound === 'beat') { const b = 60 / (cfg.bpm || 100); for (let t = 0; t < res.duration - 0.2; t += b) sfx.push({ t: +t.toFixed(3), k: 'tick', v: 0.18 }); sfx.sort((a, c) => a.t - c.t); }
     if (!cfg.noGlobal) window.__sfx = sfx;

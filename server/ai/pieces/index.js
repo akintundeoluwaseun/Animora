@@ -459,7 +459,7 @@ export async function piecesFilm({ plan = {}, brief = {}, assets = [], style = n
     signals: [plan.business?.category, facts.category, brief.intensity, comp.energy === 'high' ? 'energetic sale' : comp.energy === 'calm' ? 'calm elegant' : ''],
     history: plan.musicHistory || [],
   });
-  const cfg = { W, H, seed, look, energy: comp.energy, scenes: comp.scenes, sound: sound === 'none' ? 'none' : 'on', brand: facts.name, logo: facts.logo };
+  const cfg = { W, H, seed, look, energy: comp.energy, scenes: comp.scenes, sound: 'on', brand: facts.name, logo: facts.logo };
   return { html: piecesHtml(cfg, music), data: cfg };
 }
 
@@ -480,8 +480,11 @@ export function templateFilm({ plan = {}, brief = {}, assets = [], themeColors =
     signals: [plan.business?.category, f.category, brief.template, brief.intensity === 'aggressive' ? 'energetic' : brief.intensity === 'elegant' ? 'elegant luxury' : ''],
     history: plan.musicHistory || [],
   });
-  const template = { template: brief.template, W, H, seed, duration, intensity: brief.intensity === 'auto' ? undefined : brief.intensity, sound: sound === 'none' ? 'none' : brief.soundStyle, quality: brief.quality || 'premium', colors, fields };
-  const cfg = { W, H, seed, template, brand: f.name, sound: sound === 'none' ? 'none' : 'on', look: { display: TPL_FONTS[brief.template][0], ui: TPL_FONTS[brief.template][1], A: colors?.A || '', A2: colors?.A2 || '', dark: true } };
+  // sound effects are always on, so this template's own sound profile ('ambient'/'cinematic'/'beat')
+  // is never forced to 'none' here -- 'none' (the user's "no sound") only ever means "no music",
+  // which resolveMusic already handles above
+  const template = { template: brief.template, W, H, seed, duration, intensity: brief.intensity === 'auto' ? undefined : brief.intensity, sound: brief.soundStyle, quality: brief.quality || 'premium', colors, fields };
+  const cfg = { W, H, seed, template, brand: f.name, sound: 'on', look: { display: TPL_FONTS[brief.template][0], ui: TPL_FONTS[brief.template][1], A: colors?.A || '', A2: colors?.A2 || '', dark: true } };
   return { html: piecesHtml(cfg, music), data: cfg };
 }
 const TPL_FONTS = { 'type-reactor': ["'Anton'", "'Inter'"], 'luxury-product': ["'Playfair Display'", "'DM Sans'"], 'hud-tech': ["'Orbitron'", "'Space Grotesk'"], 'liquid-chrome': ["'Syne'", "'Inter'"], 'sports-hype': ["'Oswald'", "'Inter'"], 'swiss-editorial': ["'Archivo Black'", "'Inter'"], visualizer: ["'Unbounded'", "'Inter'"], 'cinematic-logo': ["'Cinzel'", "'Inter'"] };
@@ -513,7 +516,7 @@ ${runtime()}
 <script>
 (function(){ var F = window.PIECES_FILM, fams = ${JSON.stringify(fams)};
   var load = document.fonts && document.fonts.load ? Promise.all(fams.flatMap(function(f){ return ['400','600','700','800'].map(function(w){ return document.fonts.load(w + ' 80px "' + f + '"').catch(function(){}); }); })) : Promise.resolve();
-  Promise.race([load, new Promise(function(r){ setTimeout(r, 4000); })]).then(function(){ if (F.template) TEMPLATE_FILM(F.template); else PIECE_SEQUENCE(F); if (F.sound === 'none') window.__sfx = []; });
+  Promise.race([load, new Promise(function(r){ setTimeout(r, 4000); })]).then(function(){ if (F.template) TEMPLATE_FILM(F.template); else PIECE_SEQUENCE(F); });
 })();
 </script>
 </body>
@@ -577,7 +580,8 @@ async function templateEdit({ cfg, next, say, instruction, useAi, html }) {
   else if (/fluid|liquid|flow/.test(say)) { T.intensity = 'fluid'; done.push('fluid motion'); }
   else if (/tech|robot|mechanic/.test(say)) { T.intensity = 'mechanical'; done.push('mechanical motion'); }
   const n = (say.match(/\b(6|15|30)\s*(s|sec|seconds)\b/) || [])[1]; if (n) { T.duration = Number(n); done.push(`${n} seconds long`); }
-  if (/no sound|mute|silent/.test(say)) { T.sound = 'none'; done.push('no sound'); }
+  // sound effects are always on -- this only ever turns the background music off
+  if (/no sound|no music|mute music|silent/.test(say)) { T.sound = 'none'; done.push('no background music'); }
   const COL = { red: '#E5383B', green: '#1F8A4C', blue: '#1F6FEB', yellow: '#FFC93C', gold: '#D4A24C', orange: '#E8530E', purple: '#7B2CBF', pink: '#E83E8C', teal: '#0FA3A3' };
   const c = Object.keys(COL).find((w) => new RegExp(`\\b${w}\\b`).test(say)); if (c) { T.colors = { A: COL[c], A2: T.colors?.A2 }; done.push(`${c} accents`); }
   if (!done.length) return null;

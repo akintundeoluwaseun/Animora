@@ -165,15 +165,16 @@ export async function directMotion({ plan, brief = null, assets = [], themeColor
   }
   const aiBeats = !!beats;
   if (!beats) beats = rules.beats;
-  // sound: 'all'/'sfx' = effects, 'none' = silent, 'own' = the owner's track (+ effects), 'piano'/'soft' = a
-  // pre-V7 project keeping its original pick, anything else = Animora Audio V7 picks a soundtrack
+  // sound: 'all'/'sfx' = effects, 'none' = no background music (effects always play regardless), 'own' =
+  // the owner's track (+ effects), 'piano'/'soft' = a pre-V7 project keeping its original pick, anything
+  // else = Animora Audio V7 picks a soundtrack
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
   const music = resolveMusic({
     sound, ownUrl: plan.music_url, duration,
     signals: [plan.business?.category, look.theme, look.energy === 'high' ? 'energetic' : look.energy === 'calm' ? 'calm' : ''],
     history: plan.musicHistory || [],
   });
-  const data = { W, H, seed: seedOf(`${rules.brand}${salt}`), brand: rules.brand, logo: logo?.url || null, font: look.ui || font, look, accent: rules.accent, accent2: look.accent2, beats, sound: sound === 'none' ? 'none' : 'on', music };
+  const data = { W, H, seed: seedOf(`${rules.brand}${salt}`), brand: rules.brand, logo: logo?.url || null, font: look.ui || font, look, accent: rules.accent, accent2: look.accent2, beats, sound: 'on', music };
   return { html: motionHtml(data), data, concept, source: aiBeats ? 'gemini' : 'template' };
 }
 

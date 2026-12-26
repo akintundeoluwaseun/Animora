@@ -128,7 +128,8 @@ export function sanitizeLook(look) {
   if (['marker', 'color'].includes(look.accentStyle)) out.accentStyle = look.accentStyle;
   const e = Number(look.energy); if (e >= 1 && e <= 3) out.energy = Math.round(e);
   const d = Number(look.drift); if (d >= 0 && d <= 1.5) out.drift = d;
-  if (look.sound === 'off') out.sound = 'off';
+  // sound effects are always on -- there is no per-look 'off' any more, only the owner's separate
+  // background-music choice, so look.sound is intentionally not read here
   if (look.textIn === 'chars') out.textIn = 'chars';
   for (const k of ['finish', 'leaks', 'chroma', 'glow', 'halo']) { const v = Number(look[k]); if (look[k] != null && v >= 0 && v <= 1.5) out[k] = v; }
   const t = Number(look.tempo); if (t >= 80 && t <= 140) out.tempo = Math.round(t);
