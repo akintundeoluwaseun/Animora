@@ -9,6 +9,7 @@ import {
 } from './prompts.js';
 import { extractHtml, extractPlan, validateHtml, validatePlan, inspectProblems } from './validate.js';
 import { inspectAnimation } from './renderer.js';
+import { openaiGenerate } from './openai.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 // "-latest" aliases track Google's current models; pin explicit versions via env for production.
@@ -50,7 +51,9 @@ const isPaused = (m) => (paused.get(m) || 0) > Date.now();
 /** true while every model is resting (the app uses the built-in designer meanwhile) */
 export async function geminiResting() { await loadPauses(); return (paused.get('*') || 0) > Date.now(); }
 
-export async function geminiGenerate({ system, messages, model = CHAT_MODEL, temperature = 0.7, maxOutputTokens = 8192, json = false, timeoutMs = 120000, thinking = null, apiKey = process.env.GEMINI_API_KEY }) {
+// Everything Gemini-only lives here, unchanged in shape from before. The exported geminiGenerate()
+// below wraps this with a tight time limit and an OpenAI backup -- see the big comment there.
+async function geminiOnly({ system, messages, model = CHAT_MODEL, temperature = 0.7, maxOutputTokens = 8192, json = false, timeoutMs = 120000, budgetMs, thinking = null, apiKey = process.env.GEMINI_API_KEY }) {
   if (!apiKey) throw new Error('GEMINI_API_KEY is not set');
   await loadPauses();
   if (isPaused('*')) throw Object.assign(new Error('Gemini 429: free allowance used up for today (resting)'), { status: 429 });
@@ -82,11 +85,11 @@ export async function geminiGenerate({ system, messages, model = CHAT_MODEL, tem
   // A wall-clock budget across the whole chain keeps the worst case bounded to one more in-flight call
   // past the budget, so a real response -- success or a catchable error -- always comes back in time.
   const started = Date.now();
-  const budgetMs = Math.max(timeoutMs * 2, 90000);
+  const effBudget = budgetMs || Math.max(timeoutMs * 2, 90000);
   chainLoop:
   for (const m of chain) {
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (Date.now() - started > budgetMs) { if (!lastErr) { lastErr = new Error('Gemini is taking too long right now'); lastErr.status = 503; } break chainLoop; }
+      if (Date.now() - started > effBudget) { if (!lastErr) { lastErr = new Error('Gemini is taking too long right now'); lastErr.status = 503; } break chainLoop; }
       let res;
       // 'low' thinking = much faster answers for structured jobs (directing shots, reading a brief).
       // Models that don't know the setting get the request again without it.
@@ -135,6 +138,34 @@ export async function geminiGenerate({ system, messages, model = CHAT_MODEL, tem
     if (!lastErr) lastErr = Object.assign(new Error('Gemini 429: free allowance used up for today (resting)'), { status: 429 });
   }
   throw lastErr;
+}
+
+// ---------------------------------------------------------------------------
+// The real entry point every part of the app calls. Two things used to make Gemini feel slow:
+// (1) one stuck or overloaded model attempt could run for the caller's full timeoutMs (director.js
+//     and others ask for up to 150s per attempt), and (2) the chain's overall time limit scaled with
+//     that same number (up to 5 minutes total), so a bad run could try several slow models back to
+//     back before ever giving up and falling back to the built-in template writer.
+// Now: short writing jobs ("fast", the default -- chat, briefs, ad copy, scene facts, picture
+// descriptions) get a firm ~30s ceiling on Gemini, and if it hasn't answered by then, OpenAI
+// (OPENAI_API_KEY) is tried once as a real second AI, before giving up to the caller's own non-AI
+// fallback. Full video code generation keeps using only Gemini -- it's the one job tuned specifically
+// for our rendering contract, and genuinely needs more time for a 65,000-token animation file -- but
+// even that no longer scales its time limit past a sane ceiling.
+// ---------------------------------------------------------------------------
+export async function geminiGenerate({ fast = true, budgetMs, timeoutMs, ...opts }) {
+  if (!fast) return geminiOnly({ ...opts, timeoutMs: timeoutMs ?? 120000, budgetMs: budgetMs ?? 150000 });
+  const perAttempt = Math.min(timeoutMs ?? 120000, 12000);
+  try {
+    return await geminiOnly({ ...opts, timeoutMs: perAttempt, budgetMs: budgetMs ?? 18000 });
+  } catch (e) {
+    try {
+      return await openaiGenerate({ ...opts, timeoutMs: 15000 });
+    } catch (e2) {
+      if (e2.status !== 501) e.message += ` [backup also failed: ${e2.message}]`; // 501 = no OPENAI_API_KEY set, not worth mentioning every time
+      throw e;
+    }
+  }
 }
 
 // The models this key can use right now, newest first: { flash: [...], pro: [...] }. Cached for an hour.
@@ -209,7 +240,7 @@ async function generateUntilValid({ system, firstMessage, aspectRatio, duration,
   for (let round = 0; round <= maxRepairs; round++) {
     onStatus(round === 0 ? 'Writing animation code' : `Fixing ${problems.length} issue(s) (round ${round})`);
     const { text, finishReason } = await geminiGenerate({
-      system, messages, model: CODE_MODEL, temperature: round ? 0.2 : 0.6, maxOutputTokens: 65536,
+      system, messages, model: CODE_MODEL, temperature: round ? 0.2 : 0.6, maxOutputTokens: 65536, fast: false,
     });
     html = extractHtml(text);
     if (!html) problems = [finishReason === 'MAX_TOKENS'
