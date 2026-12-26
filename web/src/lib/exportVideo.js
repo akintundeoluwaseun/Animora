@@ -86,10 +86,13 @@ async function mixAudio(sfx, music, duration) {
   const musicUrl = music?.url || null;   // the owner's own track, a legacy builtin, or an Animora Audio V7 library pick
   const mb = musicUrl ? await load(musicUrl) : null;
   if (mb) {
+    // never loop the track (it's duration-matched already): if the export runs a touch longer than the
+    // music file, it just finishes its own fade a little early instead of audibly restarting from the top
     const m = mb.getChannelData(0);
     let mp = 0; for (let i = 0; i < m.length; i++) mp = Math.max(mp, Math.abs(m[i]));
-    const g = mp > 0 ? 0.22 / mp : 0, fin = SR * 0.4, fout = SR * 2.2;
-    for (let i = 0; i < n; i++) mix[i] += m[i % m.length] * g * Math.min(1, i / fin, (n - i) / fout) * (1 - important[i] * 0.45);
+    const g = mp > 0 ? 0.22 / mp : 0, fin = SR * 0.4;
+    const end = Math.min(n, m.length), fout = Math.min(SR * 2.2, end);
+    for (let i = 0; i < end; i++) mix[i] += m[i] * g * Math.min(1, i / fin, (end - i) / fout) * (1 - important[i] * 0.45);
   }
   if (!sfx?.length && !mb) return null;
   masterTrack(mix, SR, { target: -12.5 });   // same mastering as the server MP4

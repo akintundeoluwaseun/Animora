@@ -120,7 +120,9 @@ export function LivePreview({ html, aspect = '9:16', autoPlay = true, maxWidth =
         setReady(true); setD(m.d); sfxRef.current = m.sfx || []; lastT.current = 0;
         // background music: an <audio> element kept in step with the timeline
         if (musicRef.current) { musicRef.current.pause(); musicRef.current = null; }
-        if (m.music?.url) { const a = new Audio(m.music.url); a.loop = true; a.volume = 0.45; a.preload = 'auto'; musicRef.current = a; }
+        // not looped: the library is duration-matched to the video already, so if the timeline runs a
+        // touch longer than the track, it should just go quiet, never audibly restart from the top
+        if (m.music?.url) { const a = new Audio(m.music.url); a.loop = false; a.volume = 0.45; a.preload = 'auto'; musicRef.current = a; }
         if (ctx()) [...new Set(sfxRef.current.map((e) => e.k))].forEach((k) => sound(k));
         if (autoPlay) send({ cmd: 'play' });
       }
@@ -131,8 +133,9 @@ export function LivePreview({ html, aspect = '9:16', autoPlay = true, maxWidth =
         }
         const mu = musicRef.current;
         if (mu) {
-          if (m.playing && soundRef.current && audio?.state === 'running') {
-            if (mu.paused || Math.abs(mu.currentTime - m.t) > 0.25) { try { mu.currentTime = m.t % (mu.duration || 1e9); } catch { /* not loaded yet */ } }
+          const pastMusic = Number.isFinite(mu.duration) && m.t >= mu.duration - 0.05;
+          if (m.playing && soundRef.current && audio?.state === 'running' && !pastMusic) {
+            if (mu.paused || Math.abs(mu.currentTime - m.t) > 0.25) { try { mu.currentTime = m.t; } catch { /* not loaded yet */ } }
             if (mu.paused) mu.play().catch(() => {});
             mu.volume = Math.min(0.45, 0.45 * Math.min(1, (m.d - m.t) / 1.5));   // fade out at the end, like the MP4
           } else if (!mu.paused) mu.pause();

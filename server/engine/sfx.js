@@ -94,16 +94,20 @@ export async function mixSfx(events, duration, { timeScale = 1, gain = 0.6, musi
       for (let i = lo; i < hi; i++) important[i] = Math.max(important[i], 1 - Math.abs(i - start) / (SR * 0.35));
     }
   }
-  // music sits under the effects before mastering: looped if shorter than the film, faded in and a longer,
-  // more musical fade at the end (a trimmed library track resolves gracefully instead of cutting off),
-  // ducked a little under an important effect so the hit stays clear, about -10 dB at its peak otherwise
+  // music sits under the effects before mastering: faded in, and a longer, more musical fade at the end
+  // (a trimmed library track resolves gracefully instead of cutting off), ducked a little under an
+  // important effect so the hit stays clear, about -10 dB at its peak otherwise. Never looped: the
+  // library is duration-matched to the video already, so the one case this would otherwise fire -- the
+  // render coming out a touch longer than the music file (rounding in the scene timing) -- must NOT
+  // restart the track from its intro; it just finishes its own fade a little before the video does.
   if (music?.length) {
     let mp = 0; for (let i = 0; i < music.length; i++) mp = Math.max(mp, Math.abs(music[i]));
-    const g = mp > 0 ? 0.22 / mp : 0, fin = SR * 0.4, fout = SR * 2.2;
-    for (let i = 0; i < n; i++) {
-      const fade = Math.min(1, i / fin, (n - i) / fout);
+    const g = mp > 0 ? 0.22 / mp : 0, fin = SR * 0.4;
+    const end = Math.min(n, music.length), fout = Math.min(SR * 2.2, end);
+    for (let i = 0; i < end; i++) {
+      const fade = Math.min(1, i / fin, (end - i) / fout);
       const duck = 1 - important[i] * 0.45;
-      mix[i] += music[i % music.length] * g * fade * duck;
+      mix[i] += music[i] * g * fade * duck;
     }
   }
   // master: glue, loudness to the social-media level (about -14 LUFS measured; the built-in meter reads ~1.5 dB low), peaks under -1.5 dBFS

@@ -905,7 +905,10 @@
     const hot = cfg.energy === 'high' || ctx.intensity === 'aggressive', cool = cfg.energy === 'calm' || ctx.intensity === 'elegant';
     const soft = hot ? SOFT_HIGH : cool ? SOFT_CALM : SOFT;
     const SFXMAP = window.ADFLASH_SFXMAP || { alias: {}, sfx: {} };
-    const sfx = ctx.sfx.filter((x) => x.t < end - 0.05 && (soft[x.k] ?? 0.4) > 0).map((x) => ({ ...x, v: +(Math.min(1, x.v ?? 1) * (soft[x.k] ?? 0.4)).toFixed(2) }))
+    // the owner can turn sound effects off entirely for this video (cfg.sound === 'none'): no cues at
+    // all then, not even a muted/empty-sounding pass -- this must match what worker.js and the live
+    // preview both honor, so nobody who asked for a silent video gets one with sound baked in.
+    const sfx = cfg.sound === 'none' ? [] : ctx.sfx.filter((x) => x.t < end - 0.05 && (soft[x.k] ?? 0.4) > 0).map((x) => ({ ...x, v: +(Math.min(1, x.v ?? 1) * (soft[x.k] ?? 0.4)).toFixed(2) }))
       .sort((a, b) => a.t - b.t).filter((x, i, arr) => !arr.slice(Math.max(0, i - 3), i).some((y) => y.k === x.k && x.t - y.t < 0.12))
       .map((x) => {
         const cat = SFXMAP.alias[x.k] || x.k, list = SFXMAP.sfx[cat];
