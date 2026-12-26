@@ -49,7 +49,14 @@ export function cleanText(s, max = 80, { keepCase = false } = {}) {
   const letters = t.replace(/[^A-Za-z]/g, '');
   if (!keepCase && letters.length > 5 && letters.replace(/[^A-Z]/g, '').length / letters.length > 0.7) t = t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\bi\b/g, 'I');
   if (!keepCase) t = t.charAt(0).toUpperCase() + t.slice(1);
-  return polish(t).slice(0, max).trim();
+  // word-safe: a blind .slice(0, max) used to lop off whatever letter happened to land on the
+  // boundary (a 47-char headline capped at 46 lost just the trailing "d" of "sound"), which read
+  // as a typo or a rendering bug rather than an intentional cut. Back up to the last whole word,
+  // unless that throws away more than half the text, in which case a mid-word cut is the lesser evil.
+  const p = polish(t);
+  if (p.length <= max) return p.trim();
+  const cut = p.slice(0, max + 1).replace(/\s+\S*$/, '');
+  return (cut.length >= max * 0.5 ? cut : p.slice(0, max)).trim();
 }
 const PROPER = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', lagos: 'Lagos', abuja: 'Abuja', ikeja: 'Ikeja', lekki: 'Lekki', ibadan: 'Ibadan', kano: 'Kano', nigeria: 'Nigeria', naija: 'Naija', yaba: 'Yaba', surulere: 'Surulere', ajah: 'Ajah', 'port harcourt': 'Port Harcourt', enugu: 'Enugu', kaduna: 'Kaduna', benin: 'Benin', ogun: 'Ogun', ikoyi: 'Ikoyi', 'victoria island': 'Victoria Island', gbagada: 'Gbagada', maryland: 'Maryland', ikorodu: 'Ikorodu' };
 const SLANG = { ur: 'your', u: 'you', pls: 'please', plz: 'please', abt: 'about', cheap: 'affordable' };

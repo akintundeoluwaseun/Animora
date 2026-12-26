@@ -89,7 +89,10 @@
   // ------------------------------------------------------------ glyphs (24px line icons)
   const G = {
     check: 'M5 12.5l4.2 4.2L19 7', bolt: 'M13 2L4 14h7l-1 8 9-12h-7z', heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
-    star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', bag: 'M6 8h12l-1 12H7zM9 8a3 3 0 0 1 6 0',
+    star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+    // a shopping bag: the handle has to arc ABOVE the body's top edge (sweep=0), not dip down into it --
+    // the old sweep=1 drew the handle as a slot cut into the top, which reads as a trash can, not a bag
+    bag: 'M6 8h12l-1 12H7zM9 8a3 3 0 0 0 6 0',
     clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', pin: 'M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
     chat: 'M4 5h16v11H9l-5 4z', phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2', card: 'M3 6h18v12H3zM3 10h18M7 15h3',
     gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-4-6-3-5-1s5 1 5 1zm0 0c2-4 6-3 5-1s-5 1-5 1z', sparkle: 'M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z',

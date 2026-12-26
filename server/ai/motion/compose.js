@@ -140,7 +140,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const address = f.address || (contact.replace(phone, '').replace(handle, '').replace(site, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, '').length > 8 ? cleanText(contact.replace(phone, '').replace(handle, '').replace(site, '').replace(/^[\s,·|-]+|[\s,·|-]+$/g, ''), 60) : '');
   const city = (address.split(/,\s*/).slice(-1)[0] || '').trim();
   const nums = numbersIn([...feats, ...heads, f.goal || '']);
-  const cta = sentence((brief.ctas && brief.ctas[0]) || brief.cta || f.cta || '', 60).replace(/\+?\d[\d\s-]{6,}\d/g, '').replace(/@[\w.]+|\b[\w-]+\.(com|ng|co|io|app)\S*/gi, '').replace(/\s+(on|at|via|:)?\s*$/i, '').trim().slice(0, 26) || 'Order now';
+  const cta = smartClip(sentence((brief.ctas && brief.ctas[0]) || brief.cta || f.cta || '', 60).replace(/\+?\d[\d\s-]{6,}\d/g, '').replace(/@[\w.]+|\b[\w-]+\.(com|ng|co|io|app)\S*/gi, '').replace(/\s+(on|at|via|:)?\s*$/i, '').trim(), 26) || 'Order now';
   const ctaGlyph = /whatsapp|chat|message|dm/i.test(cta) ? 'chat' : /call|phone/i.test(cta) ? 'phone' : /book|reserve/i.test(cta) ? 'clock' : /visit|store|shop/i.test(cta) ? 'pin' : /download|app/i.test(cta) ? 'phone' : 'bag';
   const doneWord = /book|reserve/i.test(cta) ? 'Booked' : /call/i.test(cta) ? 'Calling…' : /download/i.test(cta) ? 'Installed' : /visit|website/i.test(cta) ? 'Opening…' : /whatsapp|message|dm|chat/i.test(cta) ? 'Sent' : 'Done';
   const H0 = heads[0] || sentence(f.goal, 40) || `Meet ${f.brand}`;
