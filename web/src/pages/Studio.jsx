@@ -49,7 +49,7 @@ function Feedback({ open, project, onClose, onUpdate, onHappy }) {
   const send = async () => {
     const msg = text.trim(); if (!msg || busy) return;
     setBusy(true); setError('');
-    try { const r = await api(`/projects/${project.id}/edit`, { method: 'POST', body: { instruction: msg } }); onUpdate(r.project); setText(''); onClose(); }
+    try { const r = await api(`/projects/${project.id}/edit`, { method: 'POST', body: { instruction: msg }, timeoutMs: 170000 }); onUpdate(r.project); setText(''); onClose(); }
     catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   return (
@@ -108,7 +108,9 @@ function EditPanel({ project, onUpdate, dark }) {
     if (!msg || busy) return;
     setBusy(true); setError(''); setText('');
     try {
-      const r = await api(`/projects/${project.id}/edit`, { method: 'POST', body: { instruction: msg } });
+      // Edits can call the AI, which may try a couple of models before it's done or falls back;
+      // give it real room (the default api() ceiling still guarantees this can never hang forever).
+      const r = await api(`/projects/${project.id}/edit`, { method: 'POST', body: { instruction: msg }, timeoutMs: 170000 });
       onUpdate(r.project);
     } catch (e) { setError(e.message); setText(msg); } finally { setBusy(false); }
   };

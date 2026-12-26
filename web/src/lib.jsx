@@ -32,16 +32,27 @@ export class ApiError extends Error {
   constructor(message, status, data) { super(message); this.status = status; this.data = data; }
 }
 
-export async function api(path, { method = 'GET', body, form } = {}) {
+// A screen that reads "Reading your details...", "Changing your video..." etc has nowhere else to go but
+// this call finishing -- plain fetch() never times out on its own, so a slow AI call, a stalled proxy, or
+// a server that never answers back would leave it spinning forever with no error and no way out but a
+// reload. Every call gets a hard ceiling (callers can raise it for a step already known to run long), so
+// the screen always resolves to either its result or a plain, catchable error.
+const DEFAULT_TIMEOUT_MS = 90000;
+export async function api(path, { method = 'GET', body, form, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const headers = { 'X-Animora-Key': deviceKey() };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let res;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined) });
-  } catch {
-    throw new ApiError('Cannot reach Animora. Check your internet connection.', 0);
+    res = await fetch(`/api${path}`, {
+      method, headers, body: form || (body !== undefined ? JSON.stringify(body) : undefined),
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    });
+  } catch (e) {
+    throw new ApiError(e?.name === 'TimeoutError' || e?.name === 'AbortError'
+      ? "That's taking longer than expected. Check your connection and try again."
+      : 'Cannot reach Animora. Check your internet connection.', 0);
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && token) { setToken(null); window.dispatchEvent(new Event('adflash:logout')); }

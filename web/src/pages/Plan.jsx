@@ -407,7 +407,10 @@ export default function Plan() {
       setReading(true);
       try {
         await saved();
-        const r = await api(`/projects/${id}/brief/parse`, { method: 'POST', body: { text: value } });
+        // The AI reading a long paste can legitimately take a while (it tries a couple of models
+        // before falling back); give it real room so this doesn't get cut off mid-read, while the
+        // default api() ceiling still guarantees it can never hang forever.
+        const r = await api(`/projects/${id}/brief/parse`, { method: 'POST', body: { text: value }, timeoutMs: 170000 });
         setProject((p) => ({ ...p, ...r.project, assets: r.project.assets || p.assets }));
         bRef.current = { ...(r.project.brief || {}) };
         const next = save({ pasted: true });

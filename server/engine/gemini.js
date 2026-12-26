@@ -75,8 +75,18 @@ export async function geminiGenerate({ system, messages, model = CHAT_MODEL, tem
     .filter(Boolean).filter((m, i, a) => a.indexOf(m) === i).filter((m) => !isPaused(m));
   let lastErr;
   const tried = [];
+  // Every model/attempt below can wait up to timeoutMs on its own, so trying several models in a row
+  // (one overloaded, the next, ...) could otherwise stack into minutes -- long enough to outlast the
+  // page waiting on it, and on a serverless host, to outlast the function's own execution limit, which
+  // would kill the request with no response ever sent (the caller then hangs instead of seeing an error).
+  // A wall-clock budget across the whole chain keeps the worst case bounded to one more in-flight call
+  // past the budget, so a real response -- success or a catchable error -- always comes back in time.
+  const started = Date.now();
+  const budgetMs = Math.max(timeoutMs * 2, 90000);
+  chainLoop:
   for (const m of chain) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() - started > budgetMs) { if (!lastErr) { lastErr = new Error('Gemini is taking too long right now'); lastErr.status = 503; } break chainLoop; }
       let res;
       // 'low' thinking = much faster answers for structured jobs (directing shots, reading a brief).
       // Models that don't know the setting get the request again without it.
