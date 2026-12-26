@@ -121,7 +121,7 @@ export function aiReason(e) {
 }
 
 /** Plan -> HTML. Returns { html, source, problems, notice? } */
-export async function generateCode({ plan, style, assets, brief = null, previous = null, onStatus }) {
+export async function generateCode({ plan, style, assets, brief = null, previous = null, previousVersions = [], onStatus }) {
   const themeKey = themeKeyFor(style);
   const motionFirst = CODE_MODE !== 'html' && process.env.ANIMORA_ENGINE !== 'cinema' && MOTION_ASPECTS.includes(plan.aspect_ratio || '9:16');
   // The Motion director sees the pictures itself, so it skips the separate "describe the pictures" call (one AI round trip saved).
@@ -135,7 +135,7 @@ export async function generateCode({ plan, style, assets, brief = null, previous
   if (pieces) {
     try {
       onStatus?.('Building your film');
-      const r = await piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : '' });
+      const r = await piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : '', previousVersions });
       return { html: r.html, source: 'template', problems: [] };
     } catch (e) { console.warn('[pieces] failed, using Motion:', e.message); }
   }

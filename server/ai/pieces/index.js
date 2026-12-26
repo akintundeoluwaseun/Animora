@@ -153,23 +153,38 @@ async function writeHookCopy(f) {
 }
 
 /** Choose the pieces for this business and this seed, and fill each with the business's own words. */
-export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'medium', intensity = null }) {
+export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'medium', intensity = null, avoid = [] }) {
   const r = mulberry(seed);
   const ENERGY = pieceEnergy();
   // an owner who picked an explicit feel for the ad (not "auto") speaks louder than the colour look's own
   // default energy; map their four options onto the three tags every piece already carries.
   const fromIntensity = { elegant: 'calm', aggressive: 'high', mechanical: 'medium', fluid: 'medium' }[intensity];
   const targetEnergy = fromIntensity || energy;
+  // how often each piece name turned up in this business's own recent videos (Regenerate presses and
+  // earlier generations alike) -- so a piece that's shown up again and again gets steadily less likely to
+  // win the draw, never flatly banned (a business with few eligible pieces for its facts, or the one piece
+  // that's genuinely the best fit, can still land on it; it just has to keep winning the draw rather than
+  // being handed the slot by default). This is on top of, not instead of, the energy weighting below.
+  const repeatCount = {};
+  for (const name of avoid) repeatCount[name] = (repeatCount[name] || 0) + 1;
+  const repeatFactor = (name) => { const n = repeatCount[name] || 0; return n ? Math.max(0.12, 1 / (1 + n)) : 1; };
   // every option can still be drawn -- this never narrows the variety -- a candidate tagged the business's
   // own target energy is just twice as likely to win the draw, and one tagged the opposite energy half as
   // likely; when the target is 'medium' (the common, no-strong-opinion case) every weight is neutral, so
   // this behaves exactly as before. Untagged entries (a bare string with no piece behind it) stay neutral too.
-  const weightOf = (name) => { const e = ENERGY[name]; if (!e || e === 'medium' || targetEnergy === 'medium') return 1; return e === targetEnergy ? 2 : 0.5; };
+  const weightOf = (name) => { const e = ENERGY[name]; const base = (!e || e === 'medium' || targetEnergy === 'medium') ? 1 : (e === targetEnergy ? 2 : 0.5); return base * repeatFactor(name); };
   const pick = (a) => {
     const w = a.map((o) => weightOf(typeof o === 'string' ? o : o.piece));
     let x = r() * w.reduce((s, v) => s + v, 0);
     for (let i = 0; i < a.length; i++) { x -= w[i]; if (x <= 0) return a[i]; }
     return a[a.length - 1];
+  };
+  // a small, separate weighted draw with its own explicit weights (not tied to any piece's energy tag) --
+  // used below to choose the shape of the film itself, not which piece fills a slot.
+  const pickWeighted = (opts) => {
+    let x = r() * opts.reduce((s, o) => s + o.w, 0);
+    for (const o of opts) { x -= o.w; if (x <= 0) return o.id; }
+    return opts[opts.length - 1].id;
   };
   // names of any registered piece of this family that ISN'T already in one of the hand-written lists below
   // and whose `requires` (if it declared any) are satisfied by this business's facts -- a scene dropped into
@@ -380,10 +395,41 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     used.add(norm(t.data.headline || t.data.word));
     keep.push(t); total += durOf(t.piece);
   }
-  return { scenes: [scenes[0], ...shuffle(keep), end], energy };
+  // ---- the shape of the film itself, not just what fills it ----
+  // A strong, question-led hook (the AI hook writer wrote one, or there's a real testimonial) often lands
+  // better leading with that hook and saving the formal brand card for a quick reminder mid-film -- the way
+  // a lot of real short-form ads are cut -- rather than always opening on a title card. A longer film can
+  // also afford a brief second brand touch just before the ending, so the name isn't only seen once at
+  // minute zero and once at the very end. Every shape still tells the SAME facts in the SAME scenes --
+  // only their order changes, and "bookend" repeats one of them once more -- never what gets told.
+  const hasHook = !!(f.hook?.q || f.testimonial);
+  const coldOpenPick = keep.find((m) => ['info-chat', 'info-faq', 'info-quote'].includes(m.piece)) || keep.find((m) => m.piece.startsWith('photo-'));
+  const bookendRoom = total + durOf(opener) <= duration + 1.5;
+  const structure = pickWeighted([
+    { id: 'classic', w: 3 },
+    { id: 'cold-open', w: coldOpenPick ? (hasHook ? 3 : 1.3) : 0 },
+    { id: 'bookend', w: bookendRoom ? 1.6 : 0 },
+  ]);
+  const shuffled = shuffle(keep);
+  let scenesOut;
+  if (structure === 'cold-open' && coldOpenPick) {
+    const rest = shuffled.filter((m) => m !== coldOpenPick);
+    // the formal brand card still shows up -- just partway through instead of first -- never last before the ending
+    const at = Math.min(rest.length, Math.max(1, Math.round(rest.length / 3)));
+    scenesOut = [coldOpenPick, ...rest.slice(0, at), scenes[0], ...rest.slice(at), end];
+  } else if (structure === 'bookend') {
+    scenesOut = [scenes[0], ...shuffled, { ...scenes[0], data: { ...scenes[0].data } }, end];
+  } else {
+    scenesOut = [scenes[0], ...shuffled, end];
+  }
+  return { scenes: scenesOut, energy };
 }
 
-export async function piecesFilm({ plan = {}, brief = {}, assets = [], style = null, themeColors = {}, salt = '' }) {
+// How many of this business's own past videos to look back at for anti-repetition. Each one contributes
+// its scene list; older ones are allowed (they still count against a piece that keeps coming back), but
+// there's no value in parsing the whole history once a business has made many videos.
+const HISTORY_DEPTH = 5;
+export async function piecesFilm({ plan = {}, brief = {}, assets = [], style = null, themeColors = {}, salt = '', previousVersions = [] }) {
   if (isTemplateBrief(brief)) return templateFilm({ plan, brief, assets, themeColors, salt });
   const aspect = SIZES[plan.aspect_ratio] ? plan.aspect_ratio : '9:16', [W, H] = SIZES[aspect];
   const look0 = lookFor(style?.slug || style?.palette?.theme || '', { ...(style?.palette || {}), ...themeColors });
@@ -400,7 +446,10 @@ export async function piecesFilm({ plan = {}, brief = {}, assets = [], style = n
   if (hook) { facts.hook = { q: hook.q, a: hook.a }; if (hook.pitch) facts.sub = hook.pitch; if (hook.features) facts.features = hook.features; }
   const seed = hashStr(`${facts.name}|${salt}`) % 2147483647 || 7;
   const duration = Math.max(10, Math.round(Number(plan.duration_seconds) || 24));
-  const comp = composePieces({ facts, duration, seed, energy: look0.energy || 'medium', intensity: brief.intensity });
+  // which pieces this same business's own recent videos already used, most-recent-first, so a fresh
+  // generation or a Regenerate press leans away from repeating the same opener/ending/text piece yet again.
+  const avoid = previousVersions.slice(-HISTORY_DEPTH).filter(isPieces).flatMap((h) => (readPieces(h)?.scenes || []).map((s) => s.piece));
+  const comp = composePieces({ facts, duration, seed, energy: look0.energy || 'medium', intensity: brief.intensity, avoid });
   const r = mulberry(seed + 99), kinds = look.dark ? ['dark', 'dark', 'brand', 'light'] : ['light', 'light', 'brand', 'dark'];
   comp.scenes.forEach((s, i) => { if (!s.kind) s.kind = DARK_ONLY.has(s.piece) ? 'dark' : i === 0 ? (look.dark ? 'dark' : 'light') : kinds[Math.floor(r() * kinds.length)]; if (s.kind === 'light' && lum(A) > 0.4) s.kind = 'dark'; });
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
