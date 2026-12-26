@@ -32,7 +32,7 @@ export default function Home() {
   useEffect(() => {
     api('/styles').then((r) => setStyles(r.styles)).catch(() => {});
   }, []);
-  const reel = ['studio-white', 'naija-bold', 'midnight-glow', 'owambe-party', 'fintech-blue', 'neon-nights'].map((k) => styles.find((s) => s.slug === k)).filter((s) => s?.preview_url);
+  const reel = ['studio-white', 'naija-bold', 'midnight-glow', 'owambe-party', 'fintech-blue', 'neon-nights'].map((k) => styles.find((s) => s.slug === k)).filter((s) => s?.preview_url).slice(0, 3);
   const [hero, ...more] = reel;
   const [playing, setPlaying] = useState(null);
 

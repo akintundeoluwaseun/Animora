@@ -19,7 +19,7 @@ export default function Examples() {
         </div>
         <button onClick={() => navigate(newPath('video'))} className="press shrink-0 rounded-[10px] bg-danfo px-5 py-3 font-semibold text-white hover:bg-danfo-deep">Make your own video</button>
       </div>
-      <div className="mt-8">{items ? <ExampleGrid items={items} /> : <div className="py-8 text-center text-ink-mute"><PageLoader /></div>}</div>
+      <div className="mt-8">{items ? <ExampleGrid items={items.slice(0, 5)} /> : <div className="py-8 text-center text-ink-mute"><PageLoader /></div>}</div>
     </div>
   );
 }
