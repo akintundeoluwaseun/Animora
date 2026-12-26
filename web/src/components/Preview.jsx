@@ -20,10 +20,14 @@ const BRIDGE = `<script>(function(){
   window.addEventListener('message', function(e){ var m=e.data||{}; if(m.__adflash&&m.cmd==='zoom'&&m.z>0) document.documentElement.style.zoom=m.z; });
   try { var z0=parseFloat(window.name); if(z0>0) document.documentElement.style.zoom=z0; } catch(_){}
   window.addEventListener('error', function(e){ post('error',{message:String(e.message||'Script error')}); });
-  window.addEventListener('load', function(){ var n=0; (function wait(){ tl=window.__timeline;
+  // Poll for the timeline as soon as this script runs (it sits right before </body>, after every
+  // scene/flyer script has already executed) instead of waiting for the window's "load" event: load
+  // only fires once EVERY resource finishes, so one slow or dead photo URL -- common with user uploads --
+  // would otherwise leave this stuck forever, with no "ready" and no "error" ever posted to the parent.
+  var n=0; (function wait(){ tl=window.__timeline;
     if(tl){ tl.pause(); if(window.gsap&&gsap.globalTimeline){ gsap.globalTimeline.getChildren(false,true,true).forEach(function(c){ if(c!==tl) c.pause(); }); }
       tl.seek(0,false); post('ready',{d:tl.duration(), sfx:(window.__sfx||[]), music:((window.ADFLASH_DATA||{}).music||null)}); }
-    else if(n++<120) setTimeout(wait,50); else post('error',{message:'The animation has no timeline.'}); })(); });
+    else if(n++<120) setTimeout(wait,50); else post('error',{message:'The animation has no timeline.'}); })();
 })();<\/script>`;
 
 export function prepareHtml(html) {
