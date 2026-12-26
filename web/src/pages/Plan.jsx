@@ -70,12 +70,16 @@ const EXTRA_CHIPS = ['Zoom into my logo at the start', 'Make the price really bi
 
 // How long the answers need: an opening, one shot per message, about two selling points or products per shot,
 // extra actions, and the ending. About 4 seconds a shot (with its move in and out). Too long feels slow and repeats; too short flashes by.
+// Always lands on one of DURATION_TIERS -- the music library itself is built in these lengths (assets/music-v7),
+// and these are the only lengths offered below, so a recommendation is never a number nobody can actually pick.
+export const DURATION_TIERS = [20, 25, 30, 50];
 const listOf = (v) => (Array.isArray(v) ? v : String(v || '').split('\n')).map((x) => String(x).trim()).filter(Boolean);
 export function fitSeconds(b = {}) {
   const shots = 2 + Math.max(1, listOf(b.headlines || b.headline).length) + Math.ceil(listOf(b.features).length / 2)
     + Math.ceil(listOf(b.products).length / 2) + Math.max(0, listOf(b.ctas || b.cta).length - 1)
     + (b.pasteText ? Math.min(4, Math.floor(String(b.pasteText).length / 450)) : 0);
-  return Math.max(20, Math.min(120, Math.round((shots * 4) / 5) * 5));
+  const want = (shots * 4) / 5 * 5;
+  return DURATION_TIERS.find((t) => t >= want) || DURATION_TIERS[DURATION_TIERS.length - 1];
 }
 export function lengthWarning(b, v) {
   const rec = fitSeconds(b), sec = Number(v);
@@ -101,7 +105,7 @@ const QUESTIONS = [
   { id: 'cta', type: 'multi', max: 5, options: CTAS, typed: true, ask: () => 'What should people do after watching?', placeholder: 'Or type your own, e.g. "Send us a DM"' },
   { id: 'contact', type: 'text', optional: true, ask: () => 'Your phone number, website or address for the end of the video?', placeholder: '0803 123 4567 · www.yoursite.com · 12 Allen Ave, Ikeja' },
   { id: 'aspect', type: 'single', options: ASPECT_OPTS, ask: () => 'Where will you post it?' },
-  { id: 'duration', type: 'single', options: [15, 20, 25, 30, 45, 60], ask: (b) => `How long should it be? Your details fit about ${fitSeconds(b)} seconds.` },
+  { id: 'duration', type: 'single', options: DURATION_TIERS, ask: (b) => `How long should it be? Your details fit about ${fitSeconds(b)} seconds.` },
   { id: 'pictures', type: 'upload', optional: true, ask: () => `Add your logo and product photos if you have them (up to ${MAX_PICS}). Both are optional. You can also paste a picture with Ctrl+V.` },
   { id: 'colors', type: 'colors', ask: () => 'Which colours should the video use?' },
   { id: 'style', type: 'style', ask: () => 'Pick a look for your video, or let me choose one that fits.' },
@@ -465,7 +469,8 @@ export default function Plan() {
     try {
       const r = await api(`/projects/${id}/build`, { method: 'POST', body: { brief } });
       setProject((p) => ({ ...p, ...r.project }));
-      navigate(`/p/${id}/studio?generate=1`);
+      const da = r.durationAdjusted;
+      navigate(`/p/${id}/studio?generate=1${da ? `&lengthNote=${da.from}-${da.to}` : ''}`);
     } catch (e) { setError(e.message); setBuilding(false); }
   };
 

@@ -107,12 +107,22 @@ export function briefToPlanRules(brief, { assets = [], limits = { minSeconds: 15
   if (photos[1]) add('offer', [b.products[0] || b.headline || b.name], 1, [{ asset: photos[1].name, placement: 'background', fit: 'cover' }]);
   add('cta', [action, phone || site, otherActions.join(' · '), place].filter(Boolean), 1.2, logo ? [{ asset: logo.name, placement: 'corner', fit: 'contain' }] : []);
 
-  // More answers = a longer video: every scene gets at least ~3.5 s, up to the plan's maximum length.
-  // But only when the owner left the length up to us — if they picked a length, that's the length,
-  // and we fit the content to it (dropping scenes) rather than quietly stretching their video past what they asked for.
+  // Every scene needs at least ~3.5 s to read comfortably -- this is the natural length the content wants,
+  // whether or not the owner set a length themselves.
   const maxD = limits.maxSeconds || 300;
-  if (!askedForLength) D = Math.max(D, Math.min(maxD, Math.ceil((scenes.length * 3.5) / 5) * 5));
-  // drop middle scenes when there isn't enough time for them all (keep hook, brand and CTA)
+  const naturalD = Math.min(maxD, Math.ceil((scenes.length * 3.5) / 5) * 5);
+  let durationAdjusted = null;
+  if (!askedForLength) {
+    D = Math.max(D, naturalD);
+  } else if (naturalD > D) {
+    // The owner picked a shorter length than their own content needs. Cramming it in would mean either
+    // squeezing every scene's pace (the video reads as rushed) or quietly dropping what they asked to show --
+    // neither is what "15 seconds" was supposed to mean. Use the length that actually fits instead, and say so,
+    // rather than silently speeding anything up.
+    durationAdjusted = { from: D, to: naturalD };
+    D = naturalD;
+  }
+  // only drop middle scenes if the content still doesn't fit even at the account's maximum length (keep hook, brand and CTA)
   while (scenes.length > 3 && D / scenes.length < 3) scenes.splice(scenes.length - 2, 1);
   const total = scenes.reduce((a, s) => a + s.weight, 0);
   let t = 0;
@@ -129,6 +139,7 @@ export function briefToPlanRules(brief, { assets = [], limits = { minSeconds: 15
     business: { name: b.name || '', category: b.category || '', location: place, phone, handle: site },
     aspect_ratio: b.aspect || '9:16',
     duration_seconds: D,
+    ...(durationAdjusted ? { duration_adjusted: durationAdjusted } : {}),
     style: { colors: readable({ ...(palette || {}), ...(b.colors || {}) }, b.colors) },
     assets: images.map((a) => ({ name: a.name, url: a.url, use: a.role === 'logo' ? 'logo' : 'product photo' })),
     scenes: planScenes,

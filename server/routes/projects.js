@@ -256,7 +256,7 @@ r.post('/:id/build', async (req, res) => {
   if (p.kind === 'flyer') plan.aspect_ratio = ['4:5', '9:16', '1:1', 'A4'].includes(brief.aspect) ? brief.aspect : '4:5';
   const u = await one(`UPDATE projects SET brief_json=$2, plan_json=$3, aspect_ratio=$4, duration_seconds=$5, title=$6, style_id=$7, sfx_on=$8, updated_at=now() WHERE id=$1 RETURNING *`,
     [p.id, JSON.stringify(brief), JSON.stringify(plan), plan.aspect_ratio, Math.round(plan.duration_seconds), (plan.title || p.title).slice(0, 120), styleId, brief.sound !== 'none']);
-  res.json({ project: shape(u, { assets }), source });
+  res.json({ project: shape(u, { assets }), source, durationAdjusted: plan.duration_adjusted || null });
 });
 
 // ---------------- Page 1: planning chat ----------------

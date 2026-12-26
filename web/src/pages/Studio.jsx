@@ -535,6 +535,8 @@ export default function Studio() {
   useEffect(() => {
     api(`/projects/${id}`).then((r) => {
       setProject(r.project);
+      const ln = params.get('lengthNote');   // set by Plan.jsx when the content didn't fit the chosen length
+      if (ln) { const [from, to] = ln.split('-'); setNotice(`${from} seconds wasn't enough to show everything clearly, so this video is ${to} seconds instead.`); }
       if (r.project.gen?.state === 'working') { started.current = true; watch(); return; }   // still being made (e.g. after closing the app)
       if (!started.current && r.project.plan && (params.get('generate') === '1' || !r.project.code)) { started.current = true; generate(); }
     }).catch((e) => setError(e.message));
