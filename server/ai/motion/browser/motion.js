@@ -81,8 +81,10 @@
   const accOf = (bg) => (bg === 'light' ? A_L : bg === 'brand' ? (BRAND_DARK ? '#FFFFFF' : '#111114') : A_D);
 
   // ------------------------------------------------------------ sound cues
-  const SFX = []; const KM = { pop: 'click' };
-  const sfx = (t, k, v) => { SFX.push({ t: Math.max(0, Math.round(t * 1000) / 1000), k: KM[k] || k, v: Math.round((v == null ? 0.6 : v) * 100) / 100 }); };
+  // Animora Audio V7 has a real "pop" recording distinct from "click", so cues keep their own name now;
+  // window.ADFLASH_SFXMAP resolves each to an exact library file where window.__sfx is finalized below.
+  const SFX = [];
+  const sfx = (t, k, v) => { SFX.push({ t: Math.max(0, Math.round(t * 1000) / 1000), k, v: Math.round((v == null ? 0.6 : v) * 100) / 100 }); };
 
   // ------------------------------------------------------------ glyphs (24px line icons)
   const G = {
@@ -1183,7 +1185,15 @@
       t = t1;
     });
     tl.set({}, {}, total);
-    window.__sfx = D.sound === 'none' ? [] : SFX.filter((x) => x.t < total - 0.05).sort((a, b) => a.t - b.t).filter((x, i, arr) => !arr.slice(Math.max(0, i - 3), i).some((y) => y.k === x.k && x.t - y.t < 0.06));
+    const SFXMAP = window.ADFLASH_SFXMAP || { alias: {}, sfx: {} };
+    window.__sfx = D.sound === 'none' ? [] : SFX.filter((x) => x.t < total - 0.05).sort((a, b) => a.t - b.t)
+      .filter((x, i, arr) => !arr.slice(Math.max(0, i - 3), i).some((y) => y.k === x.k && x.t - y.t < 0.06))
+      .map((x) => {
+        const cat = SFXMAP.alias[x.k] || x.k, list = SFXMAP.sfx[cat];
+        if (!list || !list.length) return null;
+        const picked = list[Math.abs(Math.round(x.t * 1000)) % list.length];
+        return { ...x, k: picked.f, t: Math.max(0, x.t - (picked.a || 0) / 1000) };
+      }).filter(Boolean);
     window.__timeline = tl;
     window.__MOTION = { tl, total };
   }

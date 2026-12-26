@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { CANVAS } from '../engine/renderer.js';
 import { GSAP_CDN } from '../engine/prompts.js';
 import { THEMES } from './themes.js';
+import { sfxMapScript, resolveMusic } from '../engine/audio.js';
 
 export { THEMES };
 
@@ -874,12 +875,15 @@ export function templateFromPlan(plan, { themeKey = 'bold', assets = plan.assets
   const menu = scenes.filter((s) => s.kind === 'list').flatMap((s) => s.rows.map((r) => ({ name: r.name, price: r.price })));
   const photos = scenes.map((s) => s.photo?.url).filter(Boolean);
   const beats = directed?.length ? directed : planBeats(plan, scenes, theme, rnd, { brand, logo: logoAsset, menu, seed, photos });
-  // sound: 'all' = soft music + effects, 'sfx' = effects only, 'own' = the user's music + effects, 'none' = silent
+  // sound: 'all' = Animora Audio V7 picks a soundtrack + effects, 'sfx' = effects only, 'own' = the
+  // user's music + effects, 'none' = silent, 'piano'/'soft' = a pre-V7 project keeping its original pick
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
   const mood = MUSIC[look?.music] ? look.music : MUSIC[plan.music_mood] ? plan.music_mood : MUSIC_FOR_THEME[key] || 'calm';
-  // built-in background songs are off (people preferred effects only); only the owner's own music is used
-  // music only when chosen: the owner's own track, or one of the two soft tracks from the library (effects stay on top)
-  const music = sound === 'own' && plan.music_url ? { url: plan.music_url } : sound === 'piano' || sound === 'soft' ? { url: `/music/${sound}.mp3`, builtin: sound } : null;
+  const music = resolveMusic({
+    sound, ownUrl: plan.music_url, duration,
+    signals: [plan.business?.category, mood, key, theme.energy >= 3 ? 'energetic' : theme.energy <= 1 ? 'calm' : ''],
+    history: plan.musicHistory || [],
+  });
   const paced = premiumize(fillPacing(beats, duration, plan, theme, rnd));
   const tempo = music?.bpm || Number(look?.tempo) || ({ 1: 96, 2: 112, 3: 124 }[look?.energy || theme.energy] || 112);
   let finalBeats = directed?.length ? snapToBeat(paced, tempo, duration) : paced;
@@ -924,6 +928,7 @@ export function templateFromPlan(plan, { themeKey = 'bold', assets = plan.assets
   const DURATION = ${duration};
   const SPEED = 1;               // edit: >1 = faster animations, <1 = slower
   window.ADFLASH_DATA = ${JSON.stringify(data).replace(/</g, '\\u003c')};
+  ${sfxMapScript()}
 </script>
 <script>
 ${RUNTIME}

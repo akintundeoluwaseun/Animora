@@ -11,6 +11,7 @@ import { geminiGenerate } from '../../engine/gemini.js';
 import { config } from '../../config.js';
 import { readdirSync } from 'node:fs';
 import { buildRegistry } from './registry.js';
+import { resolveMusic, sfxMapScript } from '../../engine/audio.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'browser');
 // 'pieces.js', 'atoms.js' and 'pieces2.js' must load first (every later file destructures window.PIECES /
@@ -453,7 +454,11 @@ export async function piecesFilm({ plan = {}, brief = {}, assets = [], style = n
   const r = mulberry(seed + 99), kinds = look.dark ? ['dark', 'dark', 'brand', 'light'] : ['light', 'light', 'brand', 'dark'];
   comp.scenes.forEach((s, i) => { if (!s.kind) s.kind = DARK_ONLY.has(s.piece) ? 'dark' : i === 0 ? (look.dark ? 'dark' : 'light') : kinds[Math.floor(r() * kinds.length)]; if (s.kind === 'light' && lum(A) > 0.4) s.kind = 'dark'; });
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
-  const music = sound === 'own' && plan.music_url ? { url: plan.music_url } : sound === 'piano' || sound === 'soft' ? { url: `/music/${sound}.mp3`, builtin: sound } : null;
+  const music = resolveMusic({
+    sound, ownUrl: plan.music_url, duration,
+    signals: [plan.business?.category, facts.category, brief.intensity, comp.energy === 'high' ? 'energetic sale' : comp.energy === 'calm' ? 'calm elegant' : ''],
+    history: plan.musicHistory || [],
+  });
   const cfg = { W, H, seed, look, energy: comp.energy, scenes: comp.scenes, sound: sound === 'none' ? 'none' : 'on', brand: facts.name, logo: facts.logo };
   return { html: piecesHtml(cfg, music), data: cfg };
 }
@@ -470,7 +475,11 @@ export function templateFilm({ plan = {}, brief = {}, assets = [], themeColors =
   const head = f.heads[0] || f.name;
   const fields = { brand: f.name, headline: split2(head), sub: f.sub || f.category, cta: f.cta, points: (f.features.length ? f.features : f.products.map((p) => p.title)).slice(0, 4), words: (f.features.length ? f.features : [f.category || f.name]).map((w) => w.split(/\s+/)[0]).slice(0, 3), img: f.photos[0] || '', logo: f.logo || '', mono: f.mono, date: f.when, place: f.place, contact: f.phone || f.place };
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
-  const music = sound === 'own' && plan.music_url ? { url: plan.music_url } : sound === 'piano' || sound === 'soft' ? { url: `/music/${sound}.mp3`, builtin: sound } : null;
+  const music = resolveMusic({
+    sound, ownUrl: plan.music_url, duration,
+    signals: [plan.business?.category, f.category, brief.template, brief.intensity === 'aggressive' ? 'energetic' : brief.intensity === 'elegant' ? 'elegant luxury' : ''],
+    history: plan.musicHistory || [],
+  });
   const template = { template: brief.template, W, H, seed, duration, intensity: brief.intensity === 'auto' ? undefined : brief.intensity, sound: sound === 'none' ? 'none' : brief.soundStyle, quality: brief.quality || 'premium', colors, fields };
   const cfg = { W, H, seed, template, brand: f.name, sound: sound === 'none' ? 'none' : 'on', look: { display: TPL_FONTS[brief.template][0], ui: TPL_FONTS[brief.template][1], A: colors?.A || '', A2: colors?.A2 || '', dark: true } };
   return { html: piecesHtml(cfg, music), data: cfg };
@@ -496,6 +505,7 @@ export function piecesHtml(cfg, music = null) {
 <script>
 window.PIECES_FILM = ${esc(JSON.stringify(cfg))};
 window.ADFLASH_DATA = ${esc(JSON.stringify({ music }))};
+${sfxMapScript()}
 </script>
 <script>
 ${runtime()}

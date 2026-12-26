@@ -893,13 +893,26 @@
     const tl = gsap.timeline({ paused: true });
     return Object.assign({ stage, tl, W, H, U, look, seed: cfg.seed || 11, rand: seeded(cfg.seed || 11), pick: picker(cfg.seed || 11), sfx: [], salt: '', forceBg: cfg.bg || null, forceCam: cfg.cam || null, intensity: cfg.intensity || 'medium', quality: cfg.quality || 'premium' }, cfg._ctxExtra || {});
   }
-  // sound: only the app's own library, kept soft (no heavy hits)
-  const SOFT = { whoosh: 0.35, pop: 0.5, tick: 0.45, chime: 0.55, click: 0.5, impact: 0 };
+  // sound: only the app's own library; energetic videos get a touch more of the harder hits (impact),
+  // calmer/luxury-feeling ones stay softer -- Animora Audio V7's actual recordings (not the old
+  // placeholder set) make a real "impact" sound worth using instead of muting it outright.
+  const SOFT = { whoosh: 0.35, pop: 0.5, tick: 0.45, chime: 0.55, click: 0.5, impact: 0.25 };
+  const SOFT_HIGH = { ...SOFT, impact: 0.55, whoosh: 0.5 };
+  const SOFT_CALM = { ...SOFT, impact: 0, click: 0.35 };
   function finishUp(ctx, end, cfg) {
     P.__finish(ctx, end, { leak: cfg.leak !== false });
     ctx.tl.set({}, {}, end);
-    const sfx = ctx.sfx.filter((x) => x.t < end - 0.05 && (SOFT[x.k] ?? 0.4) > 0).map((x) => ({ ...x, v: +(Math.min(1, x.v ?? 1) * (SOFT[x.k] ?? 0.4)).toFixed(2) }))
-      .sort((a, b) => a.t - b.t).filter((x, i, arr) => !arr.slice(Math.max(0, i - 3), i).some((y) => y.k === x.k && x.t - y.t < 0.12));
+    const hot = cfg.energy === 'high' || ctx.intensity === 'aggressive', cool = cfg.energy === 'calm' || ctx.intensity === 'elegant';
+    const soft = hot ? SOFT_HIGH : cool ? SOFT_CALM : SOFT;
+    const SFXMAP = window.ADFLASH_SFXMAP || { alias: {}, sfx: {} };
+    const sfx = ctx.sfx.filter((x) => x.t < end - 0.05 && (soft[x.k] ?? 0.4) > 0).map((x) => ({ ...x, v: +(Math.min(1, x.v ?? 1) * (soft[x.k] ?? 0.4)).toFixed(2) }))
+      .sort((a, b) => a.t - b.t).filter((x, i, arr) => !arr.slice(Math.max(0, i - 3), i).some((y) => y.k === x.k && x.t - y.t < 0.12))
+      .map((x) => {
+        const cat = SFXMAP.alias[x.k] || x.k, list = SFXMAP.sfx[cat];
+        if (!list || !list.length) return null;
+        const picked = list[Math.abs(Math.round(x.t * 1000)) % list.length];
+        return { ...x, k: picked.f, t: Math.max(0, x.t - (picked.a || 0) / 1000) };
+      }).filter(Boolean);
     if (!cfg.noGlobal) { window.__sfx = sfx; window.__timeline = ctx.tl; }
     return { tl: ctx.tl, sfx, duration: end };
   }

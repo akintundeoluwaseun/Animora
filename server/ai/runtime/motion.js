@@ -1959,7 +1959,18 @@
     if (e.k !== 'tick' && sec.length >= 4) { const low = sec.reduce((a, b) => (pri(a) <= pri(b) ? a : b)); if (pri(low) < pri(e)) out.splice(out.indexOf(low), 1); else return; }
     out.push(e);
   });
-  window.__sfx = out;
+  // Animora Audio V7: turn each cue's plain category name (or an old-style alias like "thud"/"ding") into
+  // one specific, already-picked file from the library, resolved right here so the live preview and the
+  // final render -- both of which just read window.__sfx from here on -- can never disagree about what
+  // plays. The choice of which of a category's variants is deterministic from the cue's own time, so the
+  // same video always sounds the same, while different cues naturally spread across the variants.
+  const SFXMAP = window.ADFLASH_SFXMAP || { alias: {}, sfx: {} };
+  window.__sfx = out.map((e) => {
+    const cat = SFXMAP.alias[e.k] || e.k, list = SFXMAP.sfx[cat];
+    if (!list || !list.length) return null;
+    const picked = list[Math.abs(Math.round(e.t * 1000)) % list.length];
+    return { ...e, k: picked.f, t: Math.max(0, e.t - (picked.a || 0) / 1000) };
+  }).filter(Boolean);
   tl.set({}, {}, DURATION);
   window.__timeline = tl;
 })();

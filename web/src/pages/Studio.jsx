@@ -229,13 +229,16 @@ function AdjustPanel({ project, onUpdate }) {
       {!flyer && look && (
         <div>
           <h3 className="font-bold">Background music</h3>
-          <p className="text-sm text-ink-mute">Plays quietly under the sound effects.</p>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {[['none', 'None'], ['piano', 'Soft piano'], ['soft', 'Soft music']].map(([v, l]) => {
+          <p className="text-sm text-ink-mute">{look.music === 'auto' && look.musicTitle ? `Now playing: ${look.musicTitle}.` : 'Plays quietly under the sound effects.'}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {[['none', 'None'], ['auto', 'Auto-pick'], ['piano', 'Soft piano'], ['soft', 'Soft music']].map(([v, l]) => {
               const on = (look.music || 'none') === v;
               return <button key={v} type="button" disabled={!!busy || on} onClick={() => apply('music', { music: v })} className={chip(on)} aria-pressed={on}><span className="block text-center font-semibold">{busy === 'music' ? '…' : l}</span></button>;
             })}
           </div>
+          {look.music === 'auto' && (
+            <Button size="sm" variant="ghost" className="mt-2" disabled={!!busy} loading={busy === 'music'} onClick={() => apply('music', { music: 'shuffle' })}>Shuffle music</Button>
+          )}
         </div>
       )}
       <div>
@@ -359,8 +362,8 @@ function SoundSheet({ open, onClose, project, onUpdate, onSoundChange }) {
       {!flyer && (
         <>
           <b className="text-sm" style={{ color: 'var(--color-mmute)' }}>Background music</b>
-          <div className="my-2 mb-5 grid grid-cols-3 gap-2">
-            {[['none', 'None'], ['piano', 'Soft piano'], ['soft', 'Soft music']].map(([v, l]) => {
+          <div className="my-2 mb-3 grid grid-cols-2 gap-2">
+            {[['none', 'None'], ['auto', 'Auto-pick'], ['piano', 'Soft piano'], ['soft', 'Soft music']].map(([v, l]) => {
               const on = (look?.music || 'none') === v;
               return (
                 <button key={v} type="button" disabled={!!busy || !look || on} onClick={() => apply('music', { music: v })}
@@ -369,6 +372,12 @@ function SoundSheet({ open, onClose, project, onUpdate, onSoundChange }) {
               );
             })}
           </div>
+          {look?.music === 'auto' && (
+            <button type="button" disabled={!!busy} onClick={() => apply('music', { music: 'shuffle' })}
+              className="mb-5 min-h-11 w-full rounded-xl text-sm font-bold" style={{ border: '1px solid var(--color-mborder)', color: 'var(--color-mmute)' }}>
+              {busy === 'music' ? '…' : `Shuffle music${look.musicTitle ? ` (now: ${look.musicTitle})` : ''}`}
+            </button>
+          )}
         </>
       )}
       <button type="button" onClick={onClose} className="min-h-14 w-full rounded-[20px] text-[17px] font-bold" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>Done</button>

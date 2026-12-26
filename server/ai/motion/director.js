@@ -6,6 +6,7 @@ import { fixPrices, factsFrom } from '../cinema/compose.js';
 import { composeMotion, accentFor, BEAT_MIN, BEAT_MAX, MOTION_WANTS, FONTS } from './compose.js';
 import { motionHtml, readMotion } from './page.js';
 import { lookFor } from './looks.js';
+import { resolveMusic } from '../../engine/audio.js';
 
 const MODEL = process.env.GEMINI_DIRECTOR_MODEL || process.env.GEMINI_CHAT_MODEL || 'gemini-flash-latest';
 // Speed: the director answers in seconds with light thinking; if it is slow (busy model, retries), the instant
@@ -164,9 +165,14 @@ export async function directMotion({ plan, brief = null, assets = [], themeColor
   }
   const aiBeats = !!beats;
   if (!beats) beats = rules.beats;
-  // sound: 'all'/'sfx' = effects, 'none' = silent, 'own' = the owner's track (+ effects), 'piano'/'soft' = a library track
+  // sound: 'all'/'sfx' = effects, 'none' = silent, 'own' = the owner's track (+ effects), 'piano'/'soft' = a
+  // pre-V7 project keeping its original pick, anything else = Animora Audio V7 picks a soundtrack
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
-  const music = sound === 'own' && plan.music_url ? { url: plan.music_url } : sound === 'piano' || sound === 'soft' ? { url: `/music/${sound}.mp3`, builtin: sound } : null;
+  const music = resolveMusic({
+    sound, ownUrl: plan.music_url, duration,
+    signals: [plan.business?.category, look.theme, look.energy === 'high' ? 'energetic' : look.energy === 'calm' ? 'calm' : ''],
+    history: plan.musicHistory || [],
+  });
   const data = { W, H, seed: seedOf(`${rules.brand}${salt}`), brand: rules.brand, logo: logo?.url || null, font: look.ui || font, look, accent: rules.accent, accent2: look.accent2, beats, sound: sound === 'none' ? 'none' : 'on', music };
   return { html: motionHtml(data), data, concept, source: aiBeats ? 'gemini' : 'template' };
 }

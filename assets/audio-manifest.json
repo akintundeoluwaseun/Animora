@@ -1,0 +1,704 @@
+{
+  "sfx": {
+    "cash": [
+      {
+        "file": "assets/sfx/cash-1.wav",
+        "character": "Coin",
+        "seconds": 0.9109,
+        "peak_db": -10,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/cash-2.wav",
+        "character": "Sale",
+        "seconds": 0.5609,
+        "peak_db": -10,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/cash-3.wav",
+        "character": "Savings",
+        "seconds": 0.5869,
+        "peak_db": -10,
+        "anchor_ms": 0
+      }
+    ],
+    "chime": [
+      {
+        "file": "assets/sfx/chime-1.wav",
+        "character": "Confirm",
+        "seconds": 0.6389,
+        "peak_db": -12,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/chime-2.wav",
+        "character": "Crystal",
+        "seconds": 0.8809,
+        "peak_db": -12,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/chime-3.wav",
+        "character": "Complete",
+        "seconds": 0.4189,
+        "peak_db": -12,
+        "anchor_ms": 0
+      }
+    ],
+    "click": [
+      {
+        "file": "assets/sfx/click-1.wav",
+        "character": "Select",
+        "seconds": 0.1369,
+        "peak_db": -12,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/click-2.wav",
+        "character": "Toggle",
+        "seconds": 0.1801,
+        "peak_db": -12,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/click-3.wav",
+        "character": "Touch",
+        "seconds": 0.0949,
+        "peak_db": -12,
+        "anchor_ms": 0
+      }
+    ],
+    "glitch": [
+      {
+        "file": "assets/sfx/glitch-1.wav",
+        "character": "RGB tear",
+        "seconds": 0.64,
+        "peak_db": -11,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/glitch-2.wav",
+        "character": "Frame skip",
+        "seconds": 0.64,
+        "peak_db": -11,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/glitch-3.wav",
+        "character": "Signal collapse",
+        "seconds": 0.64,
+        "peak_db": -11,
+        "anchor_ms": 0
+      }
+    ],
+    "impact": [
+      {
+        "file": "assets/sfx/impact-1.wav",
+        "character": "Logo stamp",
+        "seconds": 0.6026,
+        "peak_db": -7,
+        "anchor_ms": 102
+      },
+      {
+        "file": "assets/sfx/impact-2.wav",
+        "character": "Panel lock",
+        "seconds": 0.367,
+        "peak_db": -7,
+        "anchor_ms": 53
+      },
+      {
+        "file": "assets/sfx/impact-3.wav",
+        "character": "Headline",
+        "seconds": 0.5325,
+        "peak_db": -7,
+        "anchor_ms": 125
+      }
+    ],
+    "notification": [
+      {
+        "file": "assets/sfx/notification-1.wav",
+        "character": "Incoming",
+        "seconds": 0.6749,
+        "peak_db": -12,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/notification-2.wav",
+        "character": "Inbox",
+        "seconds": 0.3369,
+        "peak_db": -12,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/notification-3.wav",
+        "character": "Sent",
+        "seconds": 0.1769,
+        "peak_db": -12,
+        "anchor_ms": 0
+      }
+    ],
+    "paper": [
+      {
+        "file": "assets/sfx/paper-1.wav",
+        "character": "Turn",
+        "seconds": 0.41,
+        "peak_db": -10,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/paper-2.wav",
+        "character": "Receipt",
+        "seconds": 0.6849,
+        "peak_db": -10,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/paper-3.wav",
+        "character": "Stack",
+        "seconds": 0.3789,
+        "peak_db": -10,
+        "anchor_ms": 0
+      }
+    ],
+    "pop": [
+      {
+        "file": "assets/sfx/pop-1.wav",
+        "character": "Bubble lift",
+        "seconds": 0.17,
+        "peak_db": -9,
+        "anchor_ms": 7
+      },
+      {
+        "file": "assets/sfx/pop-2.wav",
+        "character": "Card snap",
+        "seconds": 0.2,
+        "peak_db": -9,
+        "anchor_ms": 9
+      },
+      {
+        "file": "assets/sfx/pop-3.wav",
+        "character": "Badge pip",
+        "seconds": 0.13,
+        "peak_db": -9,
+        "anchor_ms": 6
+      }
+    ],
+    "riser": [
+      {
+        "file": "assets/sfx/riser-1.wav",
+        "character": "Focus",
+        "seconds": 0.7509,
+        "peak_db": -10,
+        "anchor_ms": 696
+      },
+      {
+        "file": "assets/sfx/riser-2.wav",
+        "character": "Lift",
+        "seconds": 1.8913,
+        "peak_db": -10,
+        "anchor_ms": 675
+      },
+      {
+        "file": "assets/sfx/riser-3.wav",
+        "character": "Charge",
+        "seconds": 1.3209,
+        "peak_db": -10,
+        "anchor_ms": 232
+      }
+    ],
+    "shimmer": [
+      {
+        "file": "assets/sfx/shimmer-1.wav",
+        "character": "Sparkle",
+        "seconds": 1.2969,
+        "peak_db": -13,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/shimmer-2.wav",
+        "character": "Sheen",
+        "seconds": 1.6386,
+        "peak_db": -13,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/shimmer-3.wav",
+        "character": "Dust",
+        "seconds": 1.7869,
+        "peak_db": -13,
+        "anchor_ms": 0
+      }
+    ],
+    "shutter": [
+      {
+        "file": "assets/sfx/shutter-1.wav",
+        "character": "Photo cut",
+        "seconds": 0.2749,
+        "peak_db": -10,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/shutter-2.wav",
+        "character": "Capture",
+        "seconds": 0.0949,
+        "peak_db": -10,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/shutter-3.wav",
+        "character": "Print",
+        "seconds": 0.9816,
+        "peak_db": -10,
+        "anchor_ms": 0
+      }
+    ],
+    "tick": [
+      {
+        "file": "assets/sfx/tick-1.wav",
+        "character": "Meter",
+        "seconds": 0.105,
+        "peak_db": -16,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/tick-2.wav",
+        "character": "Detent",
+        "seconds": 0.105,
+        "peak_db": -16,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/tick-3.wav",
+        "character": "Marker",
+        "seconds": 0.0649,
+        "peak_db": -16,
+        "anchor_ms": 0
+      }
+    ],
+    "typing": [
+      {
+        "file": "assets/sfx/typing-1.wav",
+        "character": "Soft laptop",
+        "seconds": 1.4619,
+        "peak_db": -19,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/typing-2.wav",
+        "character": "Search entry",
+        "seconds": 1.1134,
+        "peak_db": -19,
+        "anchor_ms": 0
+      },
+      {
+        "file": "assets/sfx/typing-3.wav",
+        "character": "Keyboard flutter",
+        "seconds": 1.1963,
+        "peak_db": -19,
+        "anchor_ms": 0
+      }
+    ],
+    "whoosh": [
+      {
+        "file": "assets/sfx/whoosh-1.wav",
+        "character": "Velvet slide",
+        "seconds": 0.49,
+        "peak_db": -6,
+        "anchor_ms": 240
+      },
+      {
+        "file": "assets/sfx/whoosh-2.wav",
+        "character": "Tunnel zoom",
+        "seconds": 0.81,
+        "peak_db": -6,
+        "anchor_ms": 488
+      },
+      {
+        "file": "assets/sfx/whoosh-3.wav",
+        "character": "Ribbon whip",
+        "seconds": 0.31,
+        "peak_db": -6,
+        "anchor_ms": 152
+      }
+    ]
+  },
+  "music": {
+    "elegant": {
+      "15": "assets/music/elegant-15s.mp3",
+      "20": "assets/music/elegant-20s.mp3",
+      "25": "assets/music/elegant-25s.mp3",
+      "30": "assets/music/elegant-30s.mp3"
+    },
+    "playful": {
+      "15": "assets/music/playful-15s.mp3",
+      "20": "assets/music/playful-20s.mp3",
+      "25": "assets/music/playful-25s.mp3",
+      "30": "assets/music/playful-30s.mp3"
+    },
+    "tech": {
+      "15": "assets/music/tech-15s.mp3",
+      "20": "assets/music/tech-20s.mp3",
+      "25": "assets/music/tech-25s.mp3",
+      "30": "assets/music/tech-30s.mp3"
+    },
+    "upbeat": {
+      "15": "assets/music/upbeat-15s.mp3",
+      "20": "assets/music/upbeat-20s.mp3",
+      "25": "assets/music/upbeat-25s.mp3",
+      "30": "assets/music/upbeat-30s.mp3"
+    },
+    "uplifting": {
+      "15": "assets/music/uplifting-15s.mp3",
+      "20": "assets/music/uplifting-20s.mp3",
+      "25": "assets/music/uplifting-25s.mp3",
+      "30": "assets/music/uplifting-30s.mp3"
+    },
+    "lagoon": {
+      "15": "assets/music/lagoon-15s.mp3",
+      "20": "assets/music/lagoon-20s.mp3",
+      "25": "assets/music/lagoon-25s.mp3",
+      "30": "assets/music/lagoon-30s.mp3"
+    },
+    "courtyard": {
+      "15": "assets/music/courtyard-15s.mp3",
+      "20": "assets/music/courtyard-20s.mp3",
+      "25": "assets/music/courtyard-25s.mp3",
+      "30": "assets/music/courtyard-30s.mp3"
+    },
+    "afterglow": {
+      "15": "assets/music/afterglow-15s.mp3",
+      "20": "assets/music/afterglow-20s.mp3",
+      "25": "assets/music/afterglow-25s.mp3",
+      "30": "assets/music/afterglow-30s.mp3"
+    },
+    "runway": {
+      "15": "assets/music/runway-15s.mp3",
+      "20": "assets/music/runway-20s.mp3",
+      "25": "assets/music/runway-25s.mp3",
+      "30": "assets/music/runway-30s.mp3"
+    },
+    "rush": {
+      "15": "assets/music/rush-15s.mp3",
+      "20": "assets/music/rush-20s.mp3",
+      "25": "assets/music/rush-25s.mp3",
+      "30": "assets/music/rush-30s.mp3"
+    },
+    "forge": {
+      "15": "assets/music/forge-15s.mp3",
+      "20": "assets/music/forge-20s.mp3",
+      "25": "assets/music/forge-25s.mp3",
+      "30": "assets/music/forge-30s.mp3"
+    },
+    "satin": {
+      "15": "assets/music/satin-15s.mp3",
+      "20": "assets/music/satin-20s.mp3",
+      "25": "assets/music/satin-25s.mp3",
+      "30": "assets/music/satin-30s.mp3"
+    },
+    "linen": {
+      "15": "assets/music/linen-15s.mp3",
+      "20": "assets/music/linen-20s.mp3",
+      "25": "assets/music/linen-25s.mp3",
+      "30": "assets/music/linen-30s.mp3"
+    },
+    "quiet": {
+      "15": "assets/music/quiet-15s.mp3",
+      "20": "assets/music/quiet-20s.mp3",
+      "25": "assets/music/quiet-25s.mp3",
+      "30": "assets/music/quiet-30s.mp3"
+    },
+    "horizon": {
+      "15": "assets/music/horizon-15s.mp3",
+      "20": "assets/music/horizon-20s.mp3",
+      "25": "assets/music/horizon-25s.mp3",
+      "30": "assets/music/horizon-30s.mp3"
+    },
+    "clarity": {
+      "15": "assets/music/clarity-15s.mp3",
+      "20": "assets/music/clarity-20s.mp3",
+      "25": "assets/music/clarity-25s.mp3",
+      "30": "assets/music/clarity-30s.mp3"
+    },
+    "launch": {
+      "15": "assets/music/launch-15s.mp3",
+      "20": "assets/music/launch-20s.mp3",
+      "25": "assets/music/launch-25s.mp3",
+      "30": "assets/music/launch-30s.mp3"
+    },
+    "picnic": {
+      "15": "assets/music/picnic-15s.mp3",
+      "20": "assets/music/picnic-20s.mp3",
+      "25": "assets/music/picnic-25s.mp3",
+      "30": "assets/music/picnic-30s.mp3"
+    },
+    "jubilee": {
+      "15": "assets/music/jubilee-15s.mp3",
+      "20": "assets/music/jubilee-20s.mp3",
+      "25": "assets/music/jubilee-25s.mp3",
+      "30": "assets/music/jubilee-30s.mp3"
+    },
+    "midnight": {
+      "15": "assets/music/midnight-15s.mp3",
+      "20": "assets/music/midnight-20s.mp3",
+      "25": "assets/music/midnight-25s.mp3",
+      "30": "assets/music/midnight-30s.mp3"
+    }
+  },
+  "aliases": {
+    "swipe": "whoosh",
+    "zoom": "riser",
+    "thud": "impact",
+    "ding": "chime",
+    "send": "notification",
+    "jingle": "shimmer",
+    "intro": "impact",
+    "keyboard": "typing",
+    "snap": "shutter",
+    "coin": "cash",
+    "page_turn": "paper",
+    "notif": "notification"
+  },
+  "tracks": {
+    "upbeat": {
+      "title": "Sunlit",
+      "genre": "Retail funk",
+      "types": [
+        "auto",
+        "fashion",
+        "food",
+        "kids",
+        "product",
+        "retail",
+        "sale"
+      ]
+    },
+    "elegant": {
+      "title": "Silk",
+      "genre": "Felt piano",
+      "types": [
+        "beauty",
+        "luxury",
+        "wellness",
+        "wedding",
+        "property"
+      ]
+    },
+    "tech": {
+      "title": "Signal Path",
+      "genre": "Electronic",
+      "types": [
+        "tech",
+        "software",
+        "business",
+        "product",
+        "finance"
+      ]
+    },
+    "playful": {
+      "title": "Hopscotch",
+      "genre": "Orchestral pop",
+      "types": [
+        "event",
+        "food",
+        "gaming",
+        "kids",
+        "retail",
+        "school"
+      ]
+    },
+    "uplifting": {
+      "title": "Forward",
+      "genre": "Acoustic pop",
+      "types": [
+        "announcement",
+        "brand",
+        "business",
+        "faith",
+        "finance",
+        "school",
+        "sports"
+      ]
+    },
+    "lagoon": {
+      "title": "Palm Avenue",
+      "genre": "Afrobeats",
+      "types": [
+        "event",
+        "fashion",
+        "food",
+        "kids",
+        "product",
+        "retail",
+        "travel"
+      ]
+    },
+    "courtyard": {
+      "title": "Courtyard",
+      "genre": "Highlife",
+      "types": [
+        "food",
+        "travel",
+        "wedding",
+        "event",
+        "faith",
+        "retail"
+      ]
+    },
+    "afterglow": {
+      "title": "Afterglow",
+      "genre": "Amapiano",
+      "types": [
+        "beauty",
+        "event",
+        "fashion",
+        "nightlife",
+        "sale",
+        "sports"
+      ]
+    },
+    "runway": {
+      "title": "Night Shift",
+      "genre": "Disco house",
+      "types": [
+        "auto",
+        "beauty",
+        "fashion",
+        "finance",
+        "luxury",
+        "nightlife",
+        "product",
+        "software",
+        "tech"
+      ]
+    },
+    "rush": {
+      "title": "Overdrive",
+      "genre": "Drum and bass",
+      "types": [
+        "sports",
+        "sale",
+        "tech",
+        "gaming",
+        "product"
+      ]
+    },
+    "forge": {
+      "title": "Forge",
+      "genre": "Indie rock",
+      "types": [
+        "sports",
+        "auto",
+        "sale",
+        "event",
+        "brand"
+      ]
+    },
+    "satin": {
+      "title": "Velvet Table",
+      "genre": "Lounge jazz",
+      "types": [
+        "beauty",
+        "food",
+        "luxury",
+        "property",
+        "wedding"
+      ]
+    },
+    "linen": {
+      "title": "Linen",
+      "genre": "Bossa nova",
+      "types": [
+        "food",
+        "travel",
+        "wellness",
+        "property",
+        "beauty"
+      ]
+    },
+    "quiet": {
+      "title": "Sunday Paper",
+      "genre": "Neo-soul",
+      "types": [
+        "business",
+        "finance",
+        "gaming",
+        "school",
+        "software",
+        "wellness"
+      ]
+    },
+    "horizon": {
+      "title": "Horizon",
+      "genre": "Cinematic strings",
+      "types": [
+        "announcement",
+        "brand",
+        "business",
+        "faith",
+        "luxury",
+        "property",
+        "wedding"
+      ]
+    },
+    "clarity": {
+      "title": "Clarity",
+      "genre": "Ambient",
+      "types": [
+        "beauty",
+        "business",
+        "finance",
+        "luxury",
+        "software",
+        "tech",
+        "wellness"
+      ]
+    },
+    "launch": {
+      "title": "Launch Day",
+      "genre": "Future bass",
+      "types": [
+        "auto",
+        "brand",
+        "gaming",
+        "sale",
+        "software",
+        "sports",
+        "tech"
+      ]
+    },
+    "picnic": {
+      "title": "Open Road",
+      "genre": "Indie folk",
+      "types": [
+        "announcement",
+        "food",
+        "kids",
+        "school",
+        "travel"
+      ]
+    },
+    "jubilee": {
+      "title": "Jubilee",
+      "genre": "Gospel soul",
+      "types": [
+        "faith",
+        "wedding",
+        "event",
+        "school",
+        "announcement"
+      ]
+    },
+    "midnight": {
+      "title": "Midnight Drive",
+      "genre": "Synthwave",
+      "types": [
+        "auto",
+        "gaming",
+        "nightlife",
+        "tech",
+        "fashion"
+      ]
+    }
+  }
+}

@@ -121,12 +121,23 @@ export function aiReason(e) {
 }
 
 /** Plan -> HTML. Returns { html, source, problems, notice? } */
+// Reads the music id a previously-rendered page picked, whichever of the four engines wrote it --
+// they all serialize `{ ..., music: { id, ... } }` into one of a few well-known global assignments.
+const MUSIC_ID_RE = /"music"\s*:\s*\{[^{}]*?"id"\s*:\s*"([^"]+)"/;
+export const extractMusicId = (html) => (String(html || '').match(MUSIC_ID_RE) || [])[1] || null;
+
 export async function generateCode({ plan, style, assets, brief = null, previous = null, previousVersions = [], onStatus }) {
   const themeKey = themeKeyFor(style);
   const motionFirst = CODE_MODE !== 'html' && process.env.ANIMORA_ENGINE !== 'cinema' && MOTION_ASPECTS.includes(plan.aspect_ratio || '9:16');
   // The Motion director sees the pictures itself, so it skips the separate "describe the pictures" call (one AI round trip saved).
   if (config.useGemini && !motionFirst) { onStatus?.('Looking at your pictures'); assets = await describeAssets(assets, loadImage); }
   let planWithAssets = enrichPlan(plan, assets);
+  // Anti-repeat music history: this project's own past picks (so Regenerate tends to try a different
+  // track) plus whatever the caller already knows about this owner's recent picks across their other
+  // videos (routes/projects.js can pass plan.musicHistory in; we just make sure this project's own
+  // picks are always included, even when the caller didn't have them).
+  const ownPicks = [previous, ...(previousVersions || [])].map(extractMusicId).filter(Boolean);
+  if (ownPicks.length) planWithAssets.musicHistory = [...new Set([...ownPicks, ...(plan.musicHistory || [])])].slice(0, 100);
   // Every video size is made by the Motion engine (Apple-style product films): the AI directs, or the rule-based composer without a key
   const motion = CODE_MODE !== 'html' && process.env.ANIMORA_ENGINE !== 'cinema' && MOTION_ASPECTS.includes(planWithAssets.aspect_ratio || '9:16');
   // Vertical videos are spelled from the premium motion library: a different mix of pieces for every business and every Regenerate.

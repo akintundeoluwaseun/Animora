@@ -5,6 +5,7 @@ import { templateFromPlan } from './templates.js';
 import { readData } from './director.js';
 import { readFlyer, flyerHtml, isFlyer } from './flyer.js';
 import { THEMES } from './themes.js';
+import { resolveMusic } from '../engine/audio.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const VIDEO_SIZES = ['9:16', '1:1', '4:5', '16:9'];
@@ -24,7 +25,9 @@ export function currentLook(html) {
   }
   const data = readData(html) || {};
   return {
-    flyer: false, theme: data.theme?.key, themes: THEME_LIST, music: data.music?.builtin || (data.music?.url ? 'own' : 'none'),
+    flyer: false, theme: data.theme?.key, themes: THEME_LIST,
+    music: data.music?.builtin || (data.music?.id ? 'auto' : data.music?.url ? 'own' : 'none'),
+    musicTitle: data.music?.title || null,
     colors: { primary: getVar(html, 'primary'), secondary: getVar(html, 'secondary'), background: getVar(html, 'bg'), text: getVar(html, 'text') },
     scale: Number(getVar(html, 'scale') || 1), speed: Number((String(html).match(/const SPEED = ([\d.]+);/) || [])[1] || 1),
   };
@@ -78,13 +81,29 @@ export function adjustDesign({ html, plan = {}, assets = [], changes = {} }) {
     const sp = String(html).match(/const SPEED = ([\d.]+);/); if (sp) out = out.replace(/const SPEED = ([\d.]+);/, sp[0]);
     done.push(`look (${THEMES[changes.theme].label || changes.theme})`);
   }
-  if (changes.music && ['none', 'piano', 'soft'].includes(changes.music)) {
+  if (changes.music === 'shuffle') {
+    // "Shuffle Music" (Section 11): swap only the soundtrack for a different Animora Audio V7 pick --
+    // same shots, timing and look, just a new song (excluding the one already playing).
     const cur = readData(out);
     if (cur) {
-      const next = MUSIC[changes.music] || null;
-      if ((cur.music?.builtin || (cur.music ? 'own' : 'none')) !== changes.music) {
+      const duration = cur.duration || cur.beats?.reduce?.((a, b) => a + b.dur, 0) || 20;
+      const next = resolveMusic({ sound: 'all', duration, signals: [plan.business?.category], history: cur.music?.id ? [cur.music.id] : [] });
+      if (next) {
         out = out.replace(/window\.ADFLASH_DATA = (.*);\n/, () => `window.ADFLASH_DATA = ${JSON.stringify({ ...cur, music: next }).replace(/</g, '\\u003c')};\n`);
-        done.push(changes.music === 'none' ? 'no background music' : changes.music === 'piano' ? 'soft piano music' : 'soft background music');
+        done.push(`a different track (${next.title || 'new soundtrack'})`);
+      } else throw new Error("Couldn't find another track to switch to.");
+    }
+  }
+  if (changes.music && ['none', 'piano', 'soft', 'auto'].includes(changes.music)) {
+    const cur = readData(out);
+    if (cur) {
+      const next = changes.music === 'auto'
+        ? resolveMusic({ sound: 'all', duration: cur.duration || cur.beats?.reduce?.((a, b) => a + b.dur, 0) || 20, signals: [plan.business?.category] })
+        : MUSIC[changes.music] || null;
+      const curKind = cur.music?.builtin || (cur.music?.id ? 'auto' : cur.music ? 'own' : 'none');
+      if (curKind !== changes.music) {
+        out = out.replace(/window\.ADFLASH_DATA = (.*);\n/, () => `window.ADFLASH_DATA = ${JSON.stringify({ ...cur, music: next }).replace(/</g, '\\u003c')};\n`);
+        done.push(changes.music === 'none' ? 'no background music' : changes.music === 'piano' ? 'soft piano music' : changes.music === 'auto' ? `an automatic soundtrack (${next?.title || 'picked for you'})` : 'soft background music');
       }
     }
   }

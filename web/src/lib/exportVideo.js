@@ -39,28 +39,57 @@ async function pickAudioCodec() {
   return null;
 }
 
-/** The same mix as the server: soft effects lifted to a steady level, music under them with fades. */
+// Same density safety-net as the server mix (server/engine/sfx.js's thinEvents): cues are already
+// resolved to an exact file and already thinned once by whichever engine built the video, so this rarely
+// changes anything -- it just keeps a browser-exported file and a server-rendered one from ever disagreeing.
+const MAX_SIMULTANEOUS = 4, COOLDOWN_MS = 90;
+function thinEvents(events) {
+  const sorted = [...(events || [])].filter((e) => e && e.k).sort((a, b) => a.t - b.t);
+  const kept = [], lastByKey = new Map();
+  for (const e of sorted) {
+    const last = lastByKey.get(e.k);
+    if (last != null && (e.t - last) * 1000 < COOLDOWN_MS) continue;
+    const overlapping = kept.filter((k) => Math.abs(k.t - e.t) * 1000 < 180);
+    if (overlapping.length >= MAX_SIMULTANEOUS) {
+      const weakest = overlapping.reduce((a, b) => ((a.v ?? 1) <= (b.v ?? 1) ? a : b));
+      if ((weakest.v ?? 1) >= (e.v ?? 1)) continue;
+      kept.splice(kept.indexOf(weakest), 1);
+    }
+    kept.push(e);
+    lastByKey.set(e.k, e.t);
+  }
+  return kept;
+}
+
+/** The same mix as the server: soft effects lifted to a steady level, music under them with fades,
+ * briefly ducked under an important hit. */
 async function mixAudio(sfx, music, duration) {
   const n = Math.ceil(duration * SR);
   const mix = new Float32Array(n);
+  const important = new Float32Array(n);
   const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!Ctx) return null;
   const dec = new Ctx(1, SR, SR);
   const load = async (url) => { try { const r = await fetch(url); return await dec.decodeAudioData(await r.arrayBuffer()); } catch { return null; } };
-  const names = [...new Set((sfx || []).map((e) => e.k))];
+  const thinned = thinEvents(sfx);
+  const names = [...new Set(thinned.map((e) => e.k))];
   const bank = Object.fromEntries(await Promise.all(names.map(async (k) => [k, await load(`/sfx/${k}.wav`)])));
-  for (const e of sfx || []) {
+  for (const e of thinned) {
     const b = bank[e.k]; if (!b) continue;
     const s = b.getChannelData(0), start = Math.round(e.t * SR), v = (Number(e.v) || 1) * 0.6;
     for (let i = 0; i < s.length && start + i < n; i++) if (start + i >= 0) mix[start + i] += s[i] * v;
+    if ((e.v ?? 1) >= 0.7) {
+      const lo = Math.max(0, start - SR * 0.05), hi = Math.min(n, start + SR * 0.35);
+      for (let i = lo; i < hi; i++) important[i] = Math.max(important[i], 1 - Math.abs(i - start) / (SR * 0.35));
+    }
   }
-  const musicUrl = music?.url || null;   // built-in songs retired: effects only, or the owner's own music
+  const musicUrl = music?.url || null;   // the owner's own track, a legacy builtin, or an Animora Audio V7 library pick
   const mb = musicUrl ? await load(musicUrl) : null;
   if (mb) {
     const m = mb.getChannelData(0);
     let mp = 0; for (let i = 0; i < m.length; i++) mp = Math.max(mp, Math.abs(m[i]));
-    const g = mp > 0 ? 0.22 / mp : 0, fin = SR * 0.4, fout = SR * 1.6;
-    for (let i = 0; i < n; i++) mix[i] += m[i % m.length] * g * Math.min(1, i / fin, (n - i) / fout);
+    const g = mp > 0 ? 0.22 / mp : 0, fin = SR * 0.4, fout = SR * 2.2;
+    for (let i = 0; i < n; i++) mix[i] += m[i % m.length] * g * Math.min(1, i / fin, (n - i) / fout) * (1 - important[i] * 0.45);
   }
   if (!sfx?.length && !mb) return null;
   masterTrack(mix, SR, { target: -12.5 });   // same mastering as the server MP4

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { GSAP_CDN } from '../../engine/prompts.js';
+import { sfxMapScript } from '../../engine/audio.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'browser');
 const read = (f) => readFileSync(path.join(dir, f), 'utf8');
@@ -51,6 +52,7 @@ export function cinemaHtml(data) {
 <script src="${GSAP_CDN}/gsap.min.js"></script>
 <script>
 window.CINEMA = ${esc(JSON.stringify(d))};
+${sfxMapScript()}
 </script>
 <script>
 ${js}

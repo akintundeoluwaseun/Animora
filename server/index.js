@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { SFX_DIR, MUSIC_DIR } from './engine/sfx.js';
+import { MUSIC_V7_DIR } from './engine/audio.js';
 import { publicMessage, SIMPLE_ERROR } from './errors.js';
 import { config, ROOT } from './config.js';
 import { initDb, one, withStartupLock } from './db/index.js';
@@ -90,7 +91,8 @@ export async function createApp() {
   }
   // GSAP served from our own server for the preview iframe (same build the renderer uses).
   app.use('/sfx', express.static(SFX_DIR, { maxAge: '30d' }));   // sound effects for the live preview
-  app.use('/music', express.static(MUSIC_DIR, { maxAge: '30d' })); // background music beds
+  app.use('/music', express.static(MUSIC_DIR, { maxAge: '30d' })); // background music beds (legacy: piano/soft)
+  app.use('/music-v7', express.static(MUSIC_V7_DIR, { maxAge: '30d' })); // Animora Audio V7 library (80 files, auto-selected)
   // (on Vercel these are static files copied by scripts/vercel-build.js, and gsap isn't in the function bundle)
   try { app.use('/vendor/gsap', express.static(path.dirname(require.resolve('gsap/dist/gsap.min.js')), { maxAge: '30d' })); }
   catch { console.warn('[gsap] not found; /vendor/gsap must be served as static files'); }

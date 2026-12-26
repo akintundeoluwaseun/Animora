@@ -49,7 +49,7 @@ function compress(x, sr, { threshold = -20, ratio = 2.5, attack = 0.006, release
   return x;
 }
 
-function limit(x, sr, ceiling = lin(-1.5), lookMs = 5, releaseMs = 80) {   // -1.5 dB leaves room for the AAC encoder
+function limit(x, sr, ceiling = lin(-2.2), lookMs = 5, releaseMs = 80) {   // extra headroom: AAC's reconstruction filter can overshoot a hair past the original sample peaks ("true peak"), so -1.5 dB alone sometimes let a loud effect read as 0 dBFS after encoding
   const look = Math.max(1, Math.round(sr * lookMs / 1000)), aR = Math.exp(-1 / (sr * releaseMs / 1000));
   const n = x.length, need = new Float32Array(n);
   for (let i = 0; i < n; i++) { const a = Math.abs(x[i]); need[i] = a > ceiling ? ceiling / a : 1; }

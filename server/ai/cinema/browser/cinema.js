@@ -5,7 +5,10 @@
   const D = window.CINEMA, W = D.W, H = D.H, DUR = D.duration, P = D.palette;
   const U = Math.min(W, H) / 1080, N = (n) => n * U;
   const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
-  const SFX = []; const KMAP = { pop: 'click', hit: 'impact', shimmer: 'chime' }; const sfx = (t, k, v) => { if (t >= 0 && t < DUR - 0.1) SFX.push({ t: Math.round(t * 1000) / 1000, k: KMAP[k] || k, v: Math.round((v == null ? 0.7 : v) * 80) / 100 }); };
+  // Animora Audio V7 now has a real, distinct sound for every one of these, so cues keep their own name
+  // (the old KMAP collapsed pop/hit/shimmer onto click/impact/chime because only those few existed as
+  // usable files); window.ADFLASH_SFXMAP resolves each one to an exact library file at the end of build().
+  const SFX = []; const sfx = (t, k, v) => { if (t >= 0 && t < DUR - 0.1) SFX.push({ t: Math.round(t * 1000) / 1000, k, v: Math.round((v == null ? 0.7 : v) * 80) / 100 }); };
   let __s = D.seed || 7; const rnd = () => ((__s = (__s * 16807) % 2147483647) / 2147483647); const R = (a, b) => a + rnd() * (b - a);
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const el = (tag, cls, parent, html, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (css) Object.assign(e.style, css); if (parent) parent.appendChild(e); return e; };
@@ -424,7 +427,14 @@
       t = t1;
     });
     tl.to({}, { duration: 0.001 }, DUR - 0.001);
-    window.__sfx = SFX; window.__timeline = tl;
+    const SFXMAP = window.ADFLASH_SFXMAP || { alias: {}, sfx: {} };
+    window.__sfx = SFX.map((e) => {
+      const cat = SFXMAP.alias[e.k] || e.k, list = SFXMAP.sfx[cat];
+      if (!list || !list.length) return null;
+      const picked = list[Math.abs(Math.round(e.t * 1000)) % list.length];
+      return { ...e, k: picked.f, t: Math.max(0, e.t - (picked.a || 0) / 1000) };
+    }).filter(Boolean);
+    window.__timeline = tl;
   }
   Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]).then(build);
 })();

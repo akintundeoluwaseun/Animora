@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { GSAP_CDN } from '../../engine/prompts.js';
 import { FONT_AXES, fontsUrl } from './looks.js';
+import { sfxMapScript } from '../../engine/audio.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'browser');
 let cache = null;
@@ -46,6 +47,7 @@ export function motionHtml(data) {
 <script>
 window.MOTION = ${esc(JSON.stringify(d))};
 window.ADFLASH_DATA = ${esc(JSON.stringify({ music: d.music || null }))};
+${sfxMapScript()}
 </script>
 <script>
 ${js}
