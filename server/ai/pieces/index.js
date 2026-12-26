@@ -9,21 +9,42 @@ import { GSAP_CDN } from '../../engine/prompts.js';
 import { lookFor, fontsUrl } from '../motion/looks.js';
 import { geminiGenerate } from '../../engine/gemini.js';
 import { config } from '../../config.js';
+import { readdirSync } from 'node:fs';
+import { buildRegistry } from './registry.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'motion', 'browser');
+// 'pieces.js', 'atoms.js' and 'pieces2.js' must load first (every later file destructures window.PIECES /
+// window.PIECE_UTILS from them); 'premium.js' needs those three; 'signature.js' needs all of the above.
+// Everything else -- any file named pieces3.js, pieces4.js, ... pieces<N>.js -- is picked up automatically
+// by scanning the folder, sorted by its number, so dropping in a new batch file never needs an edit here.
+// This is what lets the scene library grow to 100, 500 or 1000 pieces without hand-maintaining a file list.
+const FIXED_FIRST = ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js'];
+const FIXED_LAST = ['signature.js'];
+const discoverFiles = () => {
+  const found = readdirSync(dir).filter((f) => /^pieces\d*\.js$/.test(f) && !FIXED_FIRST.includes(f));
+  found.sort((a, b) => (Number(a.match(/\d+/)?.[0]) || 0) - (Number(b.match(/\d+/)?.[0]) || 0));
+  return [...FIXED_FIRST, ...found, ...FIXED_LAST];
+};
 let RUNTIME = null;
-const runtime = () => (RUNTIME ||= ['pieces.js', 'atoms.js', 'pieces2.js', 'premium.js', 'pieces3.js', 'pieces4.js', 'pieces5.js', 'pieces6.js', 'pieces7.js', 'signature.js'].map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
-// every one of the 94 pieces is already hand-tagged with its own energy ('calm'/'medium'/'high') right in its
-// browser-side definition -- real variety the composer never actually looked at before now. Read straight out
-// of the same source files rather than kept as a second, hand-maintained list that could drift out of sync.
-let PIECE_ENERGY = null;
-const pieceEnergy = () => (PIECE_ENERGY ||= Object.fromEntries([...runtime().matchAll(/P\['([\w-]+)'\]\s*=\s*\{[^]*?tags:\s*\{\s*energy:\s*'(\w+)'/g)].map((m) => [m[1], m[2]])));
+const runtime = () => (RUNTIME ||= discoverFiles().map((f) => readFileSync(path.join(dir, f), 'utf8')).join('\n;\n'));
+// every piece is already hand-tagged with its own family, energy ('calm'/'medium'/'high'), duration and
+// (optionally) what content it requires, right in its own browser-side definition -- read straight out of
+// the same source files the browser runs rather than kept as a second, hand-maintained list that could
+// drift out of sync. A new piece dropped into any pieces*.js file is discovered, validated (it either has
+// this metadata or it's silently invisible to the composer) and made eligible for selection with no edit
+// anywhere else -- see registry.js.
+let REGISTRY = null;
+const registry = () => (REGISTRY ||= buildRegistry(runtime()));
+const pieceEnergy = () => Object.fromEntries(registry().all.map((p) => [p.name, p.energy]));
 export const PIECES_ASPECTS = ['9:16'];   // the library is laid out for vertical video; other sizes use the Motion engine
 const SIZES = { '9:16': [1080, 1920], '4:5': [1080, 1350] };
 // the eight signature templates (recipes live in motion/browser/signature.js); they work at every size
 export const TEMPLATE_IDS = ['type-reactor', 'luxury-product', 'hud-tech', 'liquid-chrome', 'sports-hype', 'swiss-editorial', 'visualizer', 'cinematic-logo'];
 const TPL_SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350] };
 export const isTemplateBrief = (brief) => TEMPLATE_IDS.includes(brief?.template);
+// the authoritative duration for every piece now lives on the piece itself (registry.js reads it out of
+// each piece's own `dur:` field); this table is kept only as a pre-registry fallback, never edited for new scenes.
+const durOf = (name) => registry().dur(name) ?? DUR[name] ?? 3.8;
 const DUR = {
   'open-depth': 3.8, 'open-sweep': 3.6, 'open-split': 3.4, 'open-shapes': 3.8, 'open-light': 3.8, 'open-glow': 3.8, 'open-grid': 3.6, 'open-burst': 3.6, 'open-paper': 3.8,
   title: 3.6, 'text-cascade': 3.2, 'text-slot': 4.2, 'text-marquee': 3.8, 'text-stack': 3.6, 'text-typewriter': 3.8, 'text-highlight': 3.4, 'text-split-color': 3.4, 'text-confetti': 3.2,
@@ -150,15 +171,22 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     for (let i = 0; i < a.length; i++) { x -= w[i]; if (x <= 0) return a[i]; }
     return a[a.length - 1];
   };
+  // names of any registered piece of this family that ISN'T already in one of the hand-written lists below
+  // and whose `requires` (if it declared any) are satisfied by this business's facts -- a scene dropped into
+  // any pieces*.js file with the right family/requires shows up here with no edit to this function.
+  const REG = registry();
+  const autoNames = (family, already, reqOk = () => true) => REG.eligible(family, f, already).filter((p) => reqOk(p.requires)).map((p) => p.name);
   const head = f.heads[0] || f.name, key = String(head).split(/\s+/).sort((a, b) => b.length - a.length)[0] || '';
   const words = (f.features.length ? f.features : f.products.map((p) => p.title)).map((w) => w.split(/\s+/).slice(0, 2).join(' ')).slice(0, 3);
   const norm = (s) => String(s || '').toLowerCase().replace(/\|/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const scenes = [];
   // every opener gets an equal shot — a style listed twice would quietly win the draw twice as often
-  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title',
-    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp']);
+  const knownOpeners = ['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title',
+    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp'];
+  const autoOpeners = autoNames('opener', knownOpeners);
+  const opener = pick([...knownOpeners, ...autoOpeners]);
   const plainOpeners = new Set(['open-sweep', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst',
-    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp']);
+    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp', ...autoOpeners]);
   scenes.push({ piece: opener, data: plainOpeners.has(opener) ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : opener === 'open-paper' ? { headline: f.name, sub: f.category || f.sub, kicker: f.category } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
   // every headline/word already on screen, so a scene picked later can check before repeating one verbatim
   const used = new Set([norm(scenes[0].data.headline)]);
@@ -170,7 +198,8 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     // with a second photo in hand, a scene can show both at once (grid / stacked deck) instead of just
     // the one picture alone -- real extra variety for a business that sent in more than one shot.
     const newPhotos = ['photo-tilt', 'photo-parallax', 'photo-mosaic', 'photo-circle', 'photo-duotone', 'photo-swipe', 'photo-polaroid', 'photo-glow'];
-    const pool = i ? (f.photos.length >= 2 ? ['photo-pop', 'photo-split', 'photo-grid', 'photo-stack', ...newPhotos] : ['photo-pop', 'photo-split', ...newPhotos]) : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-reveal', 'photo-frame', ...newPhotos];
+    const knownPhotos = i ? (f.photos.length >= 2 ? ['photo-pop', 'photo-split', 'photo-grid', 'photo-stack', ...newPhotos] : ['photo-pop', 'photo-split', ...newPhotos]) : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-reveal', 'photo-frame', ...newPhotos];
+    const pool = [...knownPhotos, ...autoNames('photo', knownPhotos, (req) => !req?.photosMin || f.photos.length >= req.photosMin)];
     const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : p === 'photo-reveal' ? { img, headline: f.sub || head } : p === 'photo-frame' ? { img, caption: f.sub || head } : (p === 'photo-grid' || p === 'photo-stack') ? { img: f.photos[0], img2: f.photos[1], headline: f.sub || head } : { img, kicker: f.category, headline: head };
     // prefer a piece whose headline text isn't already on screen; 'photo-pop' never repeats text, so it's always a safe fallback
     const fresh = pool.filter((p) => { const h = norm(dataFor(p).headline); return !h || !used.has(h); });
@@ -199,6 +228,7 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     const price = hasFigure ? (/\d/.test(f.offer) ? f.offer : f.priced?.price) : f.offer;
     const opts = [{ piece: 'info-tag', data: { label, price, cta: f.cta } }];
     if (hasFigure) opts.push({ piece: 'info-price', kind: 'brand', data: { label, old: '', price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } });
+    opts.push(...autoNames('info', ['info-tag', 'info-price'], (req) => req?.price).map((piece) => ({ piece, data: { label, price, cta: f.cta } })));
     middle.push({ ...pick(opts), pri: 5 });
   }
   if (f.when) middle.push({ ...pick([{ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } }, { piece: 'info-calendar', data: { kicker: 'Coming up', sub: f.when, month: f.category || f.name } }]), pri: 5 });
@@ -218,7 +248,12 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   }
   if (f.delivery) middle.push({ piece: 'info-delivery', data: { text: f.delivery }, pri: 2 });
   if (f.urgency) middle.push({ piece: 'info-flash', data: { text: f.urgency }, pri: 2 });
-  if (f.features.length >= 3) middle.push({ ...pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }, { piece: 'info-badges', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-guarantee', data: { text: f.features[0], name: f.name } }]), pri: 4 });
+  if (f.features.length >= 3) {
+    const knownChecks = ['info-checks', 'info-tiles', 'info-badges', 'info-guarantee'];
+    const opts = [{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }, { piece: 'info-badges', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-guarantee', data: { text: f.features[0], name: f.name } },
+      ...autoNames('info', knownChecks, (req) => req?.featuresMin && f.features.length >= req.featuresMin).map((piece) => ({ piece, data: { headline: `Why ${f.name}`, items: f.features } }))];
+    middle.push({ ...pick(opts), pri: 4 });
+  }
   if (f.category) middle.push({ piece: 'info-category', data: { name: f.name, category: f.category, sub: f.sub }, pri: 2 });
   // 2+ priced items read well as a menu or a receipt -- a different way to show the same product list.
   if (f.products.filter((p) => p.price).length >= 2) { const items = f.products.filter((p) => p.price).slice(0, 4); middle.push({ ...pick([{ piece: 'info-menu', data: { kicker: f.category || 'Menu', items } }, { piece: 'info-receipt', data: { name: f.name, category: f.category, items, total: f.priced?.price || items[items.length - 1].price } }]), pri: 4 }); }
@@ -239,6 +274,8 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     { piece: 'text-scramble', data: { headline: split2(head), key } },
     { piece: 'text-flip', data: { headline: split2(head), sub: f.sub } },
     { piece: 'text-underline', data: { headline: split2(head), key } },
+    ...autoNames('text', ['title', 'text-slot', 'text-stack', 'text-marquee', 'text-cascade', 'text-typewriter', 'text-highlight', 'text-split-color', 'text-confetti', 'text-wave', 'text-glitch', 'text-mask', 'text-bounce', 'text-ribbon', 'text-scramble', 'text-flip', 'text-underline'])
+      .map((piece) => ({ piece, data: { headline: split2(head), sub: f.sub, key } })),
   ]), pri: 2 });
   // "how do I actually reach you" is three separate questions, not one slot to split between them — a
   // business can answer all three in the same film. Each still gets more than one look: a map pin isn't
@@ -296,7 +333,9 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   // end-glass is the only ending with a logo badge, so when the owner gave a logo, use that one; otherwise
   // pick from whichever endings fit (ones that show a phone number if the owner gave one, since an ad that
   // never says how to reach the business has failed at the one job it had).
-  const ending = f.logo ? 'end-glass' : pick(f.phone ? PHONE_ENDINGS : NO_PHONE_ENDINGS);
+  const REG2 = registry();
+  const autoEndings = (known) => REG2.eligible('ending', f, known).filter((p) => f.phone ? true : !p.requires?.phone).map((p) => p.name);
+  const ending = f.logo ? 'end-glass' : pick([...(f.phone ? PHONE_ENDINGS : NO_PHONE_ENDINGS), ...autoEndings(f.phone ? PHONE_ENDINGS : NO_PHONE_ENDINGS)]);
   const endData = {
     'end-press': { headline: f.sub ? f.sub.split('.')[0] + '.' : head, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' · ') },
     'end-glass': { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone, logo: f.logo },
@@ -317,10 +356,10 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     'end-flag': { name: f.name, cta: f.cta },
     'end-orbit': { name: f.name, cta: f.cta },
   };
-  const end = { piece: ending, data: endData[ending] || endData['end-press'] };
+  const end = { piece: ending, data: endData[ending] || { name: f.name, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' \u00b7 ') } };
   // fit the length: keep the opener and the ending, take as many middle scenes as the duration allows
-  let total = DUR[opener] + DUR[ending]; const keep = [];
-  for (const m of middle) { if (total + DUR[m.piece] > duration + 0.5) continue; keep.push(m); total += DUR[m.piece]; }
+  let total = durOf(opener) + durOf(ending); const keep = [];
+  for (const m of middle) { if (total + durOf(m.piece) > duration + 0.5) continue; keep.push(m); total += durOf(m.piece); }
   // keep's other middle pieces (info-price, text-slot, etc.) carry their own text, not a repeat of `head` —
   // only re-seed `used` from them where they do echo a headline, so filling doesn't re-show that either
   for (const m of keep) { if (m.data.headline) used.add(norm(m.data.headline)); }
@@ -339,7 +378,7 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     if (!candidates.length) break;
     const t = pick(candidates);
     used.add(norm(t.data.headline || t.data.word));
-    keep.push(t); total += DUR[t.piece];
+    keep.push(t); total += durOf(t.piece);
   }
   return { scenes: [scenes[0], ...shuffle(keep), end], energy };
 }
@@ -392,7 +431,7 @@ const TPL_FONTS = { 'type-reactor': ["'Anton'", "'Inter'"], 'luxury-product': ["
 export function piecesHtml(cfg, music = null) {
   const fams = [cfg.look.display, cfg.look.ui].map((f) => String(f).split("'")[1]).filter(Boolean);
   const fontLink = fontsUrl(fams) || `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${f.replace(/ /g, '+')}:wght@400;500;600;700;800`).join('&')}&display=block`;
-  const est = cfg.template ? cfg.template.duration : Math.round(cfg.scenes.reduce((a, s) => a + (DUR[s.piece] || 3.8), 0) * 0.95);
+  const est = cfg.template ? cfg.template.duration : Math.round(cfg.scenes.reduce((a, s) => a + durOf(s.piece), 0) * 0.95);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -439,7 +478,7 @@ export async function piecesEdit({ html, instruction, useAi = true }) {
       const o = JSON.parse(String(text).match(/\{[\s\S]*\}/)[0]);
       if (HEX.test(o.look?.A || '')) next.look.A = o.look.A; if (HEX.test(o.look?.A2 || '')) next.look.A2 = o.look.A2; if (typeof o.look?.dark === 'boolean') next.look.dark = o.look.dark;
       if (['calm', 'medium', 'high'].includes(o.energy)) next.energy = o.energy;
-      if (Array.isArray(o.scenes) && o.scenes.length >= 2) next.scenes = o.scenes.filter((s) => s && DUR[s.piece]).map((s) => ({ piece: s.piece, kind: ['dark', 'light', 'brand'].includes(s.kind) ? s.kind : 'dark', data: s.data || {} }));
+      if (Array.isArray(o.scenes) && o.scenes.length >= 2) next.scenes = o.scenes.filter((s) => s && durOf(s.piece)).map((s) => ({ piece: s.piece, kind: ['dark', 'light', 'brand'].includes(s.kind) ? s.kind : 'dark', data: s.data || {} }));
       return { html: piecesHtml(next, readMusic(html)), summary: str(o.summary, 200) || 'Done! Check the video.' };
     } catch (e) { console.warn('[pieces] AI edit failed, trying simple changes:', e.message); }
   }
