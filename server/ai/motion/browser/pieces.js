@@ -814,7 +814,14 @@
       });
       ctx.tl.to(cv, { opacity: 0, duration: 0.6, ease: 'power2.out' }, t0 + 2.55);
       // the crisp mark takes over
-      const mark = el('div', `position:absolute;left:${cx}px;top:${cy}px;width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border-radius:50%;border:${size * 16 / 260}px solid ${ink};display:grid;place-items:center;font-family:${look.display};font-weight:${look.dw >= 700 ? 800 : look.dw};font-size:${size * (mono.length > 1 ? 150 : 200) / 260}px;line-height:1;color:${ink};padding-top:${size * 0.03}px;`, L, d.logo ? `<img src="${d.logo}" style="width:70%;height:70%;object-fit:contain">` : esc(mono));
+      // same square-in-circle risk as end-glass's badge: an opaque app-icon-style logo gets its own
+      // rounded-square frame filled edge-to-edge instead of being padded onto the ink-bordered disc that
+      // suits a transparent mark or the plain monogram.
+      const markCss = d.logo && !d.logoTransparent
+        ? `position:absolute;left:${cx}px;top:${cy}px;width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border-radius:${size * 0.22}px;overflow:hidden;`
+        : `position:absolute;left:${cx}px;top:${cy}px;width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border-radius:50%;border:${size * 16 / 260}px solid ${ink};display:grid;place-items:center;font-family:${look.display};font-weight:${look.dw >= 700 ? 800 : look.dw};font-size:${size * (mono.length > 1 ? 150 : 200) / 260}px;line-height:1;color:${ink};padding-top:${size * 0.03}px;`;
+      const markImg = d.logoTransparent ? `width:70%;height:70%;object-fit:contain` : `width:100%;height:100%;object-fit:cover`;
+      const mark = el('div', markCss, L, d.logo ? `<img src="${d.logo}" style="${markImg}">` : esc(mono));
       const glow = el('div', `position:absolute;left:${cx}px;top:${cy}px;width:${size * 2.2}px;height:${size * 2.2}px;margin:${-size * 1.1}px 0 0 ${-size * 1.1}px;border-radius:50%;background:radial-gradient(circle, ${rgba(look.A, 0.55)}, transparent 62%);mix-blend-mode:screen;`, L);
       ctx.tl.fromTo(mark, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'power2.out' }, t0 + 2.35);
       ctx.tl.fromTo(glow, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.35, ease: 'power2.out' }, t0 + 2.4).to(glow, { opacity: 0.25, duration: 1.2, ease: 'power2.out' }, '>');

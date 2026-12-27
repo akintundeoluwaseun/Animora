@@ -99,7 +99,14 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   // cause of captions landing under the wrong photo (a Milo photo showing a "rice" label, etc).
   const genericPhotoName = /^(photo|image|img|picture|pic)\s*\d*$/i;
   const photoLabels = photoAssets.map((a) => str(a.description || (a.name && !genericPhotoName.test(a.name) ? a.name : ''), 34));
-  const logo = assets.find((a) => (a.kind || 'image') === 'image' && (a.role === 'logo' || /logo/i.test(a.name || '')))?.url || null;
+  const logoAsset = assets.find((a) => (a.kind || 'image') === 'image' && (a.role === 'logo' || /logo/i.test(a.name || '')));
+  const logo = logoAsset?.url || null;
+  // most real logos people upload are app-icon style -- a square tile with its own filled background,
+  // not a transparent cutout mark -- so shrinking it into a round badge and floating it on more
+  // background (what every piece below used to do unconditionally) frames a visible square-in-circle
+  // seam. Only a logo the owner's own alpha channel says is transparent gets that treatment; anything
+  // else keeps its own frame (object-fit: cover, no added background behind it).
+  const logoTransparent = !!(logoAsset && (logoAsset.transparent ?? logoAsset.has_alpha));
   const name = str(brief.name || plan.business?.name || 'Your business', 40);
   const heads = [].concat(brief.headlines || [], brief.headline || []).map((h) => str(h, 60)).filter(Boolean);
   const features = [].concat(brief.features || []).map((f) => str(f, 34)).filter(Boolean).slice(0, 4);
@@ -116,7 +123,7 @@ function factsOf(plan = {}, brief = {}, assets = []) {
   // ever reads `place` (the first one) keeps behaving exactly as before.
   const places = String(placeRaw || '').split(/\s*;\s*|\n+/).map((p) => str(p, 60)).filter(Boolean).slice(0, 4);
   const place = places[0] || '';
-  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, places, photos, photoLabels, logo, category: str(brief.category, 40), // `goal` is the owner's campaign objective ("sell more mangoes", "make a cool video") -- a signal for what
+  return { name, mono: name.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter((w) => !/^(the|and|of)$/i.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'A', heads, features, products, priced, offer: str(brief.offer, 30), when: str(brief.when, 60), cta: str(brief.cta || [].concat(brief.ctas || [])[0] || 'Order now', 28), phone, place, places, photos, photoLabels, logo, logoTransparent, category: str(brief.category, 40), // `goal` is the owner's campaign objective ("sell more mangoes", "make a cool video") -- a signal for what
 // kind of ad to build, never a line to print. It used to be the fallback for `sub` whenever a second
 // headline was missing, so any freeform instruction typed there (rather than an actual second headline)
 // got painted across several on-screen captions verbatim. `sub` now only ever holds real owner-written
@@ -357,8 +364,8 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   const ending = f.logo ? 'end-glass' : pick([...(f.phone ? PHONE_ENDINGS : NO_PHONE_ENDINGS), ...autoEndings(f.phone ? PHONE_ENDINGS : NO_PHONE_ENDINGS)]);
   const endData = {
     'end-press': { headline: f.sub ? f.sub.split('.')[0] + '.' : head, cta: f.cta, phone: f.phone, where: [f.name, f.place].filter(Boolean).join(' · ') },
-    'end-glass': { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone, logo: f.logo },
-    'end-particles': { mono: f.mono, name: f.name, tagline: f.place || f.category, logo: f.logo },
+    'end-glass': { name: f.name, line: f.sub || head, cta: f.cta, phone: f.phone, logo: f.logo, logoTransparent: f.logoTransparent },
+    'end-particles': { mono: f.mono, name: f.name, tagline: f.place || f.category, logo: f.logo, logoTransparent: f.logoTransparent },
     'end-draw': { mono: f.mono, name: f.name, tagline: f.place || f.category },
     'end-ticket': { name: f.name, cta: f.cta, phone: f.phone },
     'end-card': { name: f.name, category: f.category, phone: f.phone, place: f.place },
@@ -476,7 +483,7 @@ export function templateFilm({ plan = {}, brief = {}, assets = [], themeColors =
   const own = { ...(brief.colorMode && brief.colorMode !== 'style' ? brief.colors || {} : {}), ...(plan.style?.colors && brief.colorMode && brief.colorMode !== 'style' ? plan.style.colors : {}) };
   const colors = HEX.test(own.primary || '') ? { A: own.primary, A2: HEX.test(own.secondary || '') ? own.secondary : undefined } : undefined;
   const head = f.heads[0] || f.name;
-  const fields = { brand: f.name, headline: split2(head), sub: f.sub || f.category, cta: f.cta, points: (f.features.length ? f.features : f.products.map((p) => p.title)).slice(0, 4), words: (f.features.length ? f.features : [f.category || f.name]).map((w) => w.split(/\s+/)[0]).slice(0, 3), img: f.photos[0] || '', logo: f.logo || '', mono: f.mono, date: f.when, place: f.place, contact: f.phone || f.place };
+  const fields = { brand: f.name, headline: split2(head), sub: f.sub || f.category, cta: f.cta, points: (f.features.length ? f.features : f.products.map((p) => p.title)).slice(0, 4), words: (f.features.length ? f.features : [f.category || f.name]).map((w) => w.split(/\s+/)[0]).slice(0, 3), img: f.photos[0] || '', logo: f.logo || '', logoTransparent: f.logoTransparent, mono: f.mono, date: f.when, place: f.place, contact: f.phone || f.place };
   const sound = plan.sound || (plan.sfx === false ? 'none' : 'sfx');
   const music = resolveMusic({
     sound, ownUrl: plan.music_url, duration,
