@@ -225,9 +225,15 @@ const FEATURES = {
 // product-type word in the name (perfume, cosmetics, a dish, a gadget, ...) wins over a vaguer or
 // conflicting category -- checked first, before the category-only patterns further down.
 const NAME_FIRST = [
-  ['beauty', /perfume|cologne|fragrance|cosmetic|skincare|makeup/i],
-  ['food', /restaurant|bakery|bak(e|ed|ery)|kitchen|caf[eé]|suya|amala|jollof|shawarma/i],
-  ['tech', /software|app|saas|gadget/i],
+  ['beauty', /perfume|cologne|fragrance|cosmetic|skincare|makeup|salon|spa|barber/i],
+  ['food', /restaurant|bakery|bak(e|ed|ery)|kitchen|caf[eé]|suya|amala|jollof|shawarma|eatery|pastries|confectionery/i],
+  ['tech', /software|app|saas|gadget|\btech\b|electronics|computer|phone repair/i],
+  ['fashion', /boutique|fashion|wears?\b|clothing|tailor|fabric|couture/i],
+  ['finance', /\bbank\b|loan|fintech|microfinance|wallet|insurance|\binvest/i],
+  ['health', /clinic|hospital|pharmacy|diagnostic|dental|therapy|wellness centre|wellness center/i],
+  ['realestate', /realty|real estate|properties|estate agency|apartments?\b|duplex/i],
+  ['events', /events?\b|wedding|caterer|catering|concert/i],
+  ['education', /academy|\bschool\b|tutorial|lesson centre|lesson center|college|institute/i],
 ];
 const catKey = (c = '', name = '') => {
   for (const [key, re] of NAME_FIRST) if (re.test(name)) return key;
