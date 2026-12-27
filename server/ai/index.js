@@ -128,7 +128,13 @@ export function aiReason(e) {
 const MUSIC_ID_RE = /"music"\s*:\s*\{[^{}]*?"id"\s*:\s*"([^"]+)"/;
 export const extractMusicId = (html) => (String(html || '').match(MUSIC_ID_RE) || [])[1] || null;
 
-export async function generateCode({ plan, style, assets, brief = null, previous = null, previousVersions = [], onStatus }) {
+export async function generateCode({ plan, style, assets, brief = null, previous = null, previousVersions = [], seedKey = '', onStatus }) {
+  // The scene-selection RNG is seeded from the business name alone, so two different projects for the
+  // same business name (a repeat customer, or the same name tried twice) would otherwise get the exact
+  // same shot order on their very first video, with no Regenerate needed to notice it. Mixing in the
+  // project's own id keeps each project's own edits/renders stable (Regenerate still gets a fresh salt)
+  // while making two different projects diverge from the start, even with identical answers.
+  const baseSalt = seedKey || '';
   const themeKey = themeKeyFor(style);
   const motionFirst = CODE_MODE !== 'html' && process.env.ANIMORA_ENGINE !== 'cinema' && MOTION_ASPECTS.includes(plan.aspect_ratio || '9:16');
   // The Motion director sees the pictures itself, so it skips the separate "describe the pictures" call (one AI round trip saved).
@@ -148,7 +154,7 @@ export async function generateCode({ plan, style, assets, brief = null, previous
   if (pieces) {
     try {
       onStatus?.('Building your film');
-      const r = await piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : '' });
+      const r = await piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : baseSalt });
       return { html: r.html, source: 'template', problems: [] };
     } catch (e) { console.warn('[pieces] failed, using Motion:', e.message); }
   }
@@ -159,7 +165,7 @@ export async function generateCode({ plan, style, assets, brief = null, previous
       const r = await directMotion({
         plan: planWithAssets, brief, assets: planWithAssets.assets, themeColors: THEMES[themeKey]?.colors || {},
         images: config.useGemini ? await imageParts(assets) : [], useAi: !!config.useGemini,
-        salt: previous ? String(Date.now()) : '', avoid: (prev?.beats || prev?.scenes || []).map((x) => x.type), style,
+        salt: previous ? String(Date.now()) : baseSalt, avoid: (prev?.beats || prev?.scenes || []).map((x) => x.type), style,
       });
       return { html: r.html, source: config.useGemini && r.source === 'gemini' ? 'gemini' : 'template', problems: [], ...(config.useGemini && r.source !== 'gemini' ? { notice: "The AI director couldn't finish, so this version was arranged automatically. Press Regenerate to try the AI again." } : {}) };
     } catch (e) { console.warn('[motion] failed, trying Cinema:', e.message); }
@@ -174,12 +180,12 @@ export async function generateCode({ plan, style, assets, brief = null, previous
       const r = await directCinema({
         plan: planWithAssets, brief, assets: planWithAssets.assets, themeColors: THEMES[themeKey]?.colors || {},
         images: config.useGemini ? await imageParts(assets) : [], useAi: !!config.useGemini,
-        salt: previous ? String(Date.now()) : '', avoid: (readCinema(previous)?.scenes || []).map((x) => x.type),
+        salt: previous ? String(Date.now()) : baseSalt, avoid: (readCinema(previous)?.scenes || []).map((x) => x.type),
       });
       return { html: r.html, source: config.useGemini && r.source === 'gemini' ? 'gemini' : 'template', problems: [], ...(config.useGemini && r.source !== 'gemini' ? { notice: "The AI director couldn't finish, so this version was arranged automatically. Press Regenerate to try the AI again." } : {}) };
     } catch (e) { console.warn('[cinema] failed, using the classic engine:', e.message); }
   }
-  const rule = () => templateFromPlan(planWithAssets, { themeKey, salt: previous ? String(Date.now()) : '' });   // regenerate = a different arrangement
+  const rule = () => templateFromPlan(planWithAssets, { themeKey, salt: previous ? String(Date.now()) : baseSalt });   // regenerate = a different arrangement
   if (config.useGemini && CODE_MODE !== 'html') {
     try {
       onStatus?.('Directing the shots');

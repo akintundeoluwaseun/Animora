@@ -460,6 +460,11 @@ function PhoneStudio({ project, flyer, canRender, navigate, id, undo, generate, 
             {[['Look', 'look'], ['Sound', 'sound'], ['More', 'more']].map(([l, k]) => (
               <button key={k} type="button" onClick={() => setSheet(k)} className="inline-flex min-h-12 items-center gap-2 rounded-full px-[18px] text-[15px] font-semibold" style={{ background: 'var(--color-ink2, #211D2D)' }}>{l}</button>
             ))}
+            <button type="button" onClick={() => { if (confirm(flyer ? 'Design the flyer again? You get a new layout and words (you can undo).' : 'Write the animation again from the plan? Your edits will be replaced (you can undo).')) generate(); }}
+              className="inline-flex min-h-12 items-center gap-2 rounded-full px-[18px] text-[15px] font-semibold" style={{ background: 'var(--color-maccent)', color: 'var(--color-mink)' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.3 6.4L3 16M3 21v-5h5" /></svg>
+              {flyer ? 'Design again' : 'Regenerate'}
+            </button>
           </div>
           <div className="min-h-0 flex-1">
             <EditPanel project={project} onUpdate={setProject} dark />
