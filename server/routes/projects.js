@@ -90,7 +90,13 @@ r.get('/', async (req, res) => {
       CASE WHEN p.status='rendered' AND NOT EXISTS (SELECT 1 FROM renders r2 WHERE r2.project_id=p.id AND r2.status='done') THEN 'ready' ELSE p.status END AS status,
       s.name AS style_name,
       (SELECT row_to_json(x) FROM (SELECT id, status, progress, video_url, created_at FROM renders WHERE project_id=p.id AND NOT (status='failed' AND (error='expired' OR error LIKE 'This MP4 was cleared%')) ORDER BY created_at DESC LIMIT 1) x) AS last_render
-    FROM projects p LEFT JOIN styles s ON s.id=p.style_id WHERE p.user_id=$1 ORDER BY p.updated_at DESC`, [req.user.id]);
+    FROM projects p LEFT JOIN styles s ON s.id=p.style_id
+    WHERE p.user_id=$1
+      -- a project tapped into existence ("New video"/"New flyer") and abandoned before the first
+      -- real answer (still its default title, nothing planned or coded, no thumbnail) never
+      -- shows up in the library -- it's not a video the owner made, just an empty row.
+      AND NOT (p.title IN ('New video', 'New flyer', 'Untitled video') AND p.plan_json IS NULL AND p.code_html IS NULL AND p.thumbnail_url IS NULL)
+    ORDER BY p.updated_at DESC`, [req.user.id]);
   res.json({ projects: rows });
 });
 

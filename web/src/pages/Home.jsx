@@ -1,7 +1,7 @@
 // Home: what Animora is, one real video, how it works. Nothing else.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../lib.jsx';
+import { api, useAuth } from '../lib.jsx';
 import { Button } from '../components/ui.jsx';
 
 const STEPS = [
@@ -28,10 +28,16 @@ function StartCard({ kind }) {
 }
 
 export default function Home() {
+  const { user } = useAuth();
   const [styles, setStyles] = useState([]);
+  const [mine, setMine] = useState([]);
   useEffect(() => {
     api('/styles').then((r) => setStyles(r.styles)).catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!user) { setMine([]); return; }
+    api('/projects').then((r) => setMine(r.projects.slice(0, 6))).catch(() => {});
+  }, [user]);
   const reel = ['studio-white', 'naija-bold', 'midnight-glow', 'owambe-party', 'fintech-blue', 'neon-nights'].map((k) => styles.find((s) => s.slug === k)).filter((s) => s?.preview_url).slice(0, 3);
   const [hero, ...more] = reel;
   const [playing, setPlaying] = useState(null);
@@ -66,6 +72,30 @@ export default function Home() {
           </figure>
         </div>
       </section>
+
+      {user && mine.length > 0 && (
+        <section className="mx-auto max-w-[1180px] px-6 pt-12 sm:px-10" aria-labelledby="mine">
+          <div className="flex items-end justify-between gap-4">
+            <h2 id="mine" className="text-xl font-bold tracking-[-0.02em]">Your work</h2>
+            <Link to="/videos" className="font-semibold text-ink-soft hover:text-ink">See all</Link>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {mine.map((p) => {
+              const tile = p.aspect_ratio === '16:9' ? 'aspect-video' : p.aspect_ratio === '1:1' ? 'aspect-square' : p.aspect_ratio === 'A4' ? 'aspect-[1240/1754]' : p.aspect_ratio === '4:5' ? 'aspect-[4/5]' : 'aspect-[9/14]';
+              return (
+                <Link key={p.id} to={p.status === 'ready' || p.status === 'rendered' ? `/p/${p.id}/studio` : `/p/${p.id}/plan`} className="group block">
+                  <div className={`relative grid ${tile} place-items-center overflow-hidden rounded-lg ${p.kind === 'flyer' ? 'bg-[#F4EFE8] ring-1 ring-flyer/30' : 'bg-[#0B0A12] ring-1 ring-video/25'} transition-transform duration-200 group-hover:-translate-y-0.5`}>
+                    {p.thumbnail_url
+                      ? <img src={p.thumbnail_url} alt="" className="size-full object-cover" loading="lazy" />
+                      : <img src="/animora-mark.png" alt="" className="size-7 opacity-50" />}
+                  </div>
+                  <p className="mt-1.5 truncate text-[13px] font-medium">{p.title}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto max-w-[1180px] px-6 py-16 sm:px-10 lg:py-20" aria-labelledby="how">
         <h2 id="how" className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">How it works</h2>
