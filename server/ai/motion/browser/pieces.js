@@ -16,7 +16,15 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const seg = (p, a, b) => clamp((p - a) / (b - a));           // progress of p inside [a,b]
   const ez = (name) => gsap.parseEase(name);
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // headlines built with split2() (server/ai/pieces/index.js) carry a bare "|" marking where a second
+  // line should start -- meant for the handful of pieces that explicitly split on it (text-typewriter)
+  // or swap it for a space themselves (text-wave, text-glitch). Every other piece here just prints
+  // d.headline as-is through esc(), which used to leave that "|" sitting in the middle of the sentence
+  // as a stray vertical bar -- exactly the "words come out broken" symptom reported from this app
+  // (e.g. "Animora just got a|real audio upgrade"). esc() is the one choke point every piece in this
+  // file calls through, so turning a lone "|" into a space here fixes it everywhere at once, for every
+  // piece written from now on too, with no per-piece patching.
+  const esc = (s) => String(s ?? '').replace(/\|/g, ' ').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const hex = (h) => { const n = parseInt(String(h).replace('#', ''), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   const rgba = (h, a) => { const c = hex(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
   const lum = (h) => { const c = hex(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
