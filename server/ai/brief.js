@@ -217,13 +217,28 @@ const FEATURES = {
   education: ['Qualified teachers', 'Small classes', 'Modern facilities', 'Great results', 'Safe environment', 'Affordable fees', 'Extra lessons', 'Proven track record'],
   default: ['Trusted by customers', 'Fast service', 'Affordable prices', 'Quality you can see', 'Open every day', 'Friendly staff', 'Easy to reach', 'Satisfaction guaranteed'],
 };
-const catKey = (c = '') => (/food|drink|restaurant|kitchen|bak|cake/i.test(c) ? 'food' : /fashion|cloth|wear|boutique/i.test(c) ? 'fashion' : /beauty|salon|hair|spa|makeup/i.test(c) ? 'beauty'
-  : /tech|software|app|gadget|computer|phone/i.test(c) ? 'tech' : /financ|pay|bank|loan|fintech/i.test(c) ? 'finance' : /health|clinic|pharm|fitness|gym/i.test(c) ? 'health'
-    : /real|estate|property|home/i.test(c) ? 'realestate' : /event|party|show|concert|wedding/i.test(c) ? 'events' : /school|educat|lesson|academy/i.test(c) ? 'education' : 'default');
+// The category chip the user picks (or an AI guess from pasted text) drives which vertical's copy and
+// style get used -- so one wrong category answer used to steer the whole ad. A business called "Luxury
+// perfume" that ends up tagged "Health & fitness" (a mistap, a bad AI guess, anything) would get clinic
+// copy ("Qualified doctors", "Same-day results") with nothing in the name to contradict it, since this
+// only ever looked at the category string. Now it also looks at the business NAME, and a specific
+// product-type word in the name (perfume, cosmetics, a dish, a gadget, ...) wins over a vaguer or
+// conflicting category -- checked first, before the category-only patterns further down.
+const NAME_FIRST = [
+  ['beauty', /perfume|cologne|fragrance|cosmetic|skincare|makeup/i],
+  ['food', /restaurant|bakery|bak(e|ed|ery)|kitchen|caf[eé]|suya|amala|jollof|shawarma/i],
+  ['tech', /software|app|saas|gadget/i],
+];
+const catKey = (c = '', name = '') => {
+  for (const [key, re] of NAME_FIRST) if (re.test(name)) return key;
+  return /food|drink|restaurant|kitchen|bak|cake/i.test(c) ? 'food' : /fashion|cloth|wear|boutique/i.test(c) ? 'fashion' : /beauty|salon|hair|spa|makeup/i.test(c) ? 'beauty'
+    : /tech|software|app|gadget|computer|phone/i.test(c) ? 'tech' : /financ|pay|bank|loan|fintech/i.test(c) ? 'finance' : /health|clinic|pharm|fitness|gym/i.test(c) ? 'health'
+      : /real|estate|property|home/i.test(c) ? 'realestate' : /event|party|show|concert|wedding/i.test(c) ? 'events' : /school|educat|lesson|academy/i.test(c) ? 'education' : 'default';
+};
 
 function ruleSuggestions(kind, b) {
   const n = b.name || 'us';
-  if (kind === 'features') return FEATURES[catKey(b.category)];
+  if (kind === 'features') return FEATURES[catKey(b.category, n)];
   const byGoal = {
     offer: [`Big deals at ${n} this week`, 'Limited offer. Don\'t miss it!', 'Save more when you order today', `${n}: prices you'll love`],
     launch: [`Introducing the new ${n}`, 'Something new just arrived', `Meet the all-new ${n}`, 'The wait is over'],
@@ -265,7 +280,7 @@ export function autoStyleSlug(brief) {
   return {
     food: 'naija-bold', fashion: 'street-hype', beauty: 'beauty-bloom', tech: 'midnight-glow', finance: 'fintech-blue', health: 'health-pulse',
     realestate: 'prime-estate', events: 'owambe-party', education: 'clean-pro', default: 'studio-white',
-  }[catKey(b.category)];
+  }[catKey(b.category, b.name)];
 }
 
 // ---------------------------------------------------------------------------
