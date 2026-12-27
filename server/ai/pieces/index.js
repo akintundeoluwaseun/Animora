@@ -304,12 +304,15 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     // one. A "how much" question only makes sense when there's an actual price to quote -- a business that
     // advertises itself as free (an app, say) gets asked something a free thing is actually asked.
     const isFree = /\bfree\b/i.test(f.offer || '');
+    // only ask "how much" when there's an actual price (or a free/offer line) to answer it with --
+    // with none of those, falling through to a price question still left the answer as just the bare
+    // CTA ("How much for video creation software? / Open Animora"), a non-answer. A question the CTA
+    // itself answers keeps every branch coherent, whatever facts the business did or didn't supply.
     const q2 = f.hook?.q || (f.priced ? `How much is the ${f.priced.title.toLowerCase()}?`
       : f.products[0] ? `How much is the ${f.products[0].title.toLowerCase()}?`
       : isFree ? 'Is it really free?'
       : f.offer ? 'How do I get started?'
-      : f.category ? `How much for ${f.category.toLowerCase()}?`
-      : 'How much is it?');
+      : `Want to see ${f.name} in action?`);
     const a = f.hook?.a || (f.priced ? `${f.priced.price} only — ${f.cta}` : isFree ? `Yes, 100% free — ${f.cta}` : f.cta);
     middle.push({ ...pick([
       { piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } },
