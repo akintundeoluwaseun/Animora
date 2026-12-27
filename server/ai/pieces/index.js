@@ -41,12 +41,12 @@ const DUR = {
 // end-sign's neon-glow look assumes a dark backdrop (its sub-line is a fixed near-white) -- on a light or
 // brand-colour background that would be unreadable, and a neon sign on a bright background makes no visual
 // sense anyway, so it always gets the same neutral dark background photo-depth/photo-cinema/open-light/end-glass do.
-const DARK_ONLY = new Set(['photo-depth', 'photo-cinema', 'open-light', 'end-glass', 'end-sign', 'end-neon']);
+const DARK_ONLY = new Set(['photo-depth', 'photo-cinema', 'open-light', 'end-glass']);
 // these endings put the owner's phone number on screen (unlike end-particles/end-draw/end-stamp/end-confetti,
 // which never show it) -- so when the owner gave a phone, only pick from this list.
-const PHONE_ENDINGS = ['end-press', 'end-glass', 'end-ticket', 'end-card', 'end-sign', 'end-receipt', 'end-fold', 'end-neon'];
+const PHONE_ENDINGS = ['end-press', 'end-glass'];
 // endings that never show a phone -- fine for a business with no phone to show, or that gave none.
-const NO_PHONE_ENDINGS = ['end-particles', 'end-draw', 'end-glass', 'end-stamp', 'end-confetti', 'end-burst', 'end-fold', 'end-ripple', 'end-neon', 'end-wave', 'end-grid', 'end-flag', 'end-orbit'];
+const NO_PHONE_ENDINGS = ['end-particles', 'end-draw', 'end-glass'];
 
 export const isPieces = (html) => /window\.PIECES_FILM = /.test(String(html || ''));
 export const readPieces = (html) => { const m = String(html || '').match(/window\.PIECES_FILM = (.*);\n/); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } };
@@ -162,54 +162,41 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   const words = (f.features.length ? f.features : f.products.map((p) => p.title)).map((w) => w.split(/\s+/).slice(0, 2).join(' ')).slice(0, 3);
   const norm = (s) => String(s || '').toLowerCase().replace(/\|/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const scenes = [];
-  // every opener gets an equal shot — a style listed twice would quietly win the draw twice as often
-  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst', 'open-paper', 'title',
-    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp']);
-  const plainOpeners = new Set(['open-sweep', 'open-shapes', 'open-light', 'open-glow', 'open-grid', 'open-burst',
-    'open-flare', 'open-mesh', 'open-rings', 'open-mono', 'open-blocks', 'open-stripes', 'open-orbit', 'open-warp']);
-  scenes.push({ piece: opener, data: plainOpeners.has(opener) ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : opener === 'open-paper' ? { headline: f.name, sub: f.category || f.sub, kicker: f.category } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
+  // every opener gets an equal shot — a style listed twice would quietly win the draw twice as often.
+  // Kept to a small set of distinct openers (not the whole library) so a business's film reads as its
+  // own, not a random pull from dozens of near-identical "name on a background" variants.
+  const opener = pick(['open-depth', 'open-sweep', 'open-split', 'open-shapes', 'open-light', 'title']);
+  const plainOpeners = new Set(['open-sweep', 'open-shapes', 'open-light']);
+  scenes.push({ piece: opener, data: plainOpeners.has(opener) ? { headline: f.name, sub: f.category || f.sub } : opener === 'open-split' ? { headline: (words[0] || f.name) + '|' + (words[1] || ''), sub: f.name } : opener === 'open-depth' ? { headline: split2(head), words: f.features, sub: f.name } : { kicker: f.category || f.name, headline: split2(head), key, sub: f.sub } });
   // every headline/word already on screen, so a scene picked later can check before repeating one verbatim
   const used = new Set([norm(scenes[0].data.headline)]);
   const middle = [];
   f.photos.slice(0, 2).forEach((img, i) => {
     // 'photo-phone' stages the product inside a generic app screen with a fake content feed below it — it
     // reads as "this business has an app", which is false for the ordinary food/retail/service business this
-    // engine mostly serves, and the feed rows are decorative placeholders with no real content either way.
-    // with a second photo in hand, a scene can show both at once (grid / stacked deck) instead of just
-    // the one picture alone -- real extra variety for a business that sent in more than one shot.
-    const newPhotos = ['photo-tilt', 'photo-parallax', 'photo-mosaic', 'photo-circle', 'photo-duotone', 'photo-swipe', 'photo-polaroid', 'photo-glow'];
-    const pool = i ? (f.photos.length >= 2 ? ['photo-pop', 'photo-split', 'photo-grid', 'photo-stack', ...newPhotos] : ['photo-pop', 'photo-split', ...newPhotos]) : ['photo-depth', 'photo-cinema', 'photo-pop', 'photo-reveal', 'photo-frame', ...newPhotos];
-    const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : p === 'photo-phone' ? { img, headline: head, title: f.name, subtitle: f.category, price: f.priced?.price || '', cta: f.cta.split(' ')[0] } : p === 'photo-reveal' ? { img, headline: f.sub || head } : p === 'photo-frame' ? { img, caption: f.sub || head } : (p === 'photo-grid' || p === 'photo-stack') ? { img: f.photos[0], img2: f.photos[1], headline: f.sub || head } : { img, kicker: f.category, headline: head };
+    // engine mostly serves, so it's left out. The pool otherwise stays small and plain: a handful of
+    // distinct, dependable photo treatments rather than a long tail of near-identical filters/wipes.
+    const pool = i ? ['photo-pop', 'photo-split'] : ['photo-depth', 'photo-cinema', 'photo-pop'];
+    const dataFor = (p) => p === 'photo-depth' ? { img, tag: f.category || f.name, headline: f.sub || head } : p === 'photo-pop' ? { img, callouts: [f.features[0], f.features[1], f.priced ? `${f.priced.title} ${f.priced.price}` : f.features[2]].filter(Boolean) } : p === 'photo-split' ? { img, headline: head } : { img, kicker: f.category, headline: head };
     // prefer a piece whose headline text isn't already on screen; 'photo-pop' never repeats text, so it's always a safe fallback
     const fresh = pool.filter((p) => { const h = norm(dataFor(p).headline); return !h || !used.has(h); });
     const p = pick(fresh.length ? fresh : ['photo-pop']);
     const data = dataFor(p); if (data.headline) used.add(norm(data.headline));
     middle.push({ piece: p, data, pri: 2 });
   });
-  // 3+ photos is a business showing off a *range*, not just extra shots of one thing -- a perfume seller's
-  // different scents, a shop's different colourways. The pair above only ever touches the first two, so a
-  // business that sent more than that still had the rest go completely unused; this scene is additive and
-  // puts every one of them (up to 6) on screen at once, labelled with each photo's OWN real caption --
-  // never a product-list name guessed by matching array position, which has no guaranteed relationship to
-  // which photo is which (that's what put a "rice" label under a Milo photo and vice versa).
-  if (f.photos.length >= 3) {
-    const photos = f.photos.slice(0, 6);
-    const labels = f.photoLabels.slice(0, 6);
-    middle.push({ piece: 'photo-variants', data: { photos, labels: labels.some(Boolean) ? labels : null, kicker: 'More to choose from', headline: f.sub || head }, pri: 4 });
-  }
   if (f.offer || f.priced) {
     // a real figure to show -- an actual price, or an offer that itself contains a number ("50% off").
     // Without one ("Free forever", "Buy more, save more"), there's no digit to animate, so info-price
     // (an odometer that counts up to a number) is skipped entirely rather than fed nothing and falling
     // back to a made-up price -- the offer's own words become the headline instead.
     const hasFigure = /\d/.test(f.offer || '') || !!f.priced;
-    const label = hasFigure ? (f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now') : 'Good news';
-    const price = hasFigure ? (/\d/.test(f.offer) ? f.offer : f.priced?.price) : f.offer;
-    const opts = [{ piece: 'info-tag', data: { label, price, cta: f.cta } }];
-    if (hasFigure) opts.push({ piece: 'info-price', kind: 'brand', data: { label, old: '', price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' } });
-    middle.push({ ...pick(opts), pri: 5 });
+    if (hasFigure) {
+      const label = f.offer && !/\d/.test(f.offer) ? f.offer : f.priced?.title || 'Now';
+      const price = /\d/.test(f.offer) ? f.offer : f.priced?.price;
+      middle.push({ piece: 'info-price', kind: 'brand', data: { label, old: '', price, note: f.priced && /\d/.test(f.offer) ? f.priced.title : '' }, pri: 5 });
+    }
   }
-  if (f.when) middle.push({ ...pick([{ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 } }, { piece: 'info-calendar', data: { kicker: 'Coming up', sub: f.when, month: f.category || f.name } }]), pri: 5 });
+  if (f.when) middle.push({ piece: 'info-countdown', data: { kicker: 'Coming up', date: f.when, days: 3, hours: 12, mins: 45 }, pri: 5 });
   // a real review and a real number the owner can stand behind — never written by us, only ever shown
   // when the owner actually typed one in, so the ad never claims a review or a stat that doesn't exist.
   // Both are rare, hard-won facts -- when duration is tight, these should be among the last things trimmed.
@@ -226,7 +213,7 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
   }
   if (f.delivery) middle.push({ piece: 'info-delivery', data: { text: f.delivery }, pri: 2 });
   if (f.urgency) middle.push({ piece: 'info-flash', data: { text: f.urgency }, pri: 2 });
-  if (f.features.length >= 3) middle.push({ ...pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }, { piece: 'info-badges', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-guarantee', data: { text: f.features[0], name: f.name } }]), pri: 4 });
+  if (f.features.length >= 3) middle.push({ ...pick([{ piece: 'info-checks', data: { headline: `Why ${f.name}`, items: f.features } }, { piece: 'info-tiles', data: { headline: `${f.name} gives you`, items: f.features } }]), pri: 4 });
   if (f.category) middle.push({ piece: 'info-category', data: { name: f.name, category: f.category, sub: f.sub }, pri: 2 });
   // 2+ priced items read well as a menu or a receipt -- a different way to show the same product list.
   if (f.products.filter((p) => p.price).length >= 2) { const items = f.products.filter((p) => p.price).slice(0, 4); middle.push({ ...pick([{ piece: 'info-menu', data: { kicker: f.category || 'Menu', items } }, { piece: 'info-receipt', data: { name: f.name, category: f.category, items, total: f.priced?.price || items[items.length - 1].price } }]), pri: 4 }); }
@@ -235,18 +222,6 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
     { piece: 'text-stack', data: { word: (f.name.split(/\s+/)[0].length >= 3 ? f.name.split(/\s+/)[0] : words[0]), tag: f.category || f.name } },
     { piece: 'text-marquee', data: { words: words.map((w) => w.toUpperCase()), brand: f.name } },
     { piece: 'text-cascade', data: { headline: split2(f.heads[1] || head), key, sub: f.sub } },
-    { piece: 'text-typewriter', data: { headline: split2(head) } },
-    { piece: 'text-highlight', data: { headline: split2(head), key } },
-    { piece: 'text-split-color', data: { headline: (words[0] || f.name) + '|' + (words[1] || f.category || '') } },
-    { piece: 'text-confetti', data: { word: words[0] || f.name, tag: f.category } },
-    { piece: 'text-wave', data: { headline: split2(head), sub: f.sub } },
-    { piece: 'text-glitch', data: { headline: split2(head), key } },
-    { piece: 'text-mask', data: { headline: split2(f.heads[1] || head), sub: f.sub } },
-    { piece: 'text-bounce', data: { headline: split2(head) } },
-    { piece: 'text-ribbon', data: { word: words[0] || f.name, tag: f.category || f.sub } },
-    { piece: 'text-scramble', data: { headline: split2(head), key } },
-    { piece: 'text-flip', data: { headline: split2(head), sub: f.sub } },
-    { piece: 'text-underline', data: { headline: split2(head), key } },
   ]), pri: 2 });
   // "how do I actually reach you" is three separate questions, not one slot to split between them — a
   // business can answer all three in the same film. Each still gets more than one look: a map pin isn't
@@ -269,25 +244,13 @@ export function composePieces({ facts: f, duration = 24, seed = 1, energy = 'med
       : f.offer ? 'How do I get started?'
       : `Want to see ${f.name} in action?`);
     const a = f.hook?.a || (f.priced ? `${f.priced.price} only — ${f.cta}` : isFree ? `Yes, 100% free — ${f.cta}` : f.cta);
-    middle.push({ ...pick([
-      { piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a } },
-      { piece: 'info-faq', data: { q: q2, a } },
-    ]), pri: 3 });
-    if (f.place) middle.push({ ...pick([
-      // only info-location is a real map -- the one piece that can show every shop at once -- so it's the
-      // only one handed the full list; info-pin/info-area are single-spot looks and keep showing the first.
-      { piece: 'info-location', data: { kicker: 'Find us', place: f.place, places: f.places, hours: '' } },
-      { piece: 'info-pin', data: { place: f.place, category: f.category } },
-      { piece: 'info-area', data: { place: f.place, category: f.category } },
-    ]), pri: 3 });
-    if (f.phone) middle.push({ ...pick([
-      { piece: 'info-call', data: { kicker: f.cta, phone: f.phone, name: f.name } },
-      { piece: 'info-whatsapp', data: { phone: f.phone, cta: f.cta } },
-    ]), pri: 3 });
+    middle.push({ piece: 'info-chat', data: { brand: f.name, q1: `Hi, is this ${f.name}?`, q2, a }, pri: 3 });
+    if (f.place) middle.push({ piece: 'info-location', data: { kicker: 'Find us', place: f.place, places: f.places, hours: '' }, pri: 3 });
+    if (f.phone) middle.push({ piece: 'info-call', data: { kicker: f.cta, phone: f.phone, name: f.name }, pri: 3 });
   }
   const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
   // the business's photo, its offer and its date always make the cut; the rest come in a different order each time
-  const must = middle.filter((m, i) => (m.piece.startsWith('photo') && middle.findIndex((x) => x.piece.startsWith('photo')) === i) || m.piece === 'info-price' || m.piece === 'info-tag' || m.piece === 'info-countdown' || m.piece === 'info-calendar');
+  const must = middle.filter((m, i) => (m.piece.startsWith('photo') && middle.findIndex((x) => x.piece.startsWith('photo')) === i) || m.piece === 'info-price' || m.piece === 'info-countdown');
   // the trim loop below fills left-to-right and simply stops once duration runs out, so whatever order the
   // non-must scenes land in decides which facts actually survive a short video. A real testimonial or stat,
   // a style gallery, a 3+-feature rundown -- rare, hard-won content -- used to have exactly the same odds of
