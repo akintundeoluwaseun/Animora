@@ -123,6 +123,8 @@ export function aiReason(e) {
 /** Plan -> HTML. Returns { html, source, problems, notice? } */
 // Reads the music id a previously-rendered page picked, whichever of the four engines wrote it --
 // they all serialize `{ ..., music: { id, ... } }` into one of a few well-known global assignments.
+// `previousVersions` itself (and this function) belong to the audio anti-repeat system, not to the
+// scene-selection/history work reverted alongside this commit -- kept as-is.
 const MUSIC_ID_RE = /"music"\s*:\s*\{[^{}]*?"id"\s*:\s*"([^"]+)"/;
 export const extractMusicId = (html) => (String(html || '').match(MUSIC_ID_RE) || [])[1] || null;
 
@@ -146,7 +148,7 @@ export async function generateCode({ plan, style, assets, brief = null, previous
   if (pieces) {
     try {
       onStatus?.('Building your film');
-      const r = await piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : '', previousVersions });
+      const r = await piecesFilm({ plan: planWithAssets, brief: brief || {}, assets: planWithAssets.assets, style, themeColors: THEMES[themeKey]?.colors || {}, salt: previous ? String(Date.now()) : '' });
       return { html: r.html, source: 'template', problems: [] };
     } catch (e) { console.warn('[pieces] failed, using Motion:', e.message); }
   }
@@ -154,22 +156,10 @@ export async function generateCode({ plan, style, assets, brief = null, previous
     try {
       onStatus?.(config.useGemini ? 'Directing your film' : 'Building animation');
       const prev = readMotion(previous) || readCinema(previous);
-      const prevBeats = prev?.beats || prev?.scenes || [];
-      // The opener's `type` is always 'words' no matter which hook treatment it used, so a plain type-based
-      // avoid list couldn't tell those apart and Regenerate could (and did) hand back the exact same open.
-      // Tag it by its actual mode ('hook:glow', 'hook:slam', ... or 'hook:build' when it set none) so
-      // composeMotion's opener selection can specifically skip repeating it.
-      const avoid = prevBeats.map((x) => x.type);
-      if (prevBeats[0]) avoid.push(`hook:${prevBeats[0].mode || 'build'}`);
-      // Cross-video memory: this owner's other recent videos' openers too (routes/projects.js sets
-      // plan.hookHistory from their other projects), same idea as plan.musicHistory below. Only the
-      // last couple -- there are just 4 opener treatments total, so avoiding every one ever used would
-      // leave nothing left to pick.
-      for (const h of (plan.hookHistory || []).slice(0, 2)) if (h) avoid.push(`hook:${h}`);
       const r = await directMotion({
         plan: planWithAssets, brief, assets: planWithAssets.assets, themeColors: THEMES[themeKey]?.colors || {},
         images: config.useGemini ? await imageParts(assets) : [], useAi: !!config.useGemini,
-        salt: previous ? String(Date.now()) : '', avoid, style,
+        salt: previous ? String(Date.now()) : '', avoid: (prev?.beats || prev?.scenes || []).map((x) => x.type), style,
       });
       return { html: r.html, source: config.useGemini && r.source === 'gemini' ? 'gemini' : 'template', problems: [], ...(config.useGemini && r.source !== 'gemini' ? { notice: "The AI director couldn't finish, so this version was arranged automatically. Press Regenerate to try the AI again." } : {}) };
     } catch (e) { console.warn('[motion] failed, trying Cinema:', e.message); }

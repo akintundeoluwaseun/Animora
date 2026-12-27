@@ -6,8 +6,7 @@ import { requireAuth } from '../auth.js';
 import { putObject } from '../storage.js';
 import { waitUntil } from '@vercel/functions';
 import { notifyUser } from '../push.js';
-import { chatTurn, generateCode, editCode, limitsFor, aiMode, extractMusicId } from '../ai/index.js';
-import { readMotion } from '../ai/motion/page.js';
+import { chatTurn, generateCode, editCode, limitsFor, aiMode } from '../ai/index.js';
 import { validateHtml, inspectProblems, validatePlan } from '../engine/validate.js';
 import { inspectAnimation, snapshotFrames } from '../engine/renderer.js';
 import { probeBuffer, toMp3 } from '../media.js';
@@ -328,21 +327,7 @@ async function runGenerate(p, user) {
       setMsg('Designing your flyer');
       out = { html: await makeFlyer({ brief: p.brief_json || {}, plan: p.plan_json, style, assets, previous: p.code_html || null, useAI: config.useGemini }), source: config.useGemini ? 'gemini' : 'template' };
       out.notice = flyerFitNotice(out.html);
-    } else {
-      // Cross-video memory: music already had this (plan.musicHistory), but nothing fed it from the
-      // owner's *other* videos -- only from this same project's own versions. A brand-new project always
-      // started with empty history, so two different videos for the same business could land on the same
-      // opener and the same track with nothing to tell them apart. Pull a few of this owner's other recent
-      // videos and extract what they used, the same way generateCode already extracts it from `previous`.
-      const plan = p.plan_json;
-      const siblings = await q(`SELECT code_html FROM projects WHERE user_id=$1 AND id<>$2 AND kind<>'flyer' AND code_html IS NOT NULL ORDER BY updated_at DESC LIMIT 6`, [user.id, p.id]);
-      const sibHtml = siblings.map((s) => s.code_html);
-      const sibMusic = sibHtml.map(extractMusicId).filter(Boolean);
-      const sibHooks = sibHtml.map((h) => readMotion(h)?.beats?.[0]).filter(Boolean).map((b) => b.mode || 'build');
-      if (sibMusic.length) plan.musicHistory = [...new Set([...(plan.musicHistory || []), ...sibMusic])].slice(0, 100);
-      if (sibHooks.length) plan.hookHistory = [...new Set([...(plan.hookHistory || []), ...sibHooks])].slice(0, 20);
-      out = await generateCode({ plan, style: await loadStyle(p.style_id), assets: await projectAssets(p.id), brief: p.brief_json || null, previous: p.code_html || null, previousVersions: [...(p.code_versions || []), ...(p.code_html ? [p.code_html] : [])], onStatus: setMsg });
-    }
+    } else out = await generateCode({ plan: p.plan_json, style: await loadStyle(p.style_id), assets: await projectAssets(p.id), brief: p.brief_json || null, previous: p.code_html || null, onStatus: setMsg });
     const versions = [...(p.code_versions || []), ...(p.code_html ? [p.code_html] : [])].slice(-MAX_VERSIONS);
     const u = await one(`UPDATE projects SET code_html=$2, code_versions=$3, status='ready', ai_source=$4, edit_history='[]'::jsonb, updated_at=now(),
       gen_state='done', gen_message=$5, gen_error=NULL WHERE id=$1 RETURNING *`, [p.id, out.html, JSON.stringify(versions), out.source, out.notice || '']);

@@ -157,16 +157,11 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const used = new Set();   // lines already on screen: never say the same thing twice
   const key = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9₦]/g, '');
   const fresh = (...ts) => ts.filter(Boolean).every((t) => !used.has(key(t)));
-  // bgFor: the chosen style's own stage, almost always -- 'dark' used to be hardcoded on these hook
-  // treatments regardless of the style picked (a light style like Studio White still opened on a plain
-  // black screen), which is exactly backwards: the opener is the one scene everyone actually sees, so it's
-  // the last place that should ignore the style. Still allow an occasional contrasting open for punch.
-  const bgFor = (contrastChance) => pick([base, base, base, ...(chance(contrastChance) ? [contrast] : [base])]);
   B.hookBuild = () => { const ls = balance(H0, 22); const acc = accentOf(ls[ls.length - 1], ls.length > 1 ? words(ls[0]).length : 0); return { type: 'words', bg: base, lines: ls, accent: acc }; };
-  B.hookGlow = () => ({ type: 'words', mode: 'glow', bg: bgFor(0.25), lines: balance(H0, 20), accent: [] });
-  B.hookGlitch = () => ({ type: 'words', mode: 'glitch', bg: bgFor(0.25), lines: balance(H0, 20), accent: accentOf(H0) });
-  B.hookSlam = () => (words(H0).length <= 5 ? { type: 'words', mode: 'slam', bg: bgFor(0.25), lines: [H0.replace(/[.!]+$/, '')], accent: [words(H0).length - 1] } : null);
-  B.countdown = () => (event ? { type: 'countdown', bg: bgFor(0.3), reveal: /open/i.test(text) ? 'Now open' : /launch|new/i.test(`${brief.goal || ''} ${text}`) ? 'It\'s here' : /party|concert|show|night|festival|event/i.test(text) ? 'It\'s on' : 'Today', sub: f.brand } : null);
+  B.hookGlow = () => ({ type: 'words', mode: 'glow', bg: 'dark', lines: balance(H0, 20), accent: [] });
+  B.hookGlitch = () => ({ type: 'words', mode: 'glitch', bg: pick(['dark', base]), lines: balance(H0, 20), accent: accentOf(H0) });
+  B.hookSlam = () => (words(H0).length <= 5 ? { type: 'words', mode: 'slam', bg: pick(['dark', base]), lines: [H0.replace(/[.!]+$/, '')], accent: [words(H0).length - 1] } : null);
+  B.countdown = () => (event ? { type: 'countdown', bg: 'dark', reveal: /open/i.test(text) ? 'Now open' : /launch|new/i.test(`${brief.goal || ''} ${text}`) ? 'It\'s here' : /party|concert|show|night|festival|event/i.test(text) ? 'It\'s on' : 'Today', sub: f.brand } : null);
   B.brand = () => {
     const mode = f.brand.length > 18 ? 'wordmark' : pick(['welcome', 'wordmark', 'wordmark']);
     return mode === 'welcome' ? { type: 'icon', bg: base, mode: 'welcome', prefix: pick(['Welcome to', 'Meet', 'Say hello to']) } : { type: 'icon', bg: base, mode: 'wordmark', tagline: catLabel ? sentence(catLabel, 30) : '' };
@@ -200,8 +195,8 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   };
   B.heads = () => heads.slice(1, 3).map((h, i) => {
     if (words(h).length >= 4 && i === 1 && !avoidSet.has('highlight')) { const w = words(h); const a = accentOf(h)[0]; return { type: 'highlight', bg: base, text: h, hot: a > 0 ? [a - 1, a] : [a] }; }
-    if (chance(0.35)) return { type: 'words', mode: 'glow', bg: bgFor(0.25), lines: balance(h, 20) };
-    if (chance(tech ? 0.22 : 0.1)) return { type: 'words', mode: 'glitch', bg: bgFor(0.25), lines: balance(h, 20), accent: accentOf(h) };
+    if (chance(0.35)) return { type: 'words', mode: 'glow', bg: 'dark', lines: balance(h, 20) };
+    if (chance(tech ? 0.22 : 0.1)) return { type: 'words', mode: 'glitch', bg: pick(['dark', base]), lines: balance(h, 20), accent: accentOf(h) };
     const ls = balance(h, 22); return { type: 'words', bg: base, lines: ls, accent: accentOf(ls[ls.length - 1], ls.length > 1 ? words(ls[0]).length : 0) };
   });
   B.stat = () => (nums.stats[0] ? { _src: nums.stats[0].src, _num: nums.stats[0].value.replace(/\D/g, ''), type: 'stat', bg: base, value: nums.stats[0].value, label: titleish(nums.stats[0].label), lead: pick(['And counting', 'Trusted by many', '']) || undefined, accent: [1] } : null);
@@ -211,7 +206,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   B.map = () => (address ? { type: 'map', bg: 'light', label: pick(['Find us', 'Visit us', 'Come through']), address: cleanText(address.split(/,\s*/)[0], 32), sub: address.split(/,\s*/).slice(1).join(', ') || city, area: address.split(/,\s*/)[0].replace(/^\d+\s*/, '').split(' ').slice(0, 2).join(' '), area2: city } : null);
   B.calendar = () => (when ? { type: 'calendar', bg: base, lead: pick(['Save the date', 'Mark your calendar', 'See you there']), accent: [2], month: when.month, day: when.day, title: heads[0] && heads[0].length < 28 ? heads[0] : f.brand, time: when.time, place: when.place || cleanText(address, 36) } : null);
   B.chat = () => ({ type: 'chat', bg: base, messages: [{ from: 'me', text: prods[0] ? `Hi! Do you have ${prods[0].name.toLowerCase()} today?` : `Hi ${f.brand.split(' ')[0]}, are you open today?` }, { from: 'biz', text: prods[0]?.price ? `Yes! ${prods[0].name} is ${prods[0].price}. Want one?` : 'Yes, we are! How can we help you? 😊' }, { from: 'me', text: 'Perfect, I\'ll take it 🙌' }] });
-  B.steps = () => ({ type: 'steps', bg: bgFor(0.3), title: 'How it works', items: [{ t: /book/i.test(cta) ? 'Book' : /whatsapp|message|chat/i.test(cta) ? 'Message us' : 'Reach out', s: phone || handle || 'It takes a minute', glyph: ctaGlyph }, { t: food ? 'We cook it fresh' : service ? 'We get to work' : 'We get it ready', s: '', glyph: food ? 'cup' : 'bolt' }, { t: food ? 'Enjoy' : 'You are sorted', s: '', glyph: 'smile' }] });
+  B.steps = () => ({ type: 'steps', bg: chance(0.5) ? 'dark' : base, title: 'How it works', items: [{ t: /book/i.test(cta) ? 'Book' : /whatsapp|message|chat/i.test(cta) ? 'Message us' : 'Reach out', s: phone || handle || 'It takes a minute', glyph: ctaGlyph }, { t: food ? 'We cook it fresh' : service ? 'We get to work' : 'We get it ready', s: '', glyph: food ? 'cup' : 'bolt' }, { t: food ? 'Enjoy' : 'You are sorted', s: '', glyph: 'smile' }] });
   B.cta = () => ({ type: 'button', bg: base, lead: pick([heads[3] || '', 'Ready?', 'Don\'t wait.', 'Your turn.']) || 'Ready?', accent: [0], label: cta, done: doneWord, glyph: ctaGlyph, sub: phone || handle || site || '' });
   B.end = () => ({ type: 'end', bg: pick(['brand', 'brand', base === 'light' ? 'dark' : 'light', base]), tagline: tagline || '', accent: tagline ? accentOf(tagline) : [], contact: handle || site || phone || '', contactGlyph: handle ? 'search' : site ? 'globe' : 'phone' });
 
@@ -223,12 +218,12 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
     for (const t of types) {
       beat = t === 'search' ? B.search() || { type: 'search', bg: 'light', lead: 'So you search…', query: `${(f.cat || f.brand).toLowerCase()} near me`.slice(0, 30), title: f.brand, sub: f.cat || '', button: 'Open' }
         : t === 'chat' ? B.chat() : t === 'notif' ? B.notif() || { type: 'notif', bg: base, items: [{ body: H0 }] } : t === 'phone' ? { type: 'phone', bg: base, text: heads[1] || H0 }
-        : t === 'receipt' ? B.receipt() : t === 'stack' ? B.menu() || B.features() : t === 'price' ? B.price() : t === 'countdown' ? { type: 'countdown', bg: bgFor(0.3), reveal: /open/i.test(text) ? 'Now open' : 'It\'s here', sub: f.brand }
+        : t === 'receipt' ? B.receipt() : t === 'stack' ? B.menu() || B.features() : t === 'price' ? B.price() : t === 'countdown' ? { type: 'countdown', bg: 'dark', reveal: /open/i.test(text) ? 'Now open' : 'It\'s here', sub: f.brand }
         : t === 'calendar' ? B.calendar() : t === 'stat' ? B.stat() : t === 'ring' ? B.ring() : t === 'photos' ? B.photos() : t === 'grid' ? B.grid() : t === 'map' ? B.map()
         : t === 'steps' ? B.steps() : t === 'toggles' ? (feats.length >= 2 ? { type: 'toggles', bg: base, title: 'What you get', items: feats.slice(0, 4) } : null)
         : t === 'swap' ? (feats.length >= 2 ? { type: 'swap', bg: base, lead: 'What we do', items: feats.slice(0, 4) } : null) : t === 'orbit' ? (feats.length >= 3 ? { type: 'orbit', bg: base, items: feats.slice(0, 6).map((x) => ({ t: words(x).slice(0, 2).join(' '), glyph: glyphFor(x, 'star') })) } : null)
         : t === 'highlight' ? (words(heads[1] || H0).length >= 3 ? { type: 'highlight', bg: base, text: heads[1] || H0, hot: [accentOf(heads[1] || H0)[0]] } : null)
-        : t === 'words' ? (id === 'glow' || id === 'liquid' ? { type: 'words', mode: 'glow', bg: bgFor(0.25), lines: balance(heads[1] || H0, 20) } : { type: 'words', mode: 'slam', bg: bgFor(0.25), lines: [words(heads[1] || H0).slice(0, 4).join(' ')], accent: [Math.min(3, words(heads[1] || H0).length - 1)] })
+        : t === 'words' ? (id === 'glow' || id === 'liquid' ? { type: 'words', mode: 'glow', bg: 'dark', lines: balance(heads[1] || H0, 20) } : { type: 'words', mode: 'slam', bg: 'dark', lines: [words(heads[1] || H0).slice(0, 4).join(' ')], accent: [Math.min(3, words(heads[1] || H0).length - 1)] })
         : t === 'button' ? null : null;
       if (beat) break;
     }
@@ -239,20 +234,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
   const energy = look?.energy || 'medium';
   const slamP = energy === 'high' ? 0.55 : energy === 'calm' ? 0.05 : 0.3, glowP = energy === 'calm' ? 0.5 : 0.3;
   const glitchP = tech ? (energy === 'calm' ? 0.14 : 0.3) : (energy === 'calm' ? 0.05 : 0.16);
-  // The opener is the one beat everyone actually sees, so it's the one most worth not repeating. `avoid`
-  // can carry a `hook:<mode>` tag (set by the caller from the last video's own opener) -- skip that exact
-  // treatment this time instead of leaving it to chance alone, which is how the same video "shuffled" its
-  // way back to the same open run after run.
-  const avoidedHooks = new Set([...avoidSet].filter((a) => String(a).startsWith('hook:')).map((a) => a.slice(5)));
-  const hookChain = [['glitch', glitchP, B.hookGlitch], ['slam', slamP, B.hookSlam], ['glow', glowP, B.hookGlow]].filter(([id]) => !avoidedHooks.has(id));
-  let opener = (event && !avoidSet.has('countdown') && chance(0.5)) ? B.countdown() : null;
-  if (!opener) for (const [, p, make] of hookChain) { if (chance(p)) { opener = make(); if (opener) break; } }
-  // the chance rolls above can all miss even when a fresh (non-avoided) treatment is available -- take one
-  // deterministically rather than falling through to a repeat just because the dice didn't cooperate
-  if (!opener) for (const [, , make] of hookChain) { opener = make(); if (opener) break; }
-  if (!opener && !avoidedHooks.has('build')) opener = B.hookBuild();
-  // only if every treatment was recently used (a handful of videos in a row) does anything get to repeat
-  if (!opener) opener = B.hookGlitch() || B.hookSlam() || B.hookGlow() || B.hookBuild();
+  const opener = (event && !avoidSet.has('countdown') && chance(0.5) ? B.countdown() : null) || (chance(glitchP) ? B.hookGlitch() : null) || (chance(slamP) ? B.hookSlam() : null) || (chance(glowP) ? B.hookGlow() : B.hookBuild());
   const brandBeat = (tech && chance(0.5) ? B.phone() : null) || B.brand();
   const pool = [
     B.photos(), B.price(), B.menu(), B.receipt(), B.features(), ...B.heads(), B.stat(), B.ring(), B.calendar(), B.grid(), B.notif(), B.search(), B.map(),
@@ -292,7 +274,7 @@ export function composeMotion(plan, { brief = {}, assets = [], salt = '', avoid 
     const rest = feats.slice(singles.length);
     const fb = singles.map((t, i) => {
       const style = (i + Math.floor(rnd() * 2)) % 3;
-      if (style === 0) return { type: 'words', mode: 'glow', bg: bgFor(0.25), lines: balance(t, 20) };
+      if (style === 0) return { type: 'words', mode: 'glow', bg: 'dark', lines: balance(t, 20) };
       if (style === 1 && words(t).length >= 3) { const a = accentOf(t)[0]; return { type: 'highlight', bg: base, text: t, hot: a > 0 ? [a - 1, a] : [a] }; }
       return { type: 'words', bg: base, lines: balance(t, 22), accent: accentOf(t) };
     });
