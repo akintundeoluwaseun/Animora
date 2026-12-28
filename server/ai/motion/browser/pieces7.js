@@ -32,7 +32,8 @@
       blobs.forEach(([x, y, c], i) => {
         const b = el('div', `position:absolute;left:${x * W}px;top:${y * H}px;width:${560 * U}px;height:${560 * U}px;margin:${-280 * U}px 0 0 ${-280 * U}px;border-radius:50%;background:${rgba(c, 0.4)};filter:blur(${70 * U}px);`, L);
         ctx.tl.fromTo(b, { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 1.1, ease: 'power2.out' }, t0 + i * 0.1);
-        ctx.tl.to(b, { x: (i % 2 ? -1 : 1) * 40 * U, y: -30 * U, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1 }, t0 + 0.6);
+        // bounded, not infinite, and kept close to this piece's own dur (3.8s) -- see pieces6.js note
+        ctx.tl.to(b, { x: (i % 2 ? -1 : 1) * 40 * U, y: -30 * U, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: 1 }, t0 + 0.6);
       });
       const box = el('div', `position:absolute;left:${80 * U}px;right:${80 * U}px;top:50%;transform:translateY(-50%);text-align:center;font-family:${look.display};font-weight:${look.dw};font-size:${94 * U}px;line-height:1.1;color:${ink};`, L, esc(d.headline));
       ctx.tl.fromTo(box, { opacity: 0, y: 24 * U }, { opacity: 1, y: 0, duration: 0.7, ease: 'expo.out' }, t0 + 0.3);
@@ -124,7 +125,8 @@
       const ringR = (fit(box, W - 140 * U, 160 * U, 40 * U), box.offsetWidth / 2 + 70 * U);
       const dot = el('div', `position:absolute;left:50%;top:40%;width:${22 * U}px;height:${22 * U}px;margin:${-11 * U}px 0 0 ${-11 * U}px;border-radius:50%;background:${look.A};box-shadow:0 0 ${20 * U}px ${look.A};`, L);
       const ang = { v: 0 };
-      ctx.tl.to(ang, { v: 360, duration: 6, ease: 'none', repeat: -1, onUpdate() { const rad = ang.v * Math.PI / 180; dot.style.transform = `translate(${Math.cos(rad) * ringR}px, ${Math.sin(rad) * ringR * 0.4}px)`; } }, t0);
+      // bounded, not infinite, and kept close to this piece's own dur (3.8s) -- see pieces6.js note
+      ctx.tl.to(ang, { v: 360, duration: 6, ease: 'none', repeat: 0, onUpdate() { const rad = ang.v * Math.PI / 180; dot.style.transform = `translate(${Math.cos(rad) * ringR}px, ${Math.sin(rad) * ringR * 0.4}px)`; } }, t0);
       const sub = el('div', `position:absolute;left:0;right:0;top:40%;transform:translateY(${78 * U}px);text-align:center;font-family:${look.ui};font-weight:600;font-size:${32 * U}px;letter-spacing:.3em;text-transform:uppercase;color:${rgba(ink, 0.65)};`, L, esc(d.sub || ''));
       ctx.tl.fromTo(sub, { opacity: 0 }, { opacity: 1, duration: 0.5 }, t0 + 0.7);
       void H;
@@ -408,7 +410,8 @@
     build(ctx, L, t0, d) {
       const { W, H, U, look } = ctx, ink = inkOn(ctx, L.dataset.kind);
       const glow = el('div', `position:absolute;left:50%;top:${H * 0.36}px;width:${700 * U}px;height:${700 * U}px;margin:${-350 * U}px 0 0 ${-350 * U}px;border-radius:50%;background:${rgba(look.A, 0.5)};filter:blur(${60 * U}px);`, L);
-      ctx.tl.to(glow, { scale: 1.15, duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: -1 }, t0);
+      // bounded, not infinite, and kept close to this piece's own dur (3.8s) -- see pieces6.js note
+      ctx.tl.to(glow, { scale: 1.15, duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: 1 }, t0);
       const img = el('div', `position:absolute;left:${90 * U}px;right:${90 * U}px;top:${H * 0.12}px;height:${H * 0.5}px;border-radius:${26 * U}px;overflow:hidden;background:#111 center/cover no-repeat url('${d.img || ''}');`, L);
       ctx.tl.fromTo(img, { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.8, ease: 'power2.out' }, t0 + 0.1);
       const cap = el('div', `position:absolute;left:${70 * U}px;right:${70 * U}px;top:${H * 0.68}px;text-align:center;font-family:${look.display};font-weight:${look.dw};font-size:${58 * U}px;line-height:1.12;color:${ink};opacity:0;`, L, esc(d.headline || ''));
@@ -494,7 +497,8 @@
       const { W, H, U, look } = ctx, ink = inkOn(ctx, L.dataset.kind);
       for (let i = 0; i < 3; i++) {
         const ring = el('div', `position:absolute;left:50%;top:40%;width:${260 * U}px;height:${260 * U}px;margin:${-130 * U}px 0 0 ${-130 * U}px;border-radius:50%;border:${3 * U}px solid ${rgba(look.A, 0.5)};`, L);
-        ctx.tl.fromTo(ring, { scale: 0.4, opacity: 0.8 }, { scale: 2.4, opacity: 0, duration: 1.6, ease: 'power2.out', repeat: -1, repeatDelay: 0.3 }, t0 + i * 0.5);
+        // bounded, not infinite, and kept close to this piece's own dur (4.0s) -- see pieces6.js note
+        ctx.tl.fromTo(ring, { scale: 0.4, opacity: 0.8 }, { scale: 2.4, opacity: 0, duration: 1.6, ease: 'power2.out', repeat: 1, repeatDelay: 0.3 }, t0 + i * 0.5);
       }
       const name = el('div', `position:absolute;left:${70 * U}px;right:${70 * U}px;top:40%;transform:translateY(-50%);text-align:center;font-family:${look.display};font-weight:${look.dw};font-size:${76 * U}px;line-height:1.1;color:${ink};`, L, esc(d.name || ''));
       ctx.tl.fromTo(name, { opacity: 0, y: 20 * U }, { opacity: 1, y: 0, duration: 0.6, ease: 'expo.out' }, t0 + 0.2);
@@ -575,7 +579,8 @@
       ctx.tl.fromTo(badge, { scale: 0.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: 'back.out(2)' }, t0);
       const orb = el('div', `position:absolute;left:50%;top:${H * 0.3}px;width:${18 * U}px;height:${18 * U}px;margin:${-9 * U}px 0 0 ${-9 * U}px;border-radius:50%;background:${rgba(ink, 0.8)};`, L);
       const ang = { v: 0 };
-      ctx.tl.to(ang, { v: 360, duration: 4, ease: 'none', repeat: -1, onUpdate() { const rad = ang.v * Math.PI / 180; orb.style.transform = `translate(${Math.cos(rad) * 130 * U}px, ${Math.sin(rad) * 130 * U}px)`; } }, t0 + 0.3);
+      // bounded, not infinite, and kept close to this piece's own dur (4.0s) -- see pieces6.js note
+      ctx.tl.to(ang, { v: 360, duration: 4, ease: 'none', repeat: 0, onUpdate() { const rad = ang.v * Math.PI / 180; orb.style.transform = `translate(${Math.cos(rad) * 130 * U}px, ${Math.sin(rad) * 130 * U}px)`; } }, t0 + 0.3);
       const name = el('div', `position:absolute;left:${70 * U}px;right:${70 * U}px;top:${H * 0.52}px;text-align:center;font-family:${look.display};font-weight:${look.dw};font-size:${64 * U}px;line-height:1.1;color:${ink};opacity:0;`, L, esc(d.name || ''));
       ctx.tl.to(name, { opacity: 1, duration: 0.5 }, t0 + 0.6);
       const cta = el('div', `position:absolute;left:0;right:0;top:${H * 0.52}px;transform:translateY(${82 * U}px);text-align:center;font-family:${look.ui};font-weight:700;font-size:${32 * U}px;color:${rgba(look.A, 0.95)};opacity:0;`, L, esc(d.cta || ''));

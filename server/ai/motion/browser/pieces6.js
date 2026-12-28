@@ -15,7 +15,12 @@
       const px = W * 0.5, py = H * 0.4;
       const ring = (dUp, delay) => {
         const r = el('div', `position:absolute;left:${px}px;top:${py}px;width:${dUp * U}px;height:${dUp * U}px;margin:${-dUp * U / 2}px 0 0 ${-dUp * U / 2}px;border-radius:50%;border:${4 * U}px solid ${look.A};`, L);
-        ctx.tl.fromTo(r, { scale: 0.3, opacity: 0.9 }, { scale: 1, opacity: 0, duration: 1.3, ease: 'power2.out', repeat: -1, repeatDelay: 0.5 }, t0 + delay);
+        // bounded, not infinite: an unbounded repeat on the shared master timeline makes GSAP report
+        // an astronomically large (or infinite) total duration, which `renderVideo()` then uses
+        // directly as the clip length -- so the cap also has to stay close to this piece's own
+        // `dur` (3.6s), not just "finite". 2 repeats (3 pulses, ~5.4s) covers the pin-drop beat
+        // without dragging the whole video out.
+        ctx.tl.fromTo(r, { scale: 0.3, opacity: 0.9 }, { scale: 1, opacity: 0, duration: 1.3, ease: 'power2.out', repeat: 2, repeatDelay: 0.5 }, t0 + delay);
         return r;
       };
       ring(260, 0.3); ring(260, 0.9);
